@@ -61,18 +61,21 @@ function renderRow(agent: DashboardAgentRowData): string {
   )
 }
 
-// RA: compact sidebar rows use the status clock, not the session's start time.
-it('renders a crown-free tree row with title, age, disclosure and leading attention', () => {
+it('renders a crown-free tree row with title, session age, disclosure and leading attention', () => {
+  const now = 5_000_000
   const markup = renderToStaticMarkup(
     <TooltipProvider>
       <DashboardAgentRow
-        agent={makeAgent({ startedAt: 1 }, { state: 'blocked', updatedAt: NOW - 1 })}
+        agent={makeAgent(
+          { startedAt: now - 3_900_000 },
+          { state: 'blocked', stateStartedAt: now - 53 * 60_000, updatedAt: now - 1 }
+        )}
         sidebarTreeRow
         childAgentCount={2}
         onToggleChildAgents={vi.fn()}
         onDismiss={vi.fn()}
         onActivate={vi.fn()}
-        now={NOW}
+        now={now}
       />
     </TooltipProvider>
   )
@@ -83,7 +86,7 @@ it('renders a crown-free tree row with title, age, disclosure and leading attent
   expect(markup).toContain('+2')
   expect(markup).toContain('aria-expanded="false"')
   expect(markup.indexOf('text-destructive')).toBeLessThan(markup.indexOf('Terminal 1'))
-  expect(markup).toContain('1m')
+  expect(markup).toContain('>1h<')
   expect(markup).toContain('text-destructive')
   expect(markup).not.toContain('data-agent-row-tool-placeholder')
 })

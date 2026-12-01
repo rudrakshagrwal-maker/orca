@@ -153,6 +153,10 @@ export function buildWorktreeAgentRows(args: {
   const rows: DashboardAgentRow[] = []
   const seenPaneKeys = new Set<string>()
   const currentTabsById = new Map(args.tabs.map((tab) => [tab.id, tab] as const))
+  // Completed history can outlive its tab. The Projects tree needs a current surface.
+  const retained = args.retained.filter(
+    (row) => currentTabsById.has(row.tab.id) || args.representedTabs?.has(row.entry.paneKey)
+  )
 
   const entriesByTabId = new Map<string, AgentStatusEntry[]>()
   for (const entry of args.entries) {
@@ -201,7 +205,7 @@ export function buildWorktreeAgentRows(args: {
 
   markCompletedWorkerParentPaneKeysSeen({
     entries: args.entries,
-    retained: args.retained,
+    retained,
     runtimeAgentOrchestrationByPaneKey: args.runtimeAgentOrchestrationByPaneKey,
     terminalLayoutsByTabId: args.terminalLayoutsByTabId,
     currentTabsById,
@@ -245,7 +249,7 @@ export function buildWorktreeAgentRows(args: {
     seenPaneKeys.add(rowEntry.paneKey)
   }
 
-  for (const ra of args.retained) {
+  for (const ra of retained) {
     if (seenPaneKeys.has(ra.entry.paneKey)) {
       continue
     }

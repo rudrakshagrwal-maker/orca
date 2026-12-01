@@ -53,7 +53,7 @@ export function registerPtyConnectionParkRevealModelSnapshotTests(): void {
       await restoreTerminalTestGlobals()
     })
 
-    it('restores configured paired scrollback after an ordinary park reveal', async () => {
+    it('replays the parked snapshot before fitting and presenting the revealed pane', async () => {
       const { connectPanePty } = await import('./pty-connection')
       const remotePtyId = 'remote:env-1@@terminal-1'
       const transport = createMockTransport(remotePtyId)
@@ -87,9 +87,25 @@ export function registerPtyConnectionParkRevealModelSnapshotTests(): void {
 
       const pane = createPane(1)
       const { parseCallbacks, writes } = captureCallbackTerminalWrites(pane)
+      const refresh = vi.fn()
+      Object.assign(pane.terminal, { refresh })
+      pane.fitAddon.proposeDimensions.mockReturnValue({ cols: 110, rows: 35 })
+      pane.fitAddon.fit.mockImplementation(() => {
+        pane.terminal.cols = 110
+        pane.terminal.rows = 35
+      })
       const deps = createDeps({ mountFollowsTerminalPark: true })
 
       connectPanePty(pane as never, createManager(1) as never, deps as never)
+      const wroteParkedSnapshot = (): boolean =>
+        writes.some((write) => write.includes('DEEP_PAIRED_SCROLLBACK'))
+      for (let step = 0; step < 30 && !wroteParkedSnapshot(); step += 1) {
+        parseCallbacks.shift()?.()
+        await flushAsyncTicks(2)
+      }
+      expect(wroteParkedSnapshot()).toBe(true)
+      expect(refresh).not.toHaveBeenCalled()
+
       for (let step = 0; step < 30; step += 1) {
         parseCallbacks.shift()?.()
         await flushAsyncTicks(2)
@@ -100,9 +116,10 @@ export function registerPtyConnectionParkRevealModelSnapshotTests(): void {
         repaintsPane: true
       })
       expect(transport.attach).not.toHaveBeenCalled()
-      expect(writes.join('')).toContain('DEEP_PAIRED_SCROLLBACK')
       expect(writes.join('')).toContain('current screen from initial subscribe')
       expect(transport.getPtyId).toHaveReturnedWith(remotePtyId)
+      expect(pane.fitAddon.fit).toHaveBeenCalled()
+      expect(refresh).toHaveBeenCalledWith(0, 34)
     })
 
     it('keeps a parked main-model alt frame at its capture grid while hidden', async () => {

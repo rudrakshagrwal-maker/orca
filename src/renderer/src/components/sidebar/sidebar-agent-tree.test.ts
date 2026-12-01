@@ -151,5 +151,7 @@ describe('sidebar agent tree', () => {
     expect(result.childrenByParentPaneKey.get('parent:pane')?.[0].paneKey).toBe('middle:pane')
     expect(result.childrenByParentPaneKey.get('middle:pane')).toEqual([child])
     expect([...result.closedParentPaneKeys].sort()).toEqual(['middle:pane', 'parent:pane'])
+    expect(result.agentRows).toEqual([child])
+    expect(result.descendantCounts.get('parent:pane')).toBe(1)
   })
 })

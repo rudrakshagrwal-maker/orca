@@ -1,3 +1,4 @@
+import { flushSync } from 'react-dom'
 import {
   ContextMenuItem,
   ContextMenuSeparator,
@@ -35,7 +36,8 @@ export function TerminalTabSplitMenuSection({
 }): React.JSX.Element {
   const splitActiveTerminalPane = (direction: 'vertical' | 'horizontal'): void => {
     if (!isActive) {
-      onActivate(tabId)
+      // A parked terminal mounts its split listener when the activation commits.
+      flushSync(() => onActivate(tabId))
     }
     requestActiveTerminalPaneSplit({ tabId, direction })
   }

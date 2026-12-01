@@ -168,7 +168,7 @@ const WorktreeCardAgentsBody = React.memo(function WorktreeCardAgentsBody({
     }, treeInputs.contexts),
     [agents, treeInputs]
   )
-  const { rootRows: rootAgents, childrenByParentPaneKey } = lineageTree
+  const { rootRows: rootAgents, childrenByParentPaneKey, agentRows } = lineageTree
   const hasLineage = childrenByParentPaneKey.size > 0
   const collapsedChildAgentSignalStates = lineageTree.descendantStates
   // Persist disclosure outside component state so virtualizer/sibling-triggered remounts cannot reset it.
@@ -371,11 +371,10 @@ const WorktreeCardAgentsBody = React.memo(function WorktreeCardAgentsBody({
   }
 
   if (agentActivityDisplayMode === 'compact') {
-    const summaryAgents = agents // RA: the count and status summary include every child.
     // Collapse compact multi-agent lists except when their rows are the send-target picker.
     const shouldUseSummaryRow = rootAgents.length > 1 && !isAgentSendTargetModeActive
     const subjectLabel = translate('sidebar.agentSummary.agentCount', '{{count}} agents', {
-      count: agents.length,
+      count: agentRows.length,
       defaultValue_one: '{{count}} agent'
     })
 
@@ -399,7 +398,7 @@ const WorktreeCardAgentsBody = React.memo(function WorktreeCardAgentsBody({
             )}
           >
             <CompactAgentSummaryButton
-              agents={summaryAgents}
+              agents={agentRows}
               subjectLabel={subjectLabel}
               expanded={compactRootListExpanded}
               onToggle={() => {
@@ -414,7 +413,12 @@ const WorktreeCardAgentsBody = React.memo(function WorktreeCardAgentsBody({
             </CompactAgentExpansion>
           </div>
         ) : (
-          rootAgents.map((rootAgent) => renderCompactAgentBranch(rootAgent))
+          <>
+            {agentRows.length > 1 && !isAgentSendTargetModeActive ? (
+              <span className="px-2 text-2xs text-muted-foreground">{subjectLabel}</span>
+            ) : null}
+            {rootAgents.map((rootAgent) => renderCompactAgentBranch(rootAgent))}
+          </>
         )}
       </div>
     )

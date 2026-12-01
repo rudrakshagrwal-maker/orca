@@ -4,6 +4,7 @@ import {
   type TerminalLaunchContext
 } from './terminal-launch-result-policy'
 import { isRemoteRuntimePtyId } from '../../../../../shared/remote-runtime/remote-runtime-pty-id'
+import { presentPaneViewport } from '@/lib/pane-manager/pane-viewport-present'
 import { scheduleRuntimeGraphSync } from '@/runtime/sync-runtime-graph'
 import type { PtyBufferSnapshot, PtyConnectResult } from '../pty-transport-types'
 import { warnTerminalLifecycleAnomaly } from '../terminal-lifecycle-diagnostics'
@@ -315,6 +316,10 @@ export function bindHandleReattachResult(sessionBag: ConnectPanePtySession): voi
     }
     if (!isCurrentReattachPayload() || !reattachPayload.reattachPayloadApplied) {
       return false
+    }
+    if (revealFollowsTerminalPark && session.deps.isVisibleRef.current) {
+      // The initial reveal can paint before replay and the destination fit finish.
+      presentPaneViewport(session.pane)
     }
     if (unverifiableParkRevealLedger !== undefined) {
       // After the payload, so the retry's own structural repaint queues behind this attempt instead of nesting in it.

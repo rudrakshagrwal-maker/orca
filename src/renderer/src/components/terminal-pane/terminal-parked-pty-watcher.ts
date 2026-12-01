@@ -1,4 +1,4 @@
-import { isTerminalLeafId } from '../../../../shared/stable-pane-id'
+import { isTerminalLeafId, makePaneKey } from '../../../../shared/stable-pane-id'
 import { isProvenProcessExit } from '../../../../shared/terminal-exit-cause'
 import { isRemoteRuntimePtyId } from '../../../../shared/remote-runtime/remote-runtime-pty-id'
 import { useAppStore } from '@/store'
@@ -170,6 +170,11 @@ export function collapseParkedTerminalLeaf(tabId: string, leafId: string, ptyId?
   const detached = detachTerminalLayoutLeaf(layout, leafId)
   if (!detached) {
     return
+  }
+  if (isTerminalLeafId(leafId)) {
+    state.retireAgentPaneAuthority(makePaneKey(tabId, leafId), {
+      preserveSleepingAgentSession: ptyId !== undefined
+    })
   }
   const terminalTab = Object.values(state.tabsByWorktree)
     .flat()

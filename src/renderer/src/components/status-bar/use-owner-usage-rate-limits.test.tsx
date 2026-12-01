@@ -175,8 +175,10 @@ describe('useOwnerUsageRateLimits', () => {
       mocks.owner = { kind: 'environment', environmentId: 'mini' }
       renderHook(() => useOwnerUsageRateLimits(local))
       act(() => {
-        vi.advanceTimersByTime(5 * 60_000)
+        vi.advanceTimersByTime(15 * 60_000 - 1)
       })
+      expect(mocks.watchers).toHaveLength(1)
+      act(() => vi.advanceTimersByTime(1))
       expect(mocks.watchers).toHaveLength(2)
       expect(mocks.watchers[0].closed).toBe(true)
     } finally {

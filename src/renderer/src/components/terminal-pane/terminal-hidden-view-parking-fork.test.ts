@@ -1,24 +1,32 @@
 import { describe, expect, it } from 'vitest'
 import {
-  selectIdsBeyondHotRetain,
-  TERMINAL_TAB_COLD_PARK_DELAY_MS,
-  TERMINAL_TAB_HOT_RETAIN_LIMIT,
-  TERMINAL_WORKTREE_COLD_PARK_DELAY_MS,
-  TERMINAL_WORKTREE_HOT_RETAIN_LIMIT
+  selectColdParkedTerminalTabs,
+  selectColdParkedTerminalWorktrees
 } from './terminal-hidden-view-parking'
 
 // RA: this suite uses the shipped fork policy rather than the optional upstream retention policy.
 describe('fork hidden terminal budget', () => {
-  it('parks even the most recently hidden view once eligible', () => {
-    expect(TERMINAL_TAB_COLD_PARK_DELAY_MS).toBe(5_000)
-    expect(TERMINAL_WORKTREE_COLD_PARK_DELAY_MS).toBe(5_000)
-    expect(TERMINAL_TAB_HOT_RETAIN_LIMIT).toBe(0)
-    expect(TERMINAL_WORKTREE_HOT_RETAIN_LIMIT).toBe(0)
+  it.each([29_999, 30_000])('rechecks default parking after %i ms hidden', (nowMs) => {
+    const hidden = { isVisible: false, hasActivityTerminalPortal: false, hiddenSinceMs: 0 }
+    const terminalTab = { ...hidden, id: 'tab-1', ptyId: 'wt-1@@session-1' }
+    const inputs = { pendingStartupByTabId: {}, parkingEnabled: true, nowMs }
+    const parked = nowMs === 30_000
+
     expect(
-      selectIdsBeyondHotRetain(
-        [{ id: 'last-active', hiddenSinceMs: 0 }],
-        { nowMs: 5_000, hotRetainMs: 300_000, hotRetainLimit: 0 }
-      )
-    ).toEqual(new Set(['last-active']))
+      selectColdParkedTerminalTabs({ ...inputs, worktreeId: 'wt-1', terminalTabs: [terminalTab] })
+    ).toEqual(new Set(parked ? ['tab-1'] : []))
+    expect(
+      selectColdParkedTerminalWorktrees({
+        ...inputs,
+        worktrees: [
+          {
+            ...hidden,
+            worktreeId: 'wt-1',
+            terminalTabs: [terminalTab],
+            shouldMeasureHiddenWorktree: false
+          }
+        ]
+      })
+    ).toEqual(new Set(parked ? ['wt-1'] : []))
   })
 })

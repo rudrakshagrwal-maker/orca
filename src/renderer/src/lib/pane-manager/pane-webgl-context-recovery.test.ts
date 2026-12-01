@@ -90,23 +90,44 @@ describe('terminal WebGL context recovery', () => {
     expect(pane.webglAddon).not.toBeNull()
   })
 
-  it('defers retained replay rebuilds until rendering resumes', () => {
+  it('falls back on reveal before xterm emits the context-loss callback', () => {
+    const pane = createPane()
+    attachWebgl(pane)
+    const lostAddon = pane.webglAddon
+    if (!lostAddon) {
+      throw new Error('Expected an attached WebGL addon')
+    }
+    Object.assign(lostAddon, {
+      _renderer: { _gl: { isContextLost: () => true, getExtension: () => null } }
+    })
+    const dispose = vi.spyOn(lostAddon, 'dispose')
+    vi.mocked(pane.terminal.refresh).mockClear()
+
+    schedulePaneRevealPresent(() => [pane])
+
+    expect(dispose).toHaveBeenCalledOnce()
+    expect(pane.webglAddon).toBeNull()
+    expect(pane.webglContextLossTimestamps).toHaveLength(1)
+    expect(pane.terminal.loadAddon).toHaveBeenCalledOnce()
+    expect(pane.terminal.refresh).toHaveBeenCalledWith(0, 23)
+  })
+
+  it('keeps a hidden pane detached through replay and reattaches on resume', () => {
     const owner = {}
     const pane = createPane()
     attachWebgl(pane)
-    const retainedAddon = pane.webglAddon
+    const originalAddon = pane.webglAddon
     suspendPaneRendering([pane], { owner, livePanes: () => [pane] })
 
     rebuildAttachedWebgl(pane)
 
-    expect(pane.webglAddon).toBe(retainedAddon)
-    expect(pane.webglRebuildDeferred).toBe(true)
-    expect(pane.terminal.loadAddon).toHaveBeenCalledTimes(1)
+    expect(pane.webglAddon).toBeNull()
+    expect(pane.terminal.loadAddon).toHaveBeenCalledOnce()
 
     resumePaneRendering([pane], owner)
 
-    expect(pane.webglAddon).not.toBe(retainedAddon)
-    expect(pane.webglRebuildDeferred).toBe(false)
+    expect(pane.webglAddon).not.toBeNull()
+    expect(pane.webglAddon).not.toBe(originalAddon)
     expect(pane.terminal.loadAddon).toHaveBeenCalledTimes(2)
   })
 

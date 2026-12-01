@@ -13,7 +13,6 @@ import { getAgentRowPrimaryText } from '../../../../shared/agent-row-primary-tex
 import { formatAgentToolPreview } from '@/lib/agent-row-tool-preview'
 import { agentNoUpdateLabel } from '../../../../shared/agent-row-decay-state'
 import { useAgentRowConversationName } from '@/components/dashboard/use-agent-row-conversation-name'
-import { lastEnteredDoneAt } from '@/components/dashboard/agent-finished-timestamp'
 import CacheTimer, { usePromptCacheCountdownForPane } from './CacheTimer'
 import { formatShortTimeAgo } from '@/lib/short-time-ago'
 import { agentVerdictStatusLine } from '@/lib/agent-verdict-status-line'
@@ -76,15 +75,6 @@ export function getCompactAgentSecondary(
     return ''
   }
   return formatAgentTypeLabel(agent.agentType)
-}
-
-function getCompactAgentTime(agent: DashboardAgentRowData, now: number): string | null {
-  const doneAt = lastEnteredDoneAt(agent)
-  if (doneAt !== null) {
-    return formatShortTimeAgo(doneAt, now)
-  }
-  const startedAt = agent.startedAt > 0 ? agent.startedAt : agent.entry.stateStartedAt
-  return startedAt > 0 ? formatShortTimeAgo(startedAt, now) : null
 }
 
 type CompactAgentRowProps = {
@@ -165,7 +155,7 @@ export const CompactAgentRow = React.memo(function CompactAgentRow({
   )
   const rowTitle = `${leadingText}${trailingText ? ` - ${trailingText}` : ''}`
   const model = agent.entry.model?.trim() ?? ''
-  const shortTime = getCompactAgentTime(agent, now)
+  const shortTime = agent.startedAt > 0 ? formatShortTimeAgo(agent.startedAt, now) : null
   const cacheTimer = usePromptCacheCountdownForPane(agent.paneKey, cacheTimerActive)
 
   const handleActivate = useCallback(

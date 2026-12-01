@@ -1,10 +1,11 @@
 /**
  * @vitest-environment happy-dom
  */
-import { act, type ComponentProps, type ReactNode } from 'react'
+import { act, useEffect, useState, type ComponentProps, type ReactNode } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { REQUEST_ACTIVE_TERMINAL_PANE_SPLIT_EVENT } from '@/constants/terminal'
+import { runNativeChatSplitTarget } from '@/components/native-chat/native-chat-layout-actions'
 import { requestActiveTerminalPaneSplit } from './request-active-terminal-pane-split'
 import { SortableTabContextMenu } from './SortableTabContextMenu'
 
@@ -74,6 +75,11 @@ vi.mock('@/i18n/i18n', () => ({
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 
 vi.mock('./use-allow-auto-close', () => ({ useAllowAutoClose: () => undefined }))
+
+vi.mock('@/components/native-chat/native-chat-layout-actions', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  runNativeChatSplitTarget: vi.fn()
+}))
 
 vi.mock('./TabSessionSurfaceSwitchMenuItems', () => ({
   TabSessionSurfaceSwitchMenuItems: ({
@@ -367,6 +373,65 @@ describe('SortableTabContextMenu', () => {
 
     expect(container.textContent).toContain('Move Tab to Split')
     expect(container.textContent).not.toContain('Split terminal')
+  })
+
+  it('delivers a split to a parked terminal when activation mounts its listener', () => {
+    const { container, onActivate } = renderMenu({ isActive: false })
+    const onSplit = vi.fn()
+    const terminalRoot = createRoot(document.createElement('div'))
+
+    function ParkedTerminal(): null {
+      const [active, setActive] = useState(false)
+      useEffect(() => {
+        onActivate.mockImplementation(() => setActive(true))
+      }, [onActivate])
+      useEffect(() => {
+        if (!active) {
+          return
+        }
+        window.addEventListener(REQUEST_ACTIVE_TERMINAL_PANE_SPLIT_EVENT, onSplit)
+        return () => window.removeEventListener(REQUEST_ACTIVE_TERMINAL_PANE_SPLIT_EVENT, onSplit)
+      }, [active])
+      return null
+    }
+
+    try {
+      act(() => terminalRoot.render(<ParkedTerminal />))
+      act(() => getButton(container, 'Split terminal right').click())
+      expect(onSplit).toHaveBeenCalledOnce()
+    } finally {
+      act(() => terminalRoot.unmount())
+    }
+  })
+
+  it('splits a standalone chat even when it is the only tab in its group', () => {
+    storeMock.state = {
+      ...storeMock.state,
+      groupsByWorktree: { 'wt-1': [{ id: 'group-1', tabOrder: ['tab-1'] }] },
+      unifiedTabsByWorktree: {
+        'wt-1': [
+          {
+            id: 'tab-1',
+            groupId: 'group-1',
+            contentType: 'agent-session',
+            agentSessionAgent: 'codex'
+          }
+        ]
+      }
+    }
+    const { container } = renderMenu({
+      canSplitTerminal: false,
+      nativeChat: { sessionId: 'worker-session', agent: 'codex' },
+      tabCount: 1
+    })
+    const target = { kind: 'workspace-tab', unifiedTabId: 'tab-1', groupId: 'group-1' }
+
+    expect(container.textContent).not.toContain('Move Tab to Split')
+    expect(container.textContent).not.toContain('Split terminal')
+    act(() => getButton(container, 'Split Chat Right').click())
+    expect(runNativeChatSplitTarget).toHaveBeenLastCalledWith(target, 'right')
+    act(() => getButton(container, 'Split Chat Down').click())
+    expect(runNativeChatSplitTarget).toHaveBeenLastCalledWith(target, 'down')
   })
 
   it('keeps Close Others available without directional close entries', () => {

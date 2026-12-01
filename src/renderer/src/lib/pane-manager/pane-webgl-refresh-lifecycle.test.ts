@@ -66,24 +66,29 @@ describe('pane WebGL refresh lifecycle', () => {
     vi.unstubAllGlobals()
   })
 
-  it('defers the DOM-renderer refit until structural replay completes', async () => {
+  it('refits and presents the paused DOM renderer after structural replay', async () => {
     const refreshFrame: { current: FrameRequestCallback | null } = { current: null }
     vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
       refreshFrame.current = callback
       return 29
     })
     const pane = createPane()
+    pane.webglDisabledAfterContextLoss = true
+    const renderService = { _isPaused: true, _needsFullRefresh: true, refreshRows: vi.fn() }
+    Object.assign(pane.terminal, { _core: { _renderService: renderService } })
     beginTerminalScrollIntentBufferRebuild(pane.terminal)
 
     disposeWebgl(pane, { refreshDimensions: true })
     refreshFrame.current?.(0)
     expect(pane.fitAddon.fit).not.toHaveBeenCalled()
-    expect(pane.terminal.refresh).not.toHaveBeenCalled()
+    expect(renderService.refreshRows).not.toHaveBeenCalled()
+    expect(renderService._isPaused).toBe(true)
 
     endTerminalScrollIntentBufferRebuild(pane.terminal)
     await Promise.resolve()
     expect(pane.fitAddon.fit).toHaveBeenCalledTimes(1)
-    expect(pane.terminal.refresh).toHaveBeenCalledTimes(1)
+    expect(renderService._isPaused).toBe(false)
+    expect(renderService.refreshRows).toHaveBeenCalledExactlyOnceWith(0, 23, true)
   })
 
   it('actively releases the xterm WebGL context before disposing the addon', () => {

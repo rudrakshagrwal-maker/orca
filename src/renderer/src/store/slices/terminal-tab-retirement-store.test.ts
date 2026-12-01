@@ -1,5 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { SleepingAgentSessionRecord } from '../../../../shared/agent-session/lifecycle/agent-session-resume'
+import type { AgentStatusEntry } from '../../../../shared/agent-status-types'
+import { makePaneKey } from '../../../../shared/stable-pane-id'
+import { transferAgentPaneAuthorityAlias } from './agent-pane-authority'
 
 const mockKill = vi.fn().mockResolvedValue(undefined)
 const mockRuntimeCall = vi.fn().mockResolvedValue({
@@ -118,6 +121,52 @@ describe('terminal tab retirement store boundary', () => {
     expect(dispose).toHaveBeenCalledOnce()
     expect(parkedWatchersByTabId.has('tab-1')).toBe(false)
     expect(capturedPanesByTabId.has('tab-1')).toBe(false)
+  })
+
+  it('removes live and retained aliases when the runtime closes their owner tab', () => {
+    const store = createRetirementStore()
+    const tab = makeTab({ id: 'tab-1', worktreeId: 'wt-1', ptyId: 'pty-main' })
+    const sibling = makeTab({ id: 'tab-2', worktreeId: 'wt-1', ptyId: 'pty-sibling' })
+    const leafId = '11111111-1111-4111-8111-111111111111'
+    const ownerKey = makePaneKey(tab.id, leafId)
+    const formerKey = makePaneKey('former-tab', leafId)
+    const siblingKey = makePaneKey(sibling.id, leafId)
+    const retainedEntry: AgentStatusEntry = {
+      paneKey: formerKey,
+      worktreeId: 'wt-1',
+      state: 'done',
+      prompt: 'Instagram and Facebook',
+      agentType: 'claude',
+      updatedAt: 1,
+      stateStartedAt: 1,
+      stateHistory: []
+    }
+    seedStore(store, {
+      tabsByWorktree: { 'wt-1': [tab, sibling] },
+      agentStatusByPaneKey: {
+        [formerKey]: { ...retainedEntry, state: 'working' },
+        [siblingKey]: { ...retainedEntry, paneKey: siblingKey, state: 'working' }
+      },
+      retainedAgentsByPaneKey: {
+        [formerKey]: {
+          entry: retainedEntry,
+          tab: { ...tab, id: 'former-tab' },
+          worktreeId: 'wt-1',
+          agentType: 'claude',
+          startedAt: 1
+        }
+      }
+    })
+    transferAgentPaneAuthorityAlias({ fromPaneKey: formerKey, toPaneKey: ownerKey })
+
+    store.getState().closeTab(tab.id, { localPtyTeardownOwnedExternally: true })
+    store.getState().setAgentStatus(formerKey, { state: 'working', prompt: 'Late status' })
+    store.getState().setAgentStatus(ownerKey, { state: 'working', prompt: 'Late status' })
+
+    expect(store.getState().tabsByWorktree['wt-1']).toEqual([sibling])
+    expect(Object.keys(store.getState().agentStatusByPaneKey)).toEqual([siblingKey])
+    expect(store.getState().retainedAgentsByPaneKey).toEqual({})
+    expect(mockKill).not.toHaveBeenCalled()
   })
 
   it('routes runtime handles to runtime close and preserves shared PTYs', async () => {

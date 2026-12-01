@@ -10,6 +10,8 @@ import {
   type AgentChildDisplayState
 } from '../../../../shared/agent-status-child-work-display'
 import { buildRunningAgentChildRowModels } from '../../../../shared/running-agent-child-rows'
+import { isClaudeShellTaskId } from '../../../../shared/claude-background-task-kind'
+import { agentEntrySessionStartedAt } from '../../../../shared/agent-session/lifecycle/agent-session-start-time'
 import type { TerminalTab } from '../../../../shared/terminal-tab-types'
 
 /** NUL prevents collision with real pane keys; synthetic keys are never parsed for activation, which uses the parent pane. */
@@ -29,7 +31,8 @@ function childDashboardRow(
   tab: TerminalTab
 ): DashboardAgentRow {
   const state = agentRowStateFor(row.displayState)
-  const startedAt = row.firstObservedAt > 0 ? row.firstObservedAt : parentEntry.stateStartedAt
+  // A hydrated roster can carry observations from before the renderer first saw the parent.
+  const startedAt = Math.max(row.firstObservedAt, agentEntrySessionStartedAt(parentEntry))
   const paneKey = subagentRowKey(parentEntry.paneKey, row.id)
   const detail = row.detail
   const entry: AgentStatusEntry = {
@@ -82,7 +85,13 @@ export function buildSubagentChildRows(args: {
 }): DashboardAgentRow[] {
   const { parentEntry } = args
   const context = agentChildRowContextForParent(parentEntry, args.parentIsFresh)
-  return buildRunningAgentChildRowModels(parentEntry, context).map((row) =>
-    childDashboardRow(row, parentEntry, args.tab)
-  )
+  return buildRunningAgentChildRowModels(parentEntry, context)
+    // Older hosts can still publish shell records as Claude subagents.
+    .filter(
+      (row) =>
+        parentEntry.children !== undefined ||
+        parentEntry.agentType !== 'claude' ||
+        !isClaudeShellTaskId(row.id)
+    )
+    .map((row) => childDashboardRow(row, parentEntry, args.tab))
 }

@@ -90,19 +90,16 @@ function makeSplitPaneLayout(firstLeafId: string, secondLeafId: string): Termina
 }
 
 describe('buildWorktreeAgentRows', () => {
-  it('includes retained rows even when their original tab is no longer current', () => {
+  it('hides retained sessions when their tabs are gone', () => {
     const retained = makeRetained(ORPHAN_PANE_KEY, 'wt-1', 1000)
     const rows = buildWorktreeAgentRows({
       tabs: [makeTab('tab-1')],
       entries: [],
-      // Retained rows are worktree-scoped, independent of current tab membership; Sleep must explicitly remove them.
       retained: [retained],
       now: 2000
     })
 
-    expect(rows.map((row) => row.paneKey)).toEqual([ORPHAN_PANE_KEY])
-    expect(rows[0].tab).toBe(retained.tab)
-    expect(rows[0].state).toBe('done')
+    expect(rows).toEqual([])
   })
 
   it('resolves retained unknown Claude rows from their terminal title', () => {
@@ -115,7 +112,7 @@ describe('buildWorktreeAgentRows', () => {
       agentType: 'unknown'
     })
     const rows = buildWorktreeAgentRows({
-      tabs: [],
+      tabs: [retained.tab],
       entries: [],
       retained: [retained],
       now: 2000
@@ -182,7 +179,7 @@ describe('buildWorktreeAgentRows', () => {
       agentType: 'unknown'
     })
     const rows = buildWorktreeAgentRows({
-      tabs: [],
+      tabs: [retained.tab],
       entries: [],
       retained: [retained],
       now: 2000
@@ -497,7 +494,7 @@ describe('buildWorktreeAgentRows', () => {
     const retainedChild = makeRetained(PANE_KEY_2, 'wt-1', 1200)
     const rows = applyAgentRowLineage(
       buildWorktreeAgentRows({
-        tabs: [makeTab('tab-1')],
+        tabs: [makeTab('tab-1'), retainedChild.tab],
         entries: [parent],
         retained: [retainedChild],
         runtimeAgentOrchestrationByPaneKey: {
@@ -563,7 +560,7 @@ describe('buildWorktreeAgentRows', () => {
       })
     })
     const rows = buildWorktreeAgentRows({
-      tabs: [makeTab('tab-1')],
+      tabs: [makeTab('tab-1'), retainedChild.tab],
       entries: [],
       retained: [retainedChild],
       runtimePaneTitlesByTabId: {

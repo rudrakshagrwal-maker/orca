@@ -123,6 +123,24 @@ describe('createProgramStatusProjector', () => {
     expect(cleared.subagents).toBeUndefined()
   })
 
+  it('uses Claude task IDs to exclude shells and titles to name subagents', () => {
+    const { feed } = projector()
+    feed(osc('state=working:app=claude-code'))
+    expect(feed(osc(`state=working:id=buqctsuiy:title=${b64('cd "/c/Users/RA"')}`))).toEqual([])
+    const title = b64('Find v2 prompts')
+    const message = b64('rg prompts')
+    expect(feed(osc(`state=working:id=a12345:title=${title}:msg=${message}`))).toMatchObject([
+      { subagents: [{ id: 'a12345', description: 'Find v2 prompts' }] }
+    ])
+    const [working] = feed(osc(`state=working:id=a12345:msg=${b64('rg prompts')}`))
+    expect(working.subagents?.[0].description).toBeUndefined()
+    feed(osc('state=clear:id=a12345'))
+
+    const [done] = feed(osc('state=done:app=claude-code'))
+    expect(done.state).toBe('done')
+    expect(done.subagents).toBeUndefined()
+  })
+
   it('keeps a finished turn working while a child runs, leaving it to the all-clear to announce', () => {
     const { feed, tick } = projector()
     feed(osc('state=working:app=pi') + osc('state=working:id=subagents/run1:app=pi-subagents'))

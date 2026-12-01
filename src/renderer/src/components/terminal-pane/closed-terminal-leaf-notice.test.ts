@@ -24,6 +24,7 @@ const state = {
   terminalLayoutsByTabId: layouts,
   runtimePaneTitlesByTabId: {},
   clearTabLaunchAgent: vi.fn(),
+  retireAgentPaneAuthority: vi.fn(),
   updateTabTitle: vi.fn(),
   setTabLayout: vi.fn((tabId: string, layout: TerminalLayoutSnapshot) => {
     state.terminalLayoutsByTabId[tabId] = layout
@@ -43,6 +44,7 @@ function leafIds(layout: TerminalLayoutSnapshot | undefined): string[] {
 beforeEach(() => {
   state.terminalLayoutsByTabId = { [TAB_ID]: splitLayout }
   state.setTabLayout.mockClear()
+  state.retireAgentPaneAuthority.mockClear()
   vi.stubGlobal('window', new EventTarget())
 })
 
@@ -99,5 +101,9 @@ describe('a split pane main already closed', () => {
 
     expect(leafIds(state.terminalLayoutsByTabId[TAB_ID])).toEqual([SIBLING_LEAF_ID])
     expect(state.setTabLayout).toHaveBeenCalledTimes(1)
+    expect(state.retireAgentPaneAuthority).toHaveBeenCalledExactlyOnceWith(
+      `${TAB_ID}:${LEAF_ID}`,
+      { preserveSleepingAgentSession: false }
+    )
   })
 })

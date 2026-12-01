@@ -872,6 +872,45 @@ describe('WorktreeCardAgents', () => {
     expect(markup).toContain('compact-agent-expansion-content flex flex-col gap-0.5 pt-0.5 pl-1')
   })
 
+  it('shows session age in compact mode after a turn finishes', async () => {
+    const { CompactAgentRow } = await import('./worktree-card-compact-agents')
+    const now = 5_000_000
+    const agent = mockAgent({
+      startedAt: now - 65 * 60_000,
+      stateStartedAt: now - 60_000,
+      state: 'done',
+      prompt: 'Curry comb video'
+    }) as DashboardAgentRowData
+    const markup = renderToStaticMarkup(
+      <CompactAgentRow agent={agent} now={now} onActivate={vi.fn()} />
+    )
+    expect(markup).toContain('>1h<')
+    expect(markup).not.toContain('>1m<')
+  })
+
+  it('keeps the compact count and hidden-helper badge in sync as the branch expands', async () => {
+    mockAgentActivityDisplayMode = 'compact'
+    mockCollapsedGroups = new Set()
+    mockAgents = [
+      mockAgent({ paneKey: 'curry:1', prompt: 'Curry comb video' }),
+      mockAgent({
+        paneKey: 'explore:1',
+        prompt: 'Find v2 prompts',
+        orchestration: { parentPaneKey: 'curry:1' }
+      })
+    ]
+    const { default: WorktreeCardAgents } = await import('./WorktreeCardAgents')
+    const folded = renderToStaticMarkup(<WorktreeCardAgents worktreeId="wt-count" />)
+    expect(folded).toContain('>2 agents<')
+    expect(folded).toContain('>+1<')
+
+    mockCollapsedGroups = new Set(['ra:project-agent-open:curry:1'])
+    const open = renderToStaticMarkup(<WorktreeCardAgents worktreeId="wt-count" />)
+    expect(open).toContain('>2 agents<')
+    expect(open).toContain('Find v2 prompts')
+    expect(open).not.toContain('>+1<')
+  })
+
   it('counts all compact lineage rows before revealing children', async () => {
     mockAgentActivityDisplayMode = 'compact'
     mockAgents = [

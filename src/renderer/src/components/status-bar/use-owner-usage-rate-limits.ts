@@ -21,7 +21,7 @@ import {
 // Why: accounts.list({refreshUsage}) waits for the host's provider fetches.
 const REMOTE_USAGE_REFRESH_TIMEOUT_MS = 30_000
 // Matches the desktop's own usage poll cadence.
-const REMOTE_USAGE_STALE_REOPEN_MS = 5 * 60_000
+const REMOTE_USAGE_STALE_REOPEN_MS = 15 * 60_000
 const REMOTE_USAGE_RECONNECT_DELAY_MS = 5_000
 const LOCAL_TARGET: RuntimeClientTarget = { kind: 'local' }
 

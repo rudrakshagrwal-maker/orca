@@ -15,6 +15,43 @@ const tab: TerminalTab = {
 }
 
 describe('shared CLI and structured child freshness', () => {
+  it('keeps a real Claude helper and omits a legacy shell even when it has a description', () => {
+    const parentEntry: AgentStatusEntry = {
+      paneKey: 'parent-pane',
+      state: 'working',
+      agentType: 'claude',
+      prompt: '',
+      updatedAt: 100,
+      stateStartedAt: 90,
+      firstStateStartedAt: 10,
+      stateHistory: [],
+      subagents: [
+        { id: 'buqctsuiy', description: 'Run the background job', state: 'working', startedAt: 40 },
+        { id: 'a12345', description: 'Find v2 prompts', state: 'working', startedAt: 20 }
+      ]
+    }
+
+    expect(buildSubagentChildRows({ parentEntry, tab, parentIsFresh: true })).toMatchObject([
+      { startedAt: 20, entry: { prompt: 'Find v2 prompts' } }
+    ])
+  })
+
+  it('uses the parent session start if an earlier child clock is replayed', () => {
+    const parentEntry: AgentStatusEntry = {
+      paneKey: 'parent-pane',
+      state: 'working',
+      prompt: '',
+      updatedAt: 100,
+      stateStartedAt: 90,
+      firstStateStartedAt: 30,
+      stateHistory: [],
+      subagents: [{ id: 'child', state: 'working', startedAt: 20 }]
+    }
+
+    const [child] = buildSubagentChildRows({ parentEntry, tab, parentIsFresh: true })
+    expect(child.startedAt).toBe(30)
+  })
+
   it.each([
     ['working', true, undefined, 'working'],
     ['working', true, 'live', 'working'],
