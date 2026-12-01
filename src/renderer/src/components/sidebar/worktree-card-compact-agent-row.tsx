@@ -218,6 +218,11 @@ export const CompactAgentRow = React.memo(function CompactAgentRow({
           dotTitle={sendTargetDisabledReason ? null : undefined}
           tooltipSide="right"
           lineTitle={!sendTargetDisabledReason}
+          identityIcon={
+            agent.childRow.kind === 'command' ? (
+              <AgentTypeIcon agentType={agent.agentType} size={13} />
+            ) : undefined
+          }
         />
       ) : (
         <>

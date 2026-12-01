@@ -36,6 +36,7 @@ type DecodedClaudeTask = {
   /** Monitors stay monitoring until the provider reports them running. */
   running: boolean
   name?: string
+  commandAgent?: string
   description?: string
   toolUseId?: string
   /** Runs `orca orchestration check --wait`: waiting on worker agents, so agent work. */
@@ -72,7 +73,12 @@ function observation(
     kind: task.kind,
     residency: task.backgrounded ? 'background' : 'foreground',
     state: waiting ? 'waiting' : task.running || task.kind !== 'monitor' ? 'working' : 'monitoring',
-    ...(task.name ? { name: task.name, agentType: task.name } : {}),
+    ...(task.name ? { name: task.name } : {}),
+    ...(task.kind === 'command'
+      ? { agentType: task.commandAgent ?? 'shell' }
+      : task.name
+        ? { agentType: task.name }
+        : {}),
     ...(task.description ? { description: task.description } : {}),
     ...(facts.totalTokens !== undefined ? { totalTokens: facts.totalTokens } : {}),
     ...(operation ? { operation } : {}),
@@ -160,7 +166,7 @@ export class ClaudeChildWorkDecoder {
 
   private started(id: string, message: Record<string, unknown>): void {
     const toolUseId = taskAliasId(message.tool_use_id)
-    const awaitsAgents = this.agentWaits.take(toolUseId)
+    const bash = this.agentWaits.take(toolUseId)
     if (message.ambient === true || message.skip_transcript === true) {
       return
     }
@@ -185,7 +191,8 @@ export class ClaudeChildWorkDecoder {
         name: taskName(message) ?? existing?.name,
         description: taskDescription(message.description) ?? existing?.description,
         toolUseId: toolUseId ?? existing?.toolUseId,
-        ...(awaitsAgents || existing?.awaitsAgents ? { awaitsAgents: true as const } : {})
+        commandAgent: bash?.agentType ?? existing?.commandAgent,
+        ...(bash?.awaitsAgents || existing?.awaitsAgents ? { awaitsAgents: true as const } : {})
       },
       {},
       restart
@@ -251,6 +258,7 @@ export class ClaudeChildWorkDecoder {
         name: name ?? existing?.name,
         description: description ?? existing?.description,
         toolUseId: existing?.toolUseId,
+        commandAgent: existing?.commandAgent,
         ...(existing?.awaitsAgents ? { awaitsAgents: true as const } : {})
       },
       {},

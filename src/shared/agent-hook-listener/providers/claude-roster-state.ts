@@ -182,7 +182,7 @@ export function seedClaudeSubagentRosterFromSnapshots(
   const roster = getOrCreateClaudeSubagentRoster(state, paneKey)
   for (const snapshot of snapshots) {
     // Idle teammates lack confirmation after restart; restore working seeds only and require live events for idle rows.
-    if (snapshot.state !== 'working') {
+    if (snapshot.state !== 'working' || snapshot.kind === 'command') {
       continue
     }
     roster.set(snapshot.id, {

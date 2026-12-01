@@ -19,7 +19,8 @@ export function buildRunningAgentChildRowModels(
     children?: readonly AgentChildWorkView[]
     subagents?: readonly AgentSubagentSnapshot[]
   },
-  context: AgentChildRowContext
+  context: AgentChildRowContext,
+  includeCommands = false
 ): AgentChildRowModel[] {
   const rows =
     source.children !== undefined
@@ -27,7 +28,7 @@ export function buildRunningAgentChildRowModels(
       : buildLegacyAgentChildRowModels(source.subagents ?? [], context)
   return flattenAgentChildRowModels(rows).filter(
     (row) =>
-      row.kind === 'agent' &&
+      (row.kind === 'agent' || (includeCommands && row.kind === 'command')) &&
       agentChildWorkIsRunning({ settled: row.settled, ownsLiveWork: ownsLiveWork(row) })
   )
 }

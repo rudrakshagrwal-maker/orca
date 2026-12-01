@@ -1,3 +1,9 @@
+import { claudeBackgroundCommandAgent } from './claude-background-task-kind'
+import {
+  AGENT_STATUS_TOOL_INPUT_MAX_LENGTH,
+  normalizeOptionalField
+} from './agent-status-field-normalization'
+import type { AgentSubagentSnapshot } from './agent-status-subagent-snapshot'
 import { isRecord } from './agent-status-child-work-value-guards'
 import { runsOrcaOrchestrationWait } from './orca-cli-invocations'
 
@@ -6,6 +12,7 @@ export type ClaudeLaunchedBackgroundTasks = Map<string, ClaudeLaunchedBackground
 
 type ClaudeLaunchedBackgroundTask = {
   kind: 'agent' | 'shell'
+  commandRow?: Pick<AgentSubagentSnapshot, 'agentType' | 'description' | 'startedAt'>
   /** A current child ended before its MAIN-agent launch identified the parent. */
   launchUnconfirmed?: true
   /** When the task was seen to end; set while its notification has not reached the main agent. */
@@ -32,7 +39,7 @@ export function readClaudeBackgroundTaskLaunch(
   toolResponse: unknown,
   toolInput?: unknown
 ):
-  | (Pick<ClaudeLaunchedBackgroundTask, 'kind' | 'awaitsAgents'> & {
+  | (Pick<ClaudeLaunchedBackgroundTask, 'kind' | 'awaitsAgents' | 'commandRow'> & {
       id: string
     })
   | null {
@@ -52,17 +59,33 @@ export function readClaudeBackgroundTaskLaunch(
   if (shellId.length === 0) {
     return null
   }
-  const command = isRecord(toolInput) ? toolInput.command : undefined
+  const input = isRecord(toolInput) ? toolInput : undefined
+  const command = input?.command
   return {
     id: shellId,
     kind: 'shell',
+    ...(toolName === 'Bash'
+      ? { commandRow: claudeBackgroundCommandRow(command, input?.description) }
+      : {}),
     ...(runsOrcaOrchestrationWait(command) ? { awaitsAgents: true as const } : {})
+  }
+}
+
+export function claudeBackgroundCommandRow(
+  command: unknown,
+  description: unknown,
+  startedAt = Date.now()
+): NonNullable<ClaudeLaunchedBackgroundTask['commandRow']> {
+  return {
+    agentType: claudeBackgroundCommandAgent(command),
+    description: normalizeOptionalField(description, AGENT_STATUS_TOOL_INPUT_MAX_LENGTH),
+    startedAt
   }
 }
 
 export function recordClaudeBackgroundTaskLaunch(
   tasks: ClaudeLaunchedBackgroundTasks,
-  launch: Pick<ClaudeLaunchedBackgroundTask, 'kind' | 'awaitsAgents' | 'listedOnly'> & {
+  launch: Pick<ClaudeLaunchedBackgroundTask, 'kind' | 'awaitsAgents' | 'listedOnly' | 'commandRow'> & {
     id: string
   }
 ): void {
@@ -70,6 +93,13 @@ export function recordClaudeBackgroundTaskLaunch(
   if (previous) {
     if (previous.kind === launch.kind) {
       previous.awaitsAgents ||= launch.awaitsAgents
+      if (launch.commandRow) {
+        previous.commandRow = {
+          startedAt: previous.commandRow?.startedAt ?? launch.commandRow.startedAt,
+          agentType: launch.commandRow.agentType ?? previous.commandRow?.agentType,
+          description: launch.commandRow.description ?? previous.commandRow?.description
+        }
+      }
       if (!launch.listedOnly) {
         previous.launchUnconfirmed = undefined
         previous.listedOnly = undefined
@@ -80,10 +110,23 @@ export function recordClaudeBackgroundTaskLaunch(
   if (makeClaudeTaskRecordRoom(tasks)) {
     tasks.set(launch.id, {
       kind: launch.kind,
+      ...(launch.commandRow ? { commandRow: launch.commandRow } : {}),
       ...(launch.awaitsAgents ? { awaitsAgents: true as const } : {}),
       ...(launch.listedOnly ? { listedOnly: true as const } : {})
     })
   }
+}
+
+export function claudeBackgroundCommandSnapshots(
+  tasks: ClaudeLaunchedBackgroundTasks | undefined
+): AgentSubagentSnapshot[] {
+  const rows: AgentSubagentSnapshot[] = []
+  for (const [id, task] of tasks ?? []) {
+    if (task.commandRow && task.notificationOwedAt === undefined) {
+      rows.push({ id, kind: 'command', state: 'working', ...task.commandRow })
+    }
+  }
+  return rows
 }
 
 function makeClaudeTaskRecordRoom(tasks: ClaudeLaunchedBackgroundTasks): boolean {

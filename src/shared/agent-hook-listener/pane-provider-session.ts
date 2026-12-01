@@ -34,14 +34,7 @@ function readAntigravityTranscriptOrigin(
   if (source === 'USER_EXPLICIT' && type === 'USER_INPUT') {
     return 'root'
   }
-  // Older user records carry prompt text without proving a resumable root identity.
-  if (
-    (source === 'USER' || source === 'USER_EXPLICIT') &&
-    (type === 'REQUEST' || type === 'USER_INPUT')
-  ) {
-    return 'unknown'
-  }
-  return 'child'
+  return source === 'SYSTEM' && type === 'SYSTEM_MESSAGE' ? 'child' : 'unknown'
 }
 
 export function readPaneSessionContext(

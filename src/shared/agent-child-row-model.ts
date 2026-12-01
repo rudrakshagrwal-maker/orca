@@ -271,13 +271,19 @@ export function buildLegacyAgentChildRowModels(
     return {
       id: subagent.id,
       providerId: subagent.id,
-      kind: 'agent',
+      kind: subagent.kind ?? 'agent',
       displayState,
       name,
       ...(subagent.agentType !== undefined ? { agentType: subagent.agentType } : {}),
       ...(subagent.model !== undefined ? { model: subagent.model } : {}),
       detail: agentChildRowDetail(
-        { evidence: 'child', kind: 'agent', name, agentType: subagent.agentType, settled: false },
+        {
+          evidence: 'child',
+          kind: subagent.kind ?? 'agent',
+          name,
+          agentType: subagent.agentType,
+          settled: false
+        },
         displayState
       ),
       firstObservedAt: subagent.startedAt,

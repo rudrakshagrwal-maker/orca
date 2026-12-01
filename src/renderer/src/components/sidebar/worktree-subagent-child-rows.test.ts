@@ -1,4 +1,7 @@
 import { describe, expect, it } from 'vitest'
+import { makePaneKey } from '../../../../shared/stable-pane-id'
+import { normalizeHookPayload } from '../../../../shared/agent-hook-listener'
+import { createHookListenerState } from '../../../../shared/agent-hook-listener/listener-state'
 import type { AgentStatusEntry } from '../../../../shared/agent-status-types'
 import type { TerminalTab } from '../../../../shared/terminal-tab-types'
 import { buildSubagentChildRows } from './worktree-subagent-child-rows'
@@ -34,6 +37,106 @@ describe('shared CLI and structured child freshness', () => {
     expect(buildSubagentChildRows({ parentEntry, tab, parentIsFresh: true })).toMatchObject([
       { startedAt: 20, entry: { prompt: 'Find v2 prompts' } }
     ])
+  })
+
+  it('uses the shell identity when an older host sends a Bash task label as the agent type', () => {
+    const parentEntry: AgentStatusEntry = {
+      paneKey: 'parent-pane',
+      state: 'working',
+      agentType: 'claude',
+      prompt: '',
+      updatedAt: 100,
+      stateStartedAt: 90,
+      stateHistory: [],
+      children: [
+        {
+          id: 'bash',
+          providerId: 'bash',
+          kind: 'command',
+          name: 'Run research',
+          agentType: 'Run research',
+          model: 'claude-opus-4-8',
+          state: 'working',
+          membership: 'live',
+          firstObservedAt: 90,
+          observedAt: 100,
+          stoppable: true,
+          invocation: { invocationId: 'bash-run', generation: 1 }
+        }
+      ]
+    }
+    const [child] = buildSubagentChildRows({ parentEntry, tab, parentIsFresh: true })
+    expect(child).toMatchObject({ agentType: 'shell', entry: { prompt: 'Shell · Run research' } })
+    expect(child.entry.model).toBeUndefined()
+  })
+
+  it.each([
+    ["agy -p 'research'", 'antigravity', 'Antigravity'],
+    ['codex exec research', 'codex', 'Codex'],
+    ['"C:\\Program Files\\Agents\\codex.cmd" exec research', 'codex', 'Codex'],
+    ['claude -p research', 'claude', 'Claude'],
+    ['"/opt/agent tools/gemini" -p research', 'gemini', 'Gemini'],
+    ['echo agy -p research', 'shell', 'Shell']
+  ])('uses the identity of a Claude background Bash command: %s', (command, agentType, label) => {
+    const state = createHookListenerState()
+    const paneKey = makePaneKey(tab.id, '11111111-1111-4111-8111-111111111111')
+    const send = (payload: Record<string, unknown>) =>
+      normalizeHookPayload(state, 'claude', { paneKey, env: 'production', payload }, 'production')
+    const launch = send({
+      hook_event_name: 'PostToolUse',
+      tool_name: 'Bash',
+      tool_input: { command, description: 'Run research', run_in_background: true },
+      tool_response: { backgroundTaskId: 'bresearch' }
+    })
+    expect(launch).not.toBeNull()
+    const parentEntry: AgentStatusEntry = {
+      paneKey,
+      tabId: tab.id,
+      state: 'working',
+      prompt: '',
+      updatedAt: 100,
+      stateStartedAt: 90,
+      stateHistory: [],
+      ...launch?.payload,
+      model: 'claude-opus-4-8'
+    }
+
+    const [child] = buildSubagentChildRows({ parentEntry, tab, parentIsFresh: true })
+    expect(child).toMatchObject({
+      agentType,
+      childRow: { kind: 'command' },
+      activationPaneKey: paneKey,
+      entry: { prompt: `${label} · Run research` }
+    })
+    expect(child.entry.model).toBeUndefined()
+
+    const inventory = normalizeHookPayload(
+      createHookListenerState(),
+      'claude',
+      {
+        paneKey,
+        env: 'production',
+        payload: {
+          hook_event_name: 'Stop',
+          background_tasks: [
+            { id: 'bresearch', type: 'shell', status: 'running', command, description: 'Run research' }
+          ]
+        }
+      },
+      'production'
+    )
+    expect(inventory?.payload.subagents).toMatchObject([
+      { id: 'bresearch', kind: 'command', description: 'Run research' }
+    ])
+    const [recovered] = buildSubagentChildRows({
+      parentEntry: { ...parentEntry, subagents: inventory?.payload.subagents },
+      tab,
+      parentIsFresh: true
+    })
+    expect(recovered).toMatchObject({ agentType, entry: { prompt: `${label} · Run research` } })
+
+    const stop = send({ hook_event_name: 'Stop', background_tasks: [] })
+    expect(stop?.payload.subagents).toBeUndefined()
   })
 
   it('uses the parent session start if an earlier child clock is replayed', () => {

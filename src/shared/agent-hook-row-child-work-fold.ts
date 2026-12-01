@@ -13,8 +13,7 @@ export function foldMainAgentWithRowChildWork(
   row: RowChildWork
 ): AgentLeadStatusResolution {
   const childWorkLiveness = agentChildWorkLiveness([
-    ...(row.payload.subagents?.map((child) => ({ kind: 'agent' as const, state: child.state })) ??
-      []),
+    ...(row.payload.subagents?.map(({ kind = 'agent', state }) => ({ kind, state })) ?? []),
     ...(row.claudeRunningNonAgentTask
       ? [{ kind: 'command' as const, state: 'working' as const }]
       : [])
