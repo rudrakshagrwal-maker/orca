@@ -79,7 +79,8 @@ export function getWorkspaceCleanupAgentEvidence(
       terminalLayoutsByTabId: state.terminalLayoutsByTabId,
       runtimeAgentOrchestrationByPaneKey: state.runtimeAgentOrchestrationByPaneKey,
       paneForegroundAgentByPaneKey: state.paneForegroundAgentByPaneKey,
-      now: Date.now()
+      now: Date.now(),
+      keepWorkingTitleEvidence: true
     })
     const owners = new Map(
       rows.filter((row) => row.rowSource !== 'subagent').map((row) => [row.paneKey, row])

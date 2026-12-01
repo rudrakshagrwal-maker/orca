@@ -25,6 +25,8 @@ import {
 } from './ActivityPrototypePage-test-fixtures'
 import { EVENTS_PER_PANE_CAP } from './activity-event-cap'
 import type { Tab } from '../../../../shared/tab-types'
+import { structuredAgentSessionPaneKey } from '../../../../shared/agent-session/view/structured-agent-session-projection'
+import { countActivityUnread } from './useActivityUnreadCount'
 
 {
   const PANE_A = makePaneKey('tab-1', LEAF_ID)
@@ -256,6 +258,47 @@ import type { Tab } from '../../../../shared/tab-types'
         expect(cached.liveAgentByPaneKey).toEqual(cold.liveAgentByPaneKey)
         expect(cached.threads).toEqual(coldThreads)
       }
+    })
+
+    it('drops a finished chat from Activity and unread when its tab closes', () => {
+      const tab = {
+        id: 'tab-1',
+        worktreeId: makeWorktree().id,
+        groupId: 'group-1',
+        customLabel: null,
+        color: null,
+        sortOrder: 0,
+        createdAt: 1,
+        entityId: 'session-1',
+        contentType: 'agent-session',
+        agentSessionAgent: 'codex',
+        label: 'Codex chat'
+      } satisfies Tab
+      const paneKey = structuredAgentSessionPaneKey(tab.id, tab.entityId)
+      const chat = entry(paneKey, {
+        agentType: 'codex',
+        worktreeId: tab.worktreeId,
+        terminalResumeEligible: false,
+        stateHistory: []
+      })
+      const args = makeArgs({
+        tabsByWorktree: { [tab.worktreeId]: [makeTabWithIds('tab-2', tab.worktreeId)] },
+        unifiedTabsByWorktree: { [tab.worktreeId]: [tab] },
+        agentStatusByPaneKey: {
+          [paneKey]: chat,
+          [PANE_B]: entry(PANE_B, { state: 'working', stateHistory: [] })
+        }
+      })
+      const closed = { ...args, unifiedTabsByWorktree: {} }
+      const unread = (input: BuildArgs) =>
+        countActivityUnread({ ...input, migrationUnsupportedByPtyId: {} }, NOW)
+      const listed = (input: BuildArgs) =>
+        new Set(buildActivityEvents(input).events.map((event) => event.entry.paneKey))
+
+      expect(listed(args)).toEqual(new Set([paneKey, PANE_B]))
+      expect(unread(args)).toBe(2)
+      expect(listed(closed)).toEqual(new Set([PANE_B]))
+      expect(unread(closed)).toBe(1)
     })
 
     it('keeps first-source-wins dedupe when a pane is both live and retained, and evicts gone panes', () => {

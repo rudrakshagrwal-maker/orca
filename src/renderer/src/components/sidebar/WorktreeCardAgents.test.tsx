@@ -1,3 +1,4 @@
+// @vitest-environment happy-dom
 import { renderToStaticMarkup } from 'react-dom/server'
 import type { ReactNode } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -902,13 +903,13 @@ describe('WorktreeCardAgents', () => {
     const { default: WorktreeCardAgents } = await import('./WorktreeCardAgents')
     const folded = renderToStaticMarkup(<WorktreeCardAgents worktreeId="wt-count" />)
     expect(folded).toContain('>2 agents<')
-    expect(folded).toContain('>+1<')
+    expect(folded).toContain('+1</span>')
 
     mockCollapsedGroups = new Set(['ra:project-agent-open:curry:1'])
     const open = renderToStaticMarkup(<WorktreeCardAgents worktreeId="wt-count" />)
     expect(open).toContain('>2 agents<')
     expect(open).toContain('Find v2 prompts')
-    expect(open).not.toContain('>+1<')
+    expect(open).not.toContain('+1</span>')
   })
 
   it('counts all compact lineage rows before revealing children', async () => {

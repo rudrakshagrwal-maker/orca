@@ -104,7 +104,7 @@ export function registerPtyConnectionParkRevealModelSnapshotTests(): void {
         await flushAsyncTicks(2)
       }
       expect(wroteParkedSnapshot()).toBe(true)
-      expect(refresh).not.toHaveBeenCalled()
+      const refreshesBeforeParse = refresh.mock.calls.length
 
       for (let step = 0; step < 30; step += 1) {
         parseCallbacks.shift()?.()
@@ -119,7 +119,12 @@ export function registerPtyConnectionParkRevealModelSnapshotTests(): void {
       expect(writes.join('')).toContain('current screen from initial subscribe')
       expect(transport.getPtyId).toHaveReturnedWith(remotePtyId)
       expect(pane.fitAddon.fit).toHaveBeenCalled()
-      expect(refresh).toHaveBeenCalledWith(0, 34)
+      const lastFitOrder = pane.fitAddon.fit.mock.invocationCallOrder.at(-1)!
+      const refreshesAfterFit = refresh.mock.calls.filter(
+        (_, index) =>
+          index >= refreshesBeforeParse && refresh.mock.invocationCallOrder[index] > lastFitOrder
+      )
+      expect(refreshesAfterFit).toContainEqual([0, 34])
     })
 
     it('keeps a parked main-model alt frame at its capture grid while hidden', async () => {

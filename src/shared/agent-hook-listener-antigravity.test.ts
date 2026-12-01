@@ -483,7 +483,7 @@ describe('shared agent-hook-listener', () => {
     expect(lateTool).toBeNull()
   })
 
-  // Event order captured from agy 1.4.7 (#17650); transcript contents below are synthetic, not origin evidence.
+  // Event order captured from agy 1.4.7 (#17650).
   it('keeps an Antigravity parent working until its own idle Stop when a subagent finishes', () => {
     const tmpDir = mkdtempSync(join(tmpdir(), 'orca-antigravity-subagent-'))
     const writeTranscript = (name: string, request: string, reply: string): string => {
@@ -491,7 +491,9 @@ describe('shared agent-hook-listener', () => {
       writeFileSync(
         path,
         `${[
-          JSON.stringify({ source: 'USER_EXPLICIT', type: 'USER_INPUT', content: request }),
+          JSON.stringify(name === 'child'
+            ? { source: 'SYSTEM', type: 'SYSTEM_MESSAGE', content: request }
+            : { source: 'USER_EXPLICIT', type: 'USER_INPUT', content: request }),
           JSON.stringify({ source: 'MODEL', type: 'PLANNER_RESPONSE', content: reply })
         ].join('\n')}\n`
       )
@@ -620,4 +622,222 @@ describe('shared agent-hook-listener', () => {
       })
     ).toBe(false)
   })
+})
+
+it('keeps the pane working when the coordinator parks on swarm_wait and drops swarm worker Stops', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'orca-agy-swarm-'))
+  try {
+    const rootTranscript = join(dir, 'root.jsonl')
+    const secondRootTranscript = join(dir, 'root-b.jsonl')
+    const workerTranscript = join(dir, 'worker.jsonl')
+    const monitorTranscript = join(dir, 'monitor.jsonl')
+    writeFileSync(
+      rootTranscript,
+      `${JSON.stringify({ source: 'USER_EXPLICIT', type: 'USER_INPUT', content: '/swarm fix bug' })}\n`
+    )
+    writeFileSync(
+      secondRootTranscript,
+      `${JSON.stringify({ source: 'USER_EXPLICIT', type: 'USER_INPUT', content: 'New root task' })}\n`
+    )
+    writeFileSync(
+      workerTranscript,
+      `${JSON.stringify({ source: 'SYSTEM', type: 'SYSTEM_MESSAGE', content: 'Worker brief' })}\n`
+    )
+    writeFileSync(
+      monitorTranscript,
+      `${JSON.stringify({ source: 'SYSTEM', type: 'SYSTEM_MESSAGE', content: 'Monitor brief' })}\n`
+    )
+
+    const paneKey = 'tab-1:11111111-1111-4111-8111-111111111111'
+    const state = createHookListenerState()
+    const send = (event: string, payload: Record<string, unknown>) =>
+      normalizeHookPayload(
+        state,
+        'antigravity',
+        {
+          paneKey,
+          env: 'production',
+          hook_event_name: event,
+          payload
+        },
+        'production'
+      )?.payload ?? null
+
+    // Coordinator spawns a worker with `swarm` and parks via `swarm_wait`.
+    expect(
+      send('PreInvocation', {
+        conversationId: 'coord-1',
+        lastUserInput: '/swarm fix bug',
+        transcriptPath: rootTranscript
+      })
+    ).toMatchObject({ state: 'working' })
+    send('PreToolUse', {
+      conversationId: 'coord-1',
+      transcriptPath: rootTranscript,
+      toolCall: { name: 'swarm', args: { action: 'add', name: 'worker-1' } }
+    })
+    send('PreToolUse', {
+      conversationId: 'coord-1',
+      transcriptPath: rootTranscript,
+      toolCall: { name: 'swarm_wait', args: { since: 1, mentions_only: true } }
+    })
+    send('PostToolUse', {
+      conversationId: 'coord-1',
+      transcriptPath: rootTranscript,
+      toolCall: { name: 'swarm_wait', args: { since: 1, mentions_only: true } }
+    })
+    // A sibling tool in the same batch finishing after swarm_wait must not clear the park.
+    send('PostToolUse', {
+      conversationId: 'coord-1',
+      transcriptPath: rootTranscript,
+      toolCall: { name: 'post_message', args: { text: '@worker-1 go' } }
+    })
+
+    // Coordinator's Stop after swarm_wait stays working even when fullyIdle=true.
+    const parked = send('Stop', {
+      conversationId: 'coord-1',
+      transcriptPath: rootTranscript,
+      fullyIdle: true,
+      terminationReason: 'TERMINAL_CUSTOM_HOOK'
+    })
+    expect(parked).toMatchObject({
+      state: 'working',
+      mainAgent: { state: 'done' }
+    })
+    expect(parked?.mainAgent?.outcome).toBeUndefined()
+
+    // A parked worker cannot finish the pane.
+    expect(
+      send('PreInvocation', { conversationId: 'worker-1', transcriptPath: workerTranscript })
+    ).toBeNull()
+    expect(
+      send('PreToolUse', {
+        conversationId: 'worker-1',
+        transcriptPath: workerTranscript,
+        toolCall: { name: 'swarm_wait', args: { since: 2 } }
+      })
+    ).toBeNull()
+    expect(
+      send('Stop', {
+        conversationId: 'worker-1',
+        transcriptPath: workerTranscript,
+        fullyIdle: true,
+        terminationReason: 'TERMINAL_CUSTOM_HOOK'
+      })
+    ).toBeNull()
+
+    // A finishing worker cannot finish the pane either.
+    expect(
+      send('PreInvocation', { conversationId: 'worker-2', transcriptPath: workerTranscript })
+    ).toBeNull()
+    expect(
+      send('Stop', {
+        conversationId: 'worker-2',
+        transcriptPath: workerTranscript,
+        fullyIdle: true,
+        terminationReason: 'NO_TOOL_CALL'
+      })
+    ).toBeNull()
+
+    // Coordinator wakes up, answers the user without swarm_wait, and finishes cleanly.
+    send('PreInvocation', {
+      conversationId: 'coord-1',
+      lastUserInput: '/swarm fix bug',
+      transcriptPath: rootTranscript
+    })
+    expect(
+      send('Stop', {
+        conversationId: 'coord-1',
+        transcriptPath: rootTranscript,
+        fullyIdle: true,
+        terminationReason: 'NO_TOOL_CALL',
+        last_assistant_message: 'All workers finished and the fix is merged.'
+      })
+    ).toMatchObject({
+      state: 'done',
+      lastAssistantMessage: 'All workers finished and the fix is merged.'
+    })
+
+    // A swarm_monitor cron tick after the coordinator finished must still be ignored.
+    expect(
+      send('PreInvocation', { conversationId: 'monitor-1', transcriptPath: monitorTranscript })
+    ).toBeNull()
+    expect(
+      send('PreToolUse', {
+        conversationId: 'monitor-1',
+        transcriptPath: monitorTranscript,
+        toolCall: { name: 'swarm_wait', args: { since: 5, mentions_only: true } }
+      })
+    ).toBeNull()
+    expect(
+      send('Stop', {
+        conversationId: 'monitor-1',
+        transcriptPath: monitorTranscript,
+        fullyIdle: true,
+        terminationReason: 'TERMINAL_CUSTOM_HOOK'
+      })
+    ).toBeNull()
+
+    // A failed swarm_wait or a user cancellation still lets Stop settle as done.
+    send('PreInvocation', {
+      conversationId: 'coord-1',
+      lastUserInput: 'Follow up',
+      transcriptPath: rootTranscript
+    })
+    send('PreToolUse', {
+      conversationId: 'coord-1',
+      transcriptPath: rootTranscript,
+      toolCall: { name: 'swarm_wait', args: { since: -1 } }
+    })
+    send('PostToolUse', {
+      conversationId: 'coord-1',
+      transcriptPath: rootTranscript,
+      toolCall: { name: 'swarm_wait', args: { since: -1 } },
+      error: 'invalid since value'
+    })
+    expect(
+      send('Stop', {
+        conversationId: 'coord-1',
+        transcriptPath: rootTranscript,
+        fullyIdle: true,
+        terminationReason: 'NO_TOOL_CALL',
+        last_assistant_message: 'Done.'
+      })
+    ).toMatchObject({ state: 'done', lastAssistantMessage: 'Done.' })
+
+    send('PreInvocation', {
+      conversationId: 'coord-1',
+      lastUserInput: 'Cancel test',
+      transcriptPath: rootTranscript
+    })
+    send('PreToolUse', {
+      conversationId: 'coord-1',
+      transcriptPath: rootTranscript,
+      toolCall: { name: 'swarm_wait', args: { since: 5 } }
+    })
+    expect(
+      send('Stop', {
+        conversationId: 'coord-1',
+        transcriptPath: rootTranscript,
+        fullyIdle: true,
+        terminationReason: 'USER_CANCELED'
+      })
+    ).toMatchObject({ state: 'done' })
+
+    // A proven new root conversation on the same pane is admitted even without lastUserInput
+    // while the previous root still owns subagentParent.
+    send('PreToolUse', {
+      conversationId: 'coord-1',
+      transcriptPath: rootTranscript,
+      toolCall: { name: 'swarm', args: { action: 'status' } }
+    })
+    expect(
+      send('PreInvocation', {
+        conversationId: 'coord-2',
+        transcriptPath: secondRootTranscript
+      })
+    ).toMatchObject({ state: 'working', prompt: 'New root task' })
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
 })

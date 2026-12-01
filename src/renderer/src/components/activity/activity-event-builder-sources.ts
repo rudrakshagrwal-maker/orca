@@ -9,6 +9,7 @@ import type { Worktree } from '../../../../shared/worktree/types'
 import type { ActivityLiveAgentSnapshot, ActivityEvent } from './activity-thread-types'
 import type { ActivityEventBuildCache } from './activity-event-build-cache'
 import { resolvePaneBuild } from './activity-event-build-cache'
+import { isClosedFinishedChatInActivity } from './activity-event-state'
 import type { BuildActivityEventsArgs } from './activity-event-builder'
 
 export function appendUnsupportedAndRetainedEvents(context: {
@@ -76,14 +77,13 @@ export function appendUnsupportedAndRetainedEvents(context: {
     pushPaneEvents(paneEvents, rowEntry)
   }
 
+  const structuredTabs = args.unifiedTabsByWorktree
+    ? getStructuredAgentSessionTabsByPaneKey(args.unifiedTabsByWorktree)
+    : undefined
   for (const [paneKey, retained] of Object.entries(args.retainedAgentsByPaneKey)) {
     if (
-      !parseAgentStatusPaneIdentity(
-        paneKey,
-        args.unifiedTabsByWorktree
-          ? getStructuredAgentSessionTabsByPaneKey(args.unifiedTabsByWorktree).get(paneKey)
-          : undefined
-      )
+      isClosedFinishedChatInActivity(retained.entry, structuredTabs) ||
+      !parseAgentStatusPaneIdentity(paneKey, structuredTabs?.get(paneKey))
     ) {
       continue
     }

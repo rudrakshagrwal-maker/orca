@@ -49,7 +49,7 @@ export function createAgentStatusCleanupActions(
       })
     },
 
-    removeAgentStatus: (paneKey) => {
+    removeAgentStatus: (paneKey, opts) => {
       const current = get()
       // PTY exit may mean unverified SSH loss; retained-only panes keep ack/cutoff/manual-unread state. Sweep only rows actually present (preserveActivityClearedState).
       if (
@@ -80,9 +80,16 @@ export function createAgentStatusCleanupActions(
           (entry) => entry.paneKey === paneKey
         )
         const paneKeys = new Set([paneKey])
-        const nextAck = removePaneKeys(s.acknowledgedAgentsByPaneKey, paneKeys)
-        const nextClearedAt = removePaneKeys(s.activityClearedAtByPaneKey, paneKeys)
-        const nextManualUnread = removePaneKeys(s.manuallyUnreadTurnsByPaneKey, paneKeys)
+        const preserve = opts?.preserveActivityReceipts
+        const nextAck = preserve
+          ? s.acknowledgedAgentsByPaneKey
+          : removePaneKeys(s.acknowledgedAgentsByPaneKey, paneKeys)
+        const nextClearedAt = preserve
+          ? s.activityClearedAtByPaneKey
+          : removePaneKeys(s.activityClearedAtByPaneKey, paneKeys)
+        const nextManualUnread = preserve
+          ? s.manuallyUnreadTurnsByPaneKey
+          : removePaneKeys(s.manuallyUnreadTurnsByPaneKey, paneKeys)
         return {
           agentStatusByPaneKey: next,
           agentLaunchConfigByPaneKey: nextLaunchConfigs,

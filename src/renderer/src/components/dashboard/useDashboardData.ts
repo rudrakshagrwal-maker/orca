@@ -6,6 +6,8 @@ import type { AgentChildRowModel } from '../../../../shared/agent-child-row-mode
 export type DashboardAgentRow = {
   /** Synthetic subagent keys identify rows only; they have no PTY and must never be parsed as pane keys. */
   paneKey: string
+  /** Live pane slot for rows derived from a terminal title. */
+  runtimePaneId?: number
   entry: AgentStatusEntry
   tab: TerminalTab
   agentType: AgentType

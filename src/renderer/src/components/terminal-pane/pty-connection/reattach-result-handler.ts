@@ -99,7 +99,7 @@ export function bindHandleReattachResult(sessionBag: ConnectPanePtySession): voi
     }
     // Bump generation only after ownership admission so superseded results cannot cancel current snapshot prepaint.
     session.authoritativeReattachGeneration += 1
-    const connectResult =
+    let connectResult =
       result && typeof result === 'object' && 'id' in result ? (result as PtyConnectResult) : null
     if (connectResult?.incarnationId) {
       session.remotePtyIncarnationId = connectResult.incarnationId
@@ -301,6 +301,10 @@ export function bindHandleReattachResult(sessionBag: ConnectPanePtySession): voi
       reattachPayloadApplied: !shouldApplyStructuralPayload,
       skippedAltFrameCaptureCols: null
     }
+    // Replay owns these bytes until parsing ends; a hidden fit can remain pending until reveal.
+    result = undefined
+    connectResult = null
+    prefetchedParkModelSnapshot = null
     const { applyReattachPayload, fitAfterReattachRestore } = createReattachPayloadHandlers(
       session,
       reattachPayload

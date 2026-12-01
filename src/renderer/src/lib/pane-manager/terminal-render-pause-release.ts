@@ -8,6 +8,7 @@ type MaybePausableRenderService = {
   _isPaused?: boolean
   _needsFullRefresh?: boolean
   _pausedResizeTask?: { flush?: () => void } | null
+  _renderDebouncer?: { _rowStart?: number; _rowEnd?: number }
   refreshRows?: (start: number, end: number, sync?: boolean) => void
   _renderer?: { value?: MaybeWebglRenderer | null } | MaybeWebglRenderer | null
 }
@@ -65,8 +66,45 @@ export function forceRepaintThroughRenderPause(terminal: unknown): boolean {
   }
 }
 
+type RenderObservableTerminal = {
+  onRender?: (listener: () => void) => { dispose: () => void }
+}
+
+// Terminals whose WebGL canvas was emptied while paused, mapped to the render listener that clears the mark.
+const unpaintedCanvasTerminals = new WeakMap<object, { dispose: () => void }>()
+
+function hasUnpaintedCanvas(terminal: unknown): terminal is object {
+  return typeof terminal === 'object' && terminal !== null && unpaintedCanvasTerminals.has(terminal)
+}
+
+function forgetUnpaintedCanvas(terminal: unknown): void {
+  if (typeof terminal !== 'object' || terminal === null) {
+    return
+  }
+  unpaintedCanvasTerminals.get(terminal)?.dispose()
+  unpaintedCanvasTerminals.delete(terminal)
+}
+
+function rememberUnpaintedCanvas(terminal: unknown): void {
+  if (typeof terminal !== 'object' || terminal === null || unpaintedCanvasTerminals.has(terminal)) {
+    return
+  }
+  const observable: RenderObservableTerminal = terminal
+  if (typeof observable.onRender !== 'function') {
+    return
+  }
+  unpaintedCanvasTerminals.set(
+    terminal,
+    observable.onRender(() => forgetUnpaintedCanvas(terminal))
+  )
+}
+
 /** Preserve the coherent canvas through DEC 2026; RenderService waits for frame close with xterm’s bounded safety timeout. */
 export function requestFullViewportPresent(terminal: unknown): boolean {
+  if (hasUnpaintedCanvas(terminal)) {
+    // Nothing coherent to preserve: the canvas was emptied while paused and has not painted since.
+    return forceFullViewportPresent(terminal)
+  }
   const service = getRenderService(terminal)
   if (!service) {
     return false
@@ -113,7 +151,48 @@ export function isSynchronizedOutputHeld(terminal: unknown): boolean {
   )
 }
 
-/** Force a full present through pause/DEC 2026 only for held keystroke echo, replay hold-cap expiry, or revealing a released canvas (no coherent frame left to keep). Mid-frame painting exposes unfinished TUIs (#32198); reveal/recovery use requestFullViewportPresent. Normal unpaused paint falls back to refresh: direct first-splash renderRows precedes stable cell metrics and leaves a 1px gutter. */
+/** A new or resized WebGL canvas holds no frame to keep, so DEC 2026 must not leave it blank until the frame closes. A paused one paints on its reveal present instead. */
+export function presentEmptiedCanvas(terminal: unknown): boolean {
+  const service = getRenderService(terminal)
+  if (!service) {
+    return false
+  }
+  if (service._isPaused === true) {
+    rememberUnpaintedCanvas(terminal)
+    return false
+  }
+  if (!isSynchronizedOutputHeld(terminal)) {
+    return false
+  }
+  return forceFullViewportPresent(terminal)
+}
+
+/** Paint a restored, unpaused canvas synchronously using xterm's size clamp. */
+export function paintReplacementCanvasNow(terminal: unknown): boolean {
+  const service = getRenderService(terminal)
+  const rows = (terminal as TerminalWithRenderService | null)?.rows
+  if (!service || service._isPaused === true || typeof rows !== 'number' || rows < 1) {
+    return false
+  }
+  const debouncer = service._renderDebouncer
+  const queued = debouncer && { start: debouncer._rowStart, end: debouncer._rowEnd }
+  if (debouncer) {
+    debouncer._rowStart = undefined
+    debouncer._rowEnd = undefined
+  }
+  try {
+    service.refreshRows(0, rows - 1, true)
+    return true
+  } catch {
+    if (debouncer && queued) {
+      debouncer._rowStart = queued.start
+      debouncer._rowEnd = queued.end
+    }
+    return false
+  }
+}
+
+/** Force a full present through pause/DEC 2026 only for held keystroke echo, replay hold-cap expiry, or a released, new or resized canvas (no coherent frame left to keep). Mid-frame painting exposes unfinished TUIs (#32198); reveal/recovery use requestFullViewportPresent. Normal unpaused paint falls back to refresh: direct first-splash renderRows precedes stable cell metrics and leaves a 1px gutter. */
 export function forceFullViewportPresent(terminal: unknown): boolean {
   const service = getRenderService(terminal)
   if (!service) {
@@ -139,6 +218,8 @@ export function forceFullViewportPresent(terminal: unknown): boolean {
     // New tabs can still be observer-paused; use refreshRows for its dimension clamp to avoid a 1px gutter. Only DEC 2026 requires direct renderRows.
     if (syncHeld && typeof renderer?.renderRows === 'function') {
       renderer.renderRows(0, rows - 1)
+      // renderRows skips onRender; any forced paint fills the canvas, so only one may land mid-frame.
+      forgetUnpaintedCanvas(terminal)
       return true
     }
     service.refreshRows(0, rows - 1, true)

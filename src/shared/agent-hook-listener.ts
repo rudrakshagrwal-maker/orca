@@ -68,7 +68,7 @@ export function normalizeHookPayload(
     state.claudeUnconfirmedRestoredStatusPaneKeys.delete(stampedPaneKey)
   }
   const sessions = readPaneSessionContext(state, source, envelope, eventName)
-  const { providerSession, statusAdmissionSession } = sessions
+  const { providerSession, statusAdmissionSession, antigravityTranscriptOrigin } = sessions
   if (source === 'opencode' && record.opencodeTui === 1 && !providerSession) {
     return null
   }
@@ -232,7 +232,8 @@ export function normalizeHookPayload(
     hookPayload: hookPayloadRecord,
     envelope: record,
     extractedPrompt,
-    previousOpenCodeMainAgent: options.previousOpenCodeMainAgent
+    previousOpenCodeMainAgent: options.previousOpenCodeMainAgent,
+    antigravityTranscriptOrigin
   })
   const providerSessionOnly =
     (source === 'pi' || source === 'prime-agent' || source === 'jcode') &&

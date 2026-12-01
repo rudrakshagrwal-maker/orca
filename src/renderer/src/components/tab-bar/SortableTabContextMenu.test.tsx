@@ -49,26 +49,8 @@ vi.mock('@/components/ui/context-menu', () => ({
   ContextMenuTrigger: ({ children }: { children?: ReactNode }) => children
 }))
 
-vi.mock('lucide-react', () => ({
-  ArrowDown: () => null,
-  ArrowLeft: () => null,
-  ArrowRight: () => null,
-  ArrowUp: () => null,
-  Columns2: () => null,
-  Copy: () => null,
-  ListX: () => null,
-  MessageSquare: () => null,
-  PanelBottomClose: () => null,
-  PanelLeftClose: () => null,
-  PanelRightClose: () => null,
-  Pencil: () => null,
-  Pin: () => null,
-  PinOff: () => null,
-  SquareTerminal: () => null,
-  X: () => null
-}))
-
-vi.mock('@/i18n/i18n', () => ({
+vi.mock('@/i18n/i18n', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/i18n/i18n')>()),
   translate: (_key: string, fallback: string) => fallback
 }))
 

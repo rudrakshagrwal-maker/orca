@@ -85,7 +85,7 @@ it('renders a crown-free tree row with title, session age, disclosure and leadin
   expect(markup).not.toContain('lucide-crown')
   expect(markup).toContain('+2')
   expect(markup).toContain('aria-expanded="false"')
-  expect(markup.indexOf('text-destructive')).toBeLessThan(markup.indexOf('Terminal 1'))
+  expect(markup.indexOf('text-destructive')).toBeLessThan(markup.indexOf('>Terminal 1<'))
   expect(markup).toContain('>1h<')
   expect(markup).toContain('text-destructive')
   expect(markup).not.toContain('data-agent-row-tool-placeholder')

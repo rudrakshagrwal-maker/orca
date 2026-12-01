@@ -5,7 +5,11 @@ import {
   buildPosixHookSpoolLines,
   buildWindowsHookEnvironmentGuardLines
 } from '../agent-hooks/hook-stdin-contract'
+import { WINDOWS_NATIVE_HOOK_EXECUTABLE_NAME } from '../agent-hooks/windows-native-hook-executable'
 import { ANTIGRAVITY_PRE_TOOL_USE_DECISION } from './hook-events'
+
+// Matches the handled exit code of the native Windows hook.
+const ANTIGRAVITY_NATIVE_HANDLED_EXIT_CODE = 17
 
 export function getManagedScript(
   target: 'local' | 'posix' = 'local',
@@ -25,6 +29,12 @@ export function getManagedScript(
       ')',
       'if defined ORCA_AGENT_HOOK_ENDPOINT if exist "%ORCA_AGENT_HOOK_ENDPOINT%" call "%ORCA_AGENT_HOOK_ENDPOINT%" 2>nul',
       ...buildWindowsHookEnvironmentGuardLines(),
+      // Older copies return 0 without reading stdin. A crash can occur after a read.
+      `if exist "%~dp0${WINDOWS_NATIVE_HOOK_EXECUTABLE_NAME}" (`,
+      `  "%~dp0${WINDOWS_NATIVE_HOOK_EXECUTABLE_NAME}" antigravity >nul 2>nul`,
+      `  if errorlevel ${ANTIGRAVITY_NATIVE_HANDLED_EXIT_CODE} if not errorlevel ${ANTIGRAVITY_NATIVE_HANDLED_EXIT_CODE + 1} exit /b 0`,
+      '  if not errorlevel 0 exit /b 0',
+      ')',
       'set "ELECTRON_RUN_AS_NODE=1"',
       `if not defined ORCA_AGENT_HOOK_NODE set "ORCA_AGENT_HOOK_NODE=${windowsRuntimePath.replaceAll('%', '%%')}"`,
       '"%ORCA_AGENT_HOOK_NODE%" "%~dp0antigravity-hook-post.cjs" >nul 2>nul',

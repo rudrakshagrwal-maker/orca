@@ -23,7 +23,7 @@ let invalid = false;
 const stack = [];
 const maxBytes = ${HOOK_REQUEST_MAX_BYTES};
 let idleTimer;
-const absoluteTimer = setTimeout(finish, 7000);
+const absoluteTimer = setTimeout(finish, 3000);
 function finish() {
   if (finished) return;
   finished = true;

@@ -90,12 +90,63 @@ function makeSplitPaneLayout(firstLeafId: string, secondLeafId: string): Termina
 }
 
 describe('buildWorktreeAgentRows', () => {
+  it('suppresses the matching legacy slot after pane closure and keeps its sibling', () => {
+    const layout = {
+      ...makeSplitPaneLayout(LEAF_ID_1, LEAF_ID_1_SECOND),
+      ptyIdsByLeafId: { [LEAF_ID_1]: 'pty-claude', [LEAF_ID_1_SECOND]: 'pty-cursor' }
+    }
+    const rows = buildWorktreeAgentRows({
+      tabs: [makeTab('tab-1')],
+      entries: [makeEntry('tab-1:2', 1_000, { state: 'working' })],
+      retained: [],
+      runtimePaneTitlesByTabId: { 'tab-1': { 2: '✳ Claude Code', 3: 'Cursor Agent' } },
+      ptyIdsByTabId: { 'tab-1': ['pty-claude', 'pty-cursor'] },
+      terminalLayoutsByTabId: { 'tab-1': layout },
+      now: 1_000
+    })
+    expect(rows.map((row) => `${row.paneKey}=${row.agentType}`).sort()).toEqual([
+      'tab-1:2=claude',
+      `${makePaneKey('tab-1', LEAF_ID_1_SECOND)}=cursor`
+    ])
+  })
+
+  it('suppresses a single-pane tab title already represented by slot one', () => {
+    const rows = buildWorktreeAgentRows({
+      tabs: [makeTab('tab-1', { title: '✳ Claude Code' })],
+      entries: [makeEntry('tab-1:1', 1_000, { state: 'working' })],
+      retained: [],
+      ptyIdsByTabId: { 'tab-1': ['pty-claude'] },
+      terminalLayoutsByTabId: { 'tab-1': makeSinglePaneLayout(LEAF_ID_1) },
+      now: 1_000
+    })
+    expect(rows.map((row) => row.paneKey)).toEqual(['tab-1:1'])
+  })
+
+  it('preserves a legacy pane working title as workspace cleanup evidence', () => {
+    const args = {
+      tabs: [makeTab('tab-1')],
+      entries: [makeEntry('tab-1:1', 1_000)],
+      retained: [],
+      runtimePaneTitlesByTabId: { 'tab-1': { 1: '⠋ Claude Code' } },
+      ptyIdsByTabId: { 'tab-1': ['pty-claude'] },
+      terminalLayoutsByTabId: { 'tab-1': makeSinglePaneLayout(LEAF_ID_1) },
+      now: 1_000
+    }
+    expect(buildWorktreeAgentRows(args).map((row) => row.paneKey)).toEqual(['tab-1:1'])
+    const rows = buildWorktreeAgentRows({ ...args, keepWorkingTitleEvidence: true })
+    expect(rows.map((row) => `${row.paneKey}=${row.state}`).sort()).toEqual([
+      'tab-1:1=done',
+      `${PANE_KEY_1}=working`
+    ])
+  })
+
   it('hides retained sessions when their tabs are gone', () => {
     const retained = makeRetained(ORPHAN_PANE_KEY, 'wt-1', 1000)
     const rows = buildWorktreeAgentRows({
       tabs: [makeTab('tab-1')],
       entries: [],
       retained: [retained],
+      currentUnifiedTabs: [],
       now: 2000
     })
 

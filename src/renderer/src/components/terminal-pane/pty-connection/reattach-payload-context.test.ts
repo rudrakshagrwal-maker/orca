@@ -58,11 +58,16 @@ describe('reattach payload context', () => {
 
   it('keeps overlapping payload handlers bound to their own attempt', async () => {
     const session = createSession()
-    const attemptA = createReattachPayloadHandlers(session, createContext('PAYLOAD-A', 1))
-    const attemptB = createReattachPayloadHandlers(session, createContext('PAYLOAD-B', 2))
+    const contextA = createContext('PAYLOAD-A', 1)
+    const contextB = createContext('PAYLOAD-B', 2)
+    const attemptA = createReattachPayloadHandlers(session, contextA)
+    const attemptB = createReattachPayloadHandlers(session, contextB)
 
     await attemptB.applyReattachPayload()
+    expect(contextB.connectResult).toBeNull()
+    expect(contextA.connectResult?.replay).toBe('PAYLOAD-A')
     await attemptA.applyReattachPayload()
+    expect(contextA.connectResult).toBeNull()
 
     expect(session.rememberReattachPayloadAgentSignal.mock.calls).toEqual([
       ['PAYLOAD-B', { fullScreenReplay: true }],

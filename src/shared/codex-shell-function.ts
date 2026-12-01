@@ -101,7 +101,18 @@ if ($orcaCodexCommand -and
             $global:LASTEXITCODE = 127
             return
         }
+        $orcaCodexExecutable = $orcaCodexExecutable.Source
         $orcaCodexFlags = @()
+        # npm's PowerShell shim can be blocked by execution policy.
+        if ($orcaCodexExecutable -like '*.ps1') {
+            $orcaCodexDir = Split-Path -LiteralPath $orcaCodexExecutable
+            $orcaCodexEntry = Join-Path $orcaCodexDir 'node_modules/@openai/codex/bin/codex.js'
+            if (Test-Path -LiteralPath $orcaCodexEntry -PathType Leaf) {
+                $orcaCodexNode = Join-Path $orcaCodexDir 'node.exe'
+                $orcaCodexExecutable = if (Test-Path -LiteralPath $orcaCodexNode -PathType Leaf) { $orcaCodexNode } else { 'node.exe' }
+                $orcaCodexFlags = @($orcaCodexEntry)
+            }
+        }
         # Why try/catch: under the user's $ErrorActionPreference = 'Stop', a failing prep or probe must not abort the launch.
         if ($env:ORCA_CODEX_LAUNCH_PREFLIGHT) {
             try {
@@ -111,8 +122,8 @@ if ($orcaCodexCommand -and
         }
         if ($env:ORCA_CODEX_ISOLATE -ne '0' -and -not (@($args) -cmatch '${CODEX_NO_DAEMON_SKIP_ARG_PATTERN}')) {
             try {
-                if ((& $orcaCodexExecutable.Source --help 2>$null) -match '--no-daemon') {
-                    $orcaCodexFlags = @('--no-daemon')
+                if ((& $orcaCodexExecutable @orcaCodexFlags --help 2>$null) -match '--no-daemon') {
+                    $orcaCodexFlags += '--no-daemon'
                 }
             } catch {
             }
@@ -121,15 +132,15 @@ if ($orcaCodexCommand -and
         if ($env:ORCA_CODEX_ISOLATE -ne '0' -and -not (@($args) -cmatch '${CODEX_SHARED_SERVER_ARG_PATTERN}')) {
             foreach ($k in ${CODEX_COMMAND_IDENTITY_ENV_KEYS.map((key) => `'${key}'`).join(',')}) { $v = [Environment]::GetEnvironmentVariable($k); if ($v -and -not $v.Contains("'")) { $orcaCodexIdentity += '-c', "${identitySetArg('$k', '$v')}" } }
         }
-        $orcaCodexArgs = @(__OrcaEscapeNativeArgs $orcaCodexExecutable.Source (@($orcaCodexIdentity) + @($args)))
+        $orcaCodexArgs = @(__OrcaEscapeNativeArgs $orcaCodexExecutable (@($orcaCodexIdentity) + @($args)))
         $orcaCodexRemoteClipboard = $env:${REMOTE_VIEWER_CLIPBOARD_ENV} -eq '1' -and -not (Test-Path Env:SSH_CONNECTION) -and -not (Test-Path Env:SSH_TTY)
         if ($orcaCodexRemoteClipboard) { $env:SSH_CONNECTION = '${CODEX_REMOTE_VIEWER_SSH_CONNECTION}' }
         # Why: a native command inside a function never sees the function's pipeline input on its own.
         try {
             if ($MyInvocation.ExpectingInput) {
-                $input | & $orcaCodexExecutable.Source @orcaCodexFlags @orcaCodexArgs
+                $input | & $orcaCodexExecutable @orcaCodexFlags @orcaCodexArgs
             } else {
-                & $orcaCodexExecutable.Source @orcaCodexFlags @orcaCodexArgs
+                & $orcaCodexExecutable @orcaCodexFlags @orcaCodexArgs
             }
         } finally {
             if ($orcaCodexRemoteClipboard) { Remove-Item Env:SSH_CONNECTION }

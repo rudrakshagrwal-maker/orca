@@ -1,11 +1,17 @@
 import { spawn } from 'node:child_process'
+import { copyFile, link, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { runProcess } from '@orca/process-host'
+import { getPowerShellAgentWrappers } from './powershell-agent-wrappers'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { tmpdir } from 'node:os'
 
 import { afterEach, describe, expect, it } from 'vitest'
 
-import { createSequencedSetupAgentCommands } from './setup-agent-sequencing'
+import {
+  createSequencedSetupAgentCommands,
+  SETUP_AGENT_SEQUENCE_STARTUP_SCRIPT_ENV
+} from './setup-agent-sequencing'
 import { quotePowerShellLiteral } from './powershell-native-argument'
 
 const TEMP_DIRS: string[] = []
@@ -165,3 +171,63 @@ function waitForExit(
     })
   })
 }
+
+it('defines the agent wrappers in the Windows gate before running the startup command', () => {
+  const sequenced = createSequencedSetupAgentCommands({
+    runnerScriptPath: `C:\\${'worktree-dir\\'.repeat(18)}orca\\setup-runner.cmd`,
+    startupCommand: 'claude',
+    platform: 'windows'
+  })
+  // Longer gates are typed into the pane instead of passed in shell argv (shell-args.ts).
+  expect(sequenced.startupCommand.length).toBeLessThanOrEqual(6000)
+  expect(sequenced.startupEnv?.[SETUP_AGENT_SEQUENCE_STARTUP_SCRIPT_ENV]).toBe(
+    getPowerShellAgentWrappers()
+  )
+  const gate = Buffer.from(sequenced.startupCommand.split(' ').at(-1) ?? '', 'base64').toString(
+    'utf16le'
+  )
+  expect(gate).toMatch(
+    /Invoke-Expression \$wrappers; Remove-Item Env:ORCA_SEQUENCED_STARTUP_SCRIPT .*Invoke-Expression \$startup/s
+  )
+})
+
+// Why native: the gate always runs Windows PowerShell 5.1, whose argv marshalling is what splits the prompt.
+it.skipIf(process.platform !== 'win32')(
+  'delivers a prompt with embedded quotes to Claude once setup finishes',
+  async () => {
+    const root = await mkdtemp(join(tmpdir(), 'orca-setup-gate-'))
+    try {
+      const claude = join(root, 'claude.exe')
+      await link(process.execPath, claude).catch(() => copyFile(process.execPath, claude))
+      const capture = join(root, 'argv.js')
+      await writeFile(
+        capture,
+        `require('node:fs').writeFileSync(${JSON.stringify(join(root, 'argv.json'))}, JSON.stringify(process.argv.slice(2)))`
+      )
+      await writeFile(join(root, 'setup.cmd'), '@exit /b 0\r\n')
+      const sequenced = createSequencedSetupAgentCommands({
+        runnerScriptPath: join(root, 'setup.cmd'),
+        startupCommand: `claude ${quotePowerShellLiteral(capture)} ${quotePowerShellLiteral('say "hello there" now')}`,
+        platform: 'windows'
+      })
+      const env = Object.fromEntries(
+        Object.entries(process.env).filter(([key]) => !key.startsWith('ORCA_'))
+      )
+      const pathKey = Object.keys(env).find((key) => key.toUpperCase() === 'PATH') ?? 'PATH'
+      Object.assign(env, sequenced.startupEnv, {
+        [pathKey]: `${root};${env[pathKey] ?? ''}`,
+        CLAUDE_CONFIG_DIR: join(root, 'claude-config')
+      })
+      for (const command of [sequenced.setupCommand, sequenced.startupCommand]) {
+        const [program, ...args] = command.split(' ')
+        const result = await runProcess({ program, args, cwd: root, env })
+        expect(result.code, JSON.stringify(result)).toBe(0)
+      }
+      expect(JSON.parse(await readFile(join(root, 'argv.json'), 'utf8'))).toEqual([
+        'say "hello there" now'
+      ])
+    } finally {
+      await rm(root, { recursive: true, force: true })
+    }
+  }
+)

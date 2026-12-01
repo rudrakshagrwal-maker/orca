@@ -19,9 +19,6 @@ const WINDOWS_LANE_STEPS = [
 
 // Shrink-only pre-existing Windows files missing lane registration; remove entry when registered, never add.
 const UNREGISTERED_ON_MAIN = [
-  // Suite gated with `describe.skipIf(platform !== 'win32')`; the cross-platform
-  // half of the file still runs on ubuntu, the Windows half runs nowhere.
-  'src/main/antigravity/windows-hook-payload-delivery.test.ts',
   // `.win32.test.ts` by name yet not registered -- the plainest instance of the class.
   'src/main/daemon/node-pty-windows-input-error.win32.test.ts',
   // Same shape as the antigravity file: a win32-only sibling suite that never runs.
@@ -31,9 +28,7 @@ const UNREGISTERED_ON_MAIN = [
   // `describeWindows` ternary over the whole file; runs on no machine.
   'src/main/providers/windows-shell-preflight-runtime.windows.test.ts',
   // Whole file is `describe.runIf(platform === 'win32')`; runs on no machine.
-  'src/main/startup/windows-shell-path-restoration.windows.test.ts',
-  // Whole file is `describe.skipIf(platform !== 'win32')`; runs on no machine.
-  'src/shared/setup-agent-sequencing.windows.test.ts'
+  'src/main/startup/windows-shell-path-restoration.windows.test.ts'
 ]
 
 // Manual suites need real-distro/filesystem opt-in as well as win32; assert env actually reaches gate so this cannot hide registrable debt.

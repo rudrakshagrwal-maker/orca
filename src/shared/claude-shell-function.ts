@@ -64,33 +64,37 @@ set -e __orca_claude_type
 
 export function getPowerShellClaudeShellFunction(): string {
   return `$orcaClaudeCommand = Get-Command claude -ErrorAction SilentlyContinue | Select-Object -First 1
-if ($env:ORCA_CLAUDE_PROFILE_POINTER -and $orcaClaudeCommand -and
+if ($orcaClaudeCommand -and
     $orcaClaudeCommand.CommandType -in @("Application", "ExternalScript")) {
 function Global:claude {
     $names = @('CLAUDE_CONFIG_DIR', 'ORCA_CLAUDE_INJECTED_CONFIG_DIR')
     $saved = @{}
-    foreach ($name in $names) { $saved[$name] = [Environment]::GetEnvironmentVariable($name, 'Process') }
+    if ($env:ORCA_CLAUDE_PROFILE_POINTER) {
+        foreach ($name in $names) { $saved[$name] = [Environment]::GetEnvironmentVariable($name, 'Process') }
+    }
     try {
-        $orcaClaudeHome = ''
-        if ($env:ORCA_CLAUDE_PROFILE_POINTER -and (Test-Path -LiteralPath $env:ORCA_CLAUDE_PROFILE_POINTER -PathType Leaf)) {
-            $orcaClaudeHome = [IO.File]::ReadAllText($env:ORCA_CLAUDE_PROFILE_POINTER).TrimEnd()
-        }
-        # Why the separator swap: Windows names one folder with either separator.
-        $own = ("$env:ORCA_CLAUDE_USER_CONFIG_DIR" -replace '/', '\\').TrimEnd('\\')
-        if ($env:CLAUDE_CONFIG_DIR -and $env:CLAUDE_CONFIG_DIR -ne $env:ORCA_CLAUDE_INJECTED_CONFIG_DIR -and
-            (-not $own -or ("$env:CLAUDE_CONFIG_DIR" -replace '/', '\\').TrimEnd('\\') -ne $own)) {
-            # A value set in this pane, other than the user's own, wins.
-        } elseif (-not $orcaClaudeHome) {
-            Remove-Item Env:ORCA_CLAUDE_INJECTED_CONFIG_DIR -ErrorAction SilentlyContinue
-            if ($env:CLAUDE_CONFIG_DIR -and $env:ORCA_CLAUDE_USER_CONFIG_DIR) { $env:CLAUDE_CONFIG_DIR = $env:ORCA_CLAUDE_USER_CONFIG_DIR }
-            else { Remove-Item Env:CLAUDE_CONFIG_DIR -ErrorAction SilentlyContinue }
-        } elseif (-not [IO.Path]::IsPathRooted($orcaClaudeHome)) {
-            $global:LASTEXITCODE = 1
-            return
-        } else {
-            if (-not [IO.Directory]::Exists($orcaClaudeHome)) { $null = New-Item -ItemType Directory -Path $orcaClaudeHome -Force -ErrorAction SilentlyContinue }
-            $env:CLAUDE_CONFIG_DIR = $orcaClaudeHome
-            $env:ORCA_CLAUDE_INJECTED_CONFIG_DIR = $orcaClaudeHome
+        if ($env:ORCA_CLAUDE_PROFILE_POINTER) {
+            $orcaClaudeHome = ''
+            if (Test-Path -LiteralPath $env:ORCA_CLAUDE_PROFILE_POINTER -PathType Leaf) {
+                $orcaClaudeHome = [IO.File]::ReadAllText($env:ORCA_CLAUDE_PROFILE_POINTER).TrimEnd()
+            }
+            # Why the separator swap: Windows names one folder with either separator.
+            $own = ("$env:ORCA_CLAUDE_USER_CONFIG_DIR" -replace '/', '\\').TrimEnd('\\')
+            if ($env:CLAUDE_CONFIG_DIR -and $env:CLAUDE_CONFIG_DIR -ne $env:ORCA_CLAUDE_INJECTED_CONFIG_DIR -and
+                (-not $own -or ("$env:CLAUDE_CONFIG_DIR" -replace '/', '\\').TrimEnd('\\') -ne $own)) {
+                # A value set in this pane, other than the user's own, wins.
+            } elseif (-not $orcaClaudeHome) {
+                Remove-Item Env:ORCA_CLAUDE_INJECTED_CONFIG_DIR -ErrorAction SilentlyContinue
+                if ($env:CLAUDE_CONFIG_DIR -and $env:ORCA_CLAUDE_USER_CONFIG_DIR) { $env:CLAUDE_CONFIG_DIR = $env:ORCA_CLAUDE_USER_CONFIG_DIR }
+                else { Remove-Item Env:CLAUDE_CONFIG_DIR -ErrorAction SilentlyContinue }
+            } elseif (-not [IO.Path]::IsPathRooted($orcaClaudeHome)) {
+                $global:LASTEXITCODE = 1
+                return
+            } else {
+                if (-not [IO.Directory]::Exists($orcaClaudeHome)) { $null = New-Item -ItemType Directory -Path $orcaClaudeHome -Force -ErrorAction SilentlyContinue }
+                $env:CLAUDE_CONFIG_DIR = $orcaClaudeHome
+                $env:ORCA_CLAUDE_INJECTED_CONFIG_DIR = $orcaClaudeHome
+            }
         }
         $binary = Get-Command claude -CommandType Application,ExternalScript -ErrorAction Stop | Select-Object -First 1
         $claudeArgs = @(__OrcaEscapeNativeArgs $binary.Source $args)
@@ -99,7 +103,7 @@ function Global:claude {
     } catch { $global:LASTEXITCODE = 1; Write-Error $_ -ErrorAction Continue }
     finally {
         # Why Remove-Item: on .NET 9+ a $null value (passed as "") creates the variable empty instead of deleting it.
-        foreach ($name in $names) {
+        foreach ($name in $saved.Keys) {
             if ($null -eq $saved[$name]) { Remove-Item -LiteralPath "Env:$name" -ErrorAction SilentlyContinue }
             else { [Environment]::SetEnvironmentVariable($name, $saved[$name], 'Process') }
         }

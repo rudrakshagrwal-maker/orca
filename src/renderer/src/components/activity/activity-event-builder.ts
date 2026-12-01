@@ -1,6 +1,6 @@
 import { getStructuredAgentSessionTabsByPaneKey } from '@/components/native-chat/structured-agent-session-tabs'
 import { parseAgentStatusPaneIdentity } from '../../../../shared/agent-status-worktree-attribution'
-import { freshActivityLiveAgentState } from './activity-event-state'
+import { freshActivityLiveAgentState, isClosedFinishedChatInActivity } from './activity-event-state'
 import type { RetainedAgentEntry } from '@/store/slices/agent-status/agent-status-contract'
 import type {
   AgentStatusEntry,
@@ -67,6 +67,9 @@ export function buildActivityEvents(
     args.chatNames
   )
   const tabHostIndex = buildActivityTabHostIndex(args.unifiedTabsByWorktree)
+  const structuredTabs = args.unifiedTabsByWorktree
+    ? getStructuredAgentSessionTabsByPaneKey(args.unifiedTabsByWorktree)
+    : undefined
   const ownerCache = new Map<string, ActivityEventOwner>()
   const liveAgentByPaneKey: Record<string, ActivityLiveAgentSnapshot> = {}
   const seenCacheKeys = cache ? new Set<string>() : null
@@ -84,12 +87,10 @@ export function buildActivityEvents(
   }
 
   for (const [paneKey, entry] of Object.entries(args.agentStatusByPaneKey)) {
-    const parsed = parseAgentStatusPaneIdentity(
-      paneKey,
-      args.unifiedTabsByWorktree
-        ? getStructuredAgentSessionTabsByPaneKey(args.unifiedTabsByWorktree).get(paneKey)
-        : undefined
-    )
+    if (isClosedFinishedChatInActivity(entry, structuredTabs)) {
+      continue
+    }
+    const parsed = parseAgentStatusPaneIdentity(paneKey, structuredTabs?.get(paneKey))
     if (!parsed) {
       continue
     }

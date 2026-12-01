@@ -51,6 +51,7 @@ export function useWorktreeAgentRows(worktreeId: string, active = true): Dashboa
     const readInputs = (state: AppState) =>
       [
         active ? state.tabsByWorktree[worktreeId] : EMPTY_TABS,
+        active ? state.unifiedTabsByWorktree?.[worktreeId] : undefined,
         active ? selectLiveAgentStatusEntriesForWorktree(state, worktreeId) : EMPTY_LIVE_ENTRIES,
         active
           ? selectMigrationUnsupportedEntriesForWorktree(state, worktreeId)
@@ -84,6 +85,7 @@ export function useWorktreeAgentRows(worktreeId: string, active = true): Dashboa
   const getInputs = useCallback(() => selectInputs(useAppStore.getState()), [selectInputs])
   const [
     tabs,
+    unifiedTabs,
     liveEntries,
     migrationUnsupported,
     retained,
@@ -123,6 +125,7 @@ export function useWorktreeAgentRows(worktreeId: string, active = true): Dashboa
         ),
         entries,
         retained,
+        currentUnifiedTabs: unifiedTabs ?? [],
         runtimePaneTitlesByTabId,
         ptyIdsByTabId,
         terminalLayoutsByTabId,
@@ -135,6 +138,7 @@ export function useWorktreeAgentRows(worktreeId: string, active = true): Dashboa
   }, [
     active,
     tabs,
+    unifiedTabs,
     liveEntries,
     migrationUnsupported,
     retained,

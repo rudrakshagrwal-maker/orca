@@ -31,6 +31,18 @@ export function freshActivityLiveAgentState(
     : entry.state
 }
 
+export function isClosedFinishedChatInActivity(
+  entry: AgentStatusEntry,
+  structuredTabs: ReadonlyMap<string, unknown> | undefined
+): boolean {
+  return (
+    entry.state === 'done' &&
+    entry.terminalResumeEligible === false &&
+    structuredTabs !== undefined &&
+    !structuredTabs.has(entry.paneKey)
+  )
+}
+
 export function isHistoricalActivityState(
   state: string
 ): state is Extract<ActivityEventState, 'done' | 'blocked' | 'waiting'> {

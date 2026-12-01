@@ -17,6 +17,8 @@ import {
   writeManagedScriptRemote
 } from '../agent-hooks/installer-utils-remote'
 import { wrapWindowsBatchHookCommand } from '../agent-hooks/windows-direct-cmd-hook-command'
+import { WINDOWS_NATIVE_HOOK_EXECUTABLE_NAME } from '../agent-hooks/windows-native-hook-executable'
+import { publishBundledWindowsNativeHookExecutable } from '../agent-hooks/windows-native-hook-publish'
 import { WINDOWS_ANTIGRAVITY_JSON_POST_SCRIPT } from './windows-hook-json-post'
 import {
   restoreManagedScript,
@@ -90,6 +92,10 @@ export class AntigravityHookService {
       await restoreManagedScript(
         getSharedManagedScriptPath('antigravity-hook-post.cjs'),
         WINDOWS_ANTIGRAVITY_JSON_POST_SCRIPT
+      )
+      await publishBundledWindowsNativeHookExecutable(
+        getSharedManagedScriptPath(WINDOWS_NATIVE_HOOK_EXECUTABLE_NAME),
+        { createMissing: true }
       )
       for (const event of ANTIGRAVITY_EVENTS) {
         await refreshManagedScriptIfPresent(
@@ -188,6 +194,10 @@ export class AntigravityHookService {
       writeManagedScript(
         getSharedManagedScriptPath('antigravity-hook-post.cjs'),
         WINDOWS_ANTIGRAVITY_JSON_POST_SCRIPT
+      )
+      void publishBundledWindowsNativeHookExecutable(
+        getSharedManagedScriptPath(WINDOWS_NATIVE_HOOK_EXECUTABLE_NAME),
+        { createMissing: true }
       )
     }
     writeManagedScript(scriptPath, getManagedScript('local', runtimePath))

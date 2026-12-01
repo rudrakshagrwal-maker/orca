@@ -2,11 +2,16 @@ import { useMemo } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 
 import { migrationUnsupportedToAgentStatusEntry } from '../../../../shared/migration-unsupported-agent-entry'
+import { getStructuredAgentSessionTabsByPaneKey } from '@/components/native-chat/structured-agent-session-tabs'
 import { useAppStore } from '@/store'
 import type { AppState } from '@/store/types'
 import type { AgentStatusEntry } from '../../../../shared/agent-status-types'
 
-import { freshActivityLiveAgentState, isHistoricalActivityState } from './activity-event-state'
+import {
+  freshActivityLiveAgentState,
+  isClosedFinishedChatInActivity,
+  isHistoricalActivityState
+} from './activity-event-state'
 
 type ActivityUnreadCountSource = Pick<
   AppState,
@@ -17,12 +22,16 @@ type ActivityUnreadCountSource = Pick<
 > & {
   /** Per-pane "Clear completed" cutoffs; hidden events must not count as unread. */
   activityClearedAtByPaneKey?: Record<string, number>
+  unifiedTabsByWorktree?: AppState['unifiedTabsByWorktree']
 }
 
 /** Counts unread historical activity and fresh current turns. */
 export function countActivityUnread(source: ActivityUnreadCountSource, now = Date.now()): number {
   let count = 0
   const seenPaneKeys = new Set<string>()
+  const structuredTabs = source.unifiedTabsByWorktree
+    ? getStructuredAgentSessionTabsByPaneKey(source.unifiedTabsByWorktree)
+    : undefined
 
   // Workspace unread flags have no Activity row to clear and must not light this badge.
   const countEntry = (entry: AgentStatusEntry, ackAt: number, live = false): void => {
@@ -48,7 +57,9 @@ export function countActivityUnread(source: ActivityUnreadCountSource, now = Dat
 
   for (const [paneKey, entry] of Object.entries(source.agentStatusByPaneKey)) {
     seenPaneKeys.add(paneKey)
-    countEntry(entry, source.acknowledgedAgentsByPaneKey[paneKey] ?? 0, true)
+    if (!isClosedFinishedChatInActivity(entry, structuredTabs)) {
+      countEntry(entry, source.acknowledgedAgentsByPaneKey[paneKey] ?? 0, true)
+    }
   }
   for (const [paneKey, retained] of Object.entries(source.retainedAgentsByPaneKey)) {
     // Live status is the primary source; retained is a handoff cache and may briefly overlap it.
@@ -56,7 +67,9 @@ export function countActivityUnread(source: ActivityUnreadCountSource, now = Dat
       continue
     }
     seenPaneKeys.add(paneKey)
-    countEntry(retained.entry, source.acknowledgedAgentsByPaneKey[paneKey] ?? 0)
+    if (!isClosedFinishedChatInActivity(retained.entry, structuredTabs)) {
+      countEntry(retained.entry, source.acknowledgedAgentsByPaneKey[paneKey] ?? 0)
+    }
   }
   for (const unsupported of Object.values(source.migrationUnsupportedByPtyId)) {
     const entry = migrationUnsupportedToAgentStatusEntry(unsupported)
@@ -75,7 +88,8 @@ export function useActivityUnreadCount(): number {
     migrationUnsupportedByPtyId,
     retainedAgentsByPaneKey,
     acknowledgedAgentsByPaneKey,
-    activityClearedAtByPaneKey
+    activityClearedAtByPaneKey,
+    unifiedTabsByWorktree
   } = useAppStore(
     useShallow((state) => ({
       // Same-turn heartbeats preserve receipts; reducer/freshness epoch changes cover turn/state changes, stale revival and expiry.
@@ -83,7 +97,8 @@ export function useActivityUnreadCount(): number {
       migrationUnsupportedByPtyId: state.migrationUnsupportedByPtyId,
       retainedAgentsByPaneKey: state.retainedAgentsByPaneKey,
       acknowledgedAgentsByPaneKey: state.acknowledgedAgentsByPaneKey,
-      activityClearedAtByPaneKey: state.activityClearedAtByPaneKey
+      activityClearedAtByPaneKey: state.activityClearedAtByPaneKey,
+      unifiedTabsByWorktree: state.unifiedTabsByWorktree
     }))
   )
 
@@ -94,13 +109,15 @@ export function useActivityUnreadCount(): number {
       migrationUnsupportedByPtyId,
       retainedAgentsByPaneKey,
       acknowledgedAgentsByPaneKey,
-      activityClearedAtByPaneKey
+      activityClearedAtByPaneKey,
+      unifiedTabsByWorktree
     })
   }, [
     acknowledgedAgentsByPaneKey,
     activityClearedAtByPaneKey,
     migrationUnsupportedByPtyId,
     retainedAgentsByPaneKey,
-    agentStatusEpoch
+    agentStatusEpoch,
+    unifiedTabsByWorktree
   ])
 }

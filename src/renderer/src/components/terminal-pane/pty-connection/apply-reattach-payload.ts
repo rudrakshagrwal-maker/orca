@@ -297,6 +297,8 @@ export function createReattachPayloadHandlers(
         session.schedulePendingStartupCommandDelivery()
       }
     }
+    ctx.connectResult = null
+    ctx.prefetchedParkModelSnapshot = null
     if (ctx.shouldApplyStructuralPayload) {
       await waitForTerminalReplayWritesParsed(session.pane.terminal)
       if (!ctx.isCurrentReattachPayload()) {

@@ -18,6 +18,13 @@ const SPLIT: TerminalLayoutSnapshot = {
 }
 
 describe('resolveAgentRowPaneLiveTitle', () => {
+  it('reads title rows from their own sparse runtime slot', () => {
+    const paneTitles = { 2: 'Fix the build', 3: 'Cursor Agent' }
+    expect(resolveAgentRowPaneLiveTitle(SPLIT, paneTitles, LEAF_A, 2)).toBe('Fix the build')
+    expect(resolveAgentRowPaneLiveTitle(SPLIT, paneTitles, LEAF_B, 3)).toBe('Cursor Agent')
+    expect(resolveAgentRowPaneLiveTitle(SPLIT, paneTitles, LEAF_A, 1)).toBeNull()
+  })
+
   it('returns undefined for a single-pane tab, where the tab title is the pane title', () => {
     const single: TerminalLayoutSnapshot = {
       root: { type: 'leaf', leafId: LEAF_A },
