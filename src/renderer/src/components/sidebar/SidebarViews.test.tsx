@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { useAppStore } from '@/store'
 import { SidebarViews } from './SidebarViews'
@@ -21,6 +21,7 @@ vi.mock('@/i18n/use-translate', () => ({
   useTranslate: () => (_key: string, fallback: string) => fallback
 }))
 vi.mock('./SidebarFilesSection', () => ({ SidebarFilesSection: () => <div>File tree</div> }))
+vi.mock('./tasks/SidebarTasks', () => ({ default: () => <div>Shared task list</div> }))
 vi.mock('../session-search/SessionSearchPanel', async () => {
   const { useEffect } = await import('react')
   return {
@@ -34,7 +35,7 @@ vi.mock('../session-search/SessionSearchPanel', async () => {
 })
 afterEach(cleanup)
 
-it('mounts only the selected panel and activates chat search only when opened', async () => {
+it('opens Tasks from the sidebar and keeps chat search reachable through its route', async () => {
   useAppStore.setState({ sidebarView: 'projects' })
   render(
     <SidebarViews>
@@ -45,12 +46,18 @@ it('mounts only the selected panel and activates chat search only when opened', 
   expect(screen.queryByText('File tree')).toBeNull()
   expect(screen.queryByText('Chat results')).toBeNull()
   expect(activateSearch).not.toHaveBeenCalled()
+  expect(screen.queryByRole('radio', { name: 'Search' })).toBeNull()
   fireEvent.click(screen.getByRole('radio', { name: 'Files' }))
   expect(screen.queryByText('Project cards')).toBeNull()
   expect(screen.queryByText('File tree')).not.toBeNull()
   expect(activateSearch).not.toHaveBeenCalled()
-  fireEvent.click(screen.getByRole('radio', { name: 'Search' }))
+  fireEvent.click(screen.getByRole('radio', { name: 'Tasks' }))
+  await screen.findByText('Shared task list')
+  expect(screen.queryByText('File tree')).toBeNull()
+  expect(activateSearch).not.toHaveBeenCalled()
+  act(() => useAppStore.getState().setSidebarView('search'))
   await waitFor(() => expect(screen.queryByText('Chat results')).not.toBeNull())
+  expect(screen.queryByText('Shared task list')).toBeNull()
   expect(screen.queryByText('Project cards')).toBeNull()
   expect(screen.queryByText('File tree')).toBeNull()
   expect(activateSearch).toHaveBeenCalledOnce()

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useAppStore } from '@/store'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
@@ -46,6 +46,9 @@ export default function SessionSearchPanel(): React.JSX.Element {
 
 function SessionSearchContents(): React.JSX.Element {
   const t = useTranslate()
+  const inputRef = useRef<HTMLInputElement>(null)
+  const focusRequested = useAppStore((s) => s.aiVaultSearchFocusRequested)
+  const clearFocusRequest = useAppStore((s) => s.clearAiVaultSearchFocusRequest)
   const [query, setQuery] = useState('')
   const [hits, setHits] = useState<AiVaultSearchHit[]>([])
   const [message, setMessage] = useState('')
@@ -61,6 +64,13 @@ function SessionSearchContents(): React.JSX.Element {
     refresh
   })
   const policy = resolveAiVaultSearchSettings(settings)
+
+  useEffect(() => {
+    if (focusRequested) {
+      inputRef.current?.focus()
+      clearFocusRequest()
+    }
+  }, [focusRequested, clearFocusRequest])
 
   useEffect(() => {
     let disposed = false
@@ -158,6 +168,7 @@ function SessionSearchContents(): React.JSX.Element {
       className="flex min-h-0 flex-1 flex-col gap-2 overflow-hidden px-2 pb-2"
     >
       <Input
+        ref={inputRef}
         aria-label={t('sidebar.search.query', 'Search Claude and Codex chats')}
         placeholder={t('sidebar.search.placeholder', 'Search chats…')}
         value={query}

@@ -6,7 +6,7 @@ export type PersistedUIWriteBaseline = {
   gitGraphFiltersByWorktree?: PersistedUIState['gitGraphFiltersByWorktree']
   sidebarWidth: number
   sidebarAgentsHeight?: number | null // RA: optional for older snapshots.
-  sidebarView?: 'projects' | 'files' | 'search'
+  sidebarView?: 'projects' | 'files' | 'search' | 'tasks'
   sidebarOpen: boolean
   rightSidebarOpen: boolean
   rightSidebarTab: PersistedUIState['rightSidebarTab']

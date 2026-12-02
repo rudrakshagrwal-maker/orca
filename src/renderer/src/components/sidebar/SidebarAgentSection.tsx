@@ -1,6 +1,5 @@
-import React, { useMemo, useRef } from 'react'
+import React, { useMemo } from 'react'
 import { ChevronRight } from 'lucide-react'
-import { useShallow } from 'zustand/react/shallow'
 import { useAppStore } from '@/store'
 import { useWorktreeMap } from '@/store/slices/worktrees/listing/use-worktree-catalog'
 import {
@@ -9,12 +8,6 @@ import {
 } from '@/store/workspaces/catalog/workspace-record-fields'
 import DashboardAgentRow from '@/components/dashboard/DashboardAgentRow'
 import type { DashboardAgentRow as AgentRow } from '@/components/dashboard/useDashboardData'
-import {
-  createWorktreeAgentRowsCache,
-  startWorktreeAgentRowsCachePass,
-  finishWorktreeAgentRowsCachePass,
-  selectWorktreeAgentRowsCached
-} from '@/components/dashboard/worktree-agent-rows-cache'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { useNow } from '@/hooks/use-now'
 import { cn } from '@/lib/class-names'
@@ -22,17 +15,13 @@ import { translate } from '@/i18n/i18n'
 import { useUiLanguageRevision } from '@/i18n/use-ui-language-revision'
 import { FLOATING_TERMINAL_WORKTREE_ID } from '../../../../shared/constants'
 import { folderWorkspaceKey } from '../../../../shared/workspace-scope'
-import {
-  EMPTY_WORKTREE_AGENT_ORCHESTRATION,
-  selectWorktreeAgentOrchestrationIndex
-} from './workspace-card/activity/worktree-agent-orchestration-index'
 import { activateWorktreeAgentPane } from './workspace-card/activity/use-worktree-agent-activation'
 import { activateRetainedAgentRow } from './workspace-card/activity/activate-retained-agent-row'
 import { buildSidebarAgentTree } from './sidebar-agent-tree'
 import { getFocusedAgentPaneKeyForWorktree } from './workspace-card/activity/focused-agent-row-highlight'
 import { useSidebarAgentSectionResize, SIDEBAR_AGENTS_MIN_HEIGHT } from './use-sidebar-agent-section-resize'
 import { AgentStateDot } from '@/components/AgentStateDot'
-import { selectVisibleAgentOrchestration } from '@/runtime/agent-orchestration/visible-agent-orchestration'
+import { useSidebarAgentRows } from './use-sidebar-agent-rows'
 
 const COLLAPSE_KEY = 'ra:sidebar-agents'
 
@@ -76,24 +65,7 @@ function SidebarAgentSectionBody(): React.JSX.Element {
   const collapsedGroups = useAppStore((s) => s.collapsedGroups)
   const toggleCollapsedGroup = useAppStore((s) => s.toggleCollapsedGroup)
   const languageRevision = useUiLanguageRevision()
-  const cacheRef = useRef<ReturnType<typeof createWorktreeAgentRowsCache>>(undefined!)
-  cacheRef.current ??= createWorktreeAgentRowsCache()
-  const inputs = useAppStore(
-    useShallow((s) => ({
-      agentStatusByPaneKey: s.agentStatusByPaneKey,
-      retainedAgentsByPaneKey: s.retainedAgentsByPaneKey,
-      migrationUnsupportedByPtyId: s.migrationUnsupportedByPtyId,
-      tabsByWorktree: s.tabsByWorktree,
-      unifiedTabsByWorktree: s.unifiedTabsByWorktree,
-      orchestrationByWorktree: selectWorktreeAgentOrchestrationIndex(s),
-      runtimeAgentOrchestrationByPaneKey: selectVisibleAgentOrchestration(s), // RA: retain closed ancestors and remote aliases.
-      terminalLayoutsByTabId: s.terminalLayoutsByTabId,
-      ptyIdsByTabId: s.ptyIdsByTabId,
-      runtimePaneTitlesByTabId: s.runtimePaneTitlesByTabId,
-      paneForegroundAgentByPaneKey: s.paneForegroundAgentByPaneKey,
-      agentStatusEpoch: s.agentStatusEpoch
-    }))
-  )
+  const { rows, inputs } = useSidebarAgentRows()
   // RA: use upstream's cached catalog hook after the selector module was split.
   const worktreeMap = useWorktreeMap()
   const folderWorkspaces = useAppStore(selectFolderWorkspaces)
@@ -102,35 +74,6 @@ function SidebarAgentSectionBody(): React.JSX.Element {
   const focusedPaneKey = useAppStore((s) =>
     s.activeWorktreeId ? getFocusedAgentPaneKeyForWorktree(s, s.activeWorktreeId) : null
   )
-  const rows = useMemo(() => {
-    const worktreeIds = new Set([
-      ...Object.keys(inputs.tabsByWorktree),
-      ...Object.keys(inputs.unifiedTabsByWorktree)
-    ])
-    for (const entry of Object.values(inputs.agentStatusByPaneKey)) {
-      if (entry.worktreeId) {
-        worktreeIds.add(entry.worktreeId)
-      }
-    }
-    for (const entry of Object.values(inputs.retainedAgentsByPaneKey)) {
-      worktreeIds.add(entry.worktreeId)
-    }
-    const cache = cacheRef.current
-    startWorktreeAgentRowsCachePass(cache)
-    const allRows = [...worktreeIds].flatMap((worktreeId) =>
-      selectWorktreeAgentRowsCached({
-        state: inputs,
-        worktreeId,
-        orchestration:
-          inputs.orchestrationByWorktree.get(worktreeId) ?? EMPTY_WORKTREE_AGENT_ORCHESTRATION,
-        now: Date.now(),
-        generation: inputs.agentStatusEpoch,
-        cache
-      })
-    )
-    finishWorktreeAgentRowsCachePass(cache)
-    return allRows
-  }, [inputs])
   const now = useNow(30_000, rows.length > 0)
   const tree = useMemo(
     () => buildSidebarAgentTree(rows, { ...inputs, acknowledgedAgentsByPaneKey },

@@ -19,6 +19,7 @@ type StaticKeybindingActionId = Exclude<
 
 // Literal keys keep extraction and coverage gates aware of every shortcut title.
 const STATIC_TITLE_COPY = {
+  'app.commandPalette': () => translate('keybindings.title.commandPalette', 'Command palette'),
   'worktree.quickOpen': () => translate('keybindings.title.1d1d2ec47b', 'Go to file'),
   'app.settings': () => translate('keybindings.title.e316152321', 'Open settings'),
   'app.forceReload': () => translate('keybindings.title.8a1982d598', 'Force reload'),
@@ -44,6 +45,7 @@ const STATIC_TITLE_COPY = {
   'sidebar.explorer.toggle': () =>
     translate('keybindings.title.sidebarExplorerToggle', 'Show Explorer'),
   'sidebar.search.toggle': () => translate('keybindings.title.da4e681113', 'Show search'),
+  'sidebar.sessionSearch': () => translate('keybindings.title.sessionSearch', 'Search agent chats'),
   'sidebar.sourceControl.toggle': () =>
     translate('keybindings.title.44e8b7dcb5', 'Show source control'),
   'sidebar.checks.toggle': () => translate('keybindings.title.e37b19864c', 'Show checks'),

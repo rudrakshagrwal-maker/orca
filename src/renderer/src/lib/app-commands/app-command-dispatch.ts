@@ -2,6 +2,7 @@ import { isKeybindingActionId } from '../../../../shared/keybindings/definitions
 import type { KeybindingActionId } from '../../../../shared/keybindings/types'
 
 export type AppCommandSource =
+  | 'palette'
   | 'plugin-keybinding'
   | 'plugin-palette'
   | 'plugin-host'

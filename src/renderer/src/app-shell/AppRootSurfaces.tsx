@@ -15,6 +15,7 @@ import { useAppStore } from '../store/index'
 import { useLazyModalMounts } from './use-lazy-modal-mounts'
 
 const QuickOpen = lazy(() => import('../components/QuickOpen'))
+const CommandPalette = lazy(() => import('../components/CommandPalette'))
 
 const AddRepoDialog = lazy(
   () => import('../components/sidebar/project-admission/dialog/AddRepoDialog')
@@ -112,6 +113,11 @@ export const AppRootSurfaces = memo(function AppRootSurfaces(): React.JSX.Elemen
       {/* Keep lazy root surfaces under the shared Radix Tooltip provider. */}
       <Suspense fallback={null} />
       <Suspense fallback={null}>
+        {activeModal === 'command-palette' ? (
+          <ModalBoundary boundaryId="modal.command-palette" resetKey>
+            <CommandPalette />
+          </ModalBoundary>
+        ) : null}
         {mountedLazyModalIds.has('quick-open') ? (
           <ModalBoundary boundaryId="modal.quick-open" resetKey={activeModal === 'quick-open'}>
             <QuickOpen />

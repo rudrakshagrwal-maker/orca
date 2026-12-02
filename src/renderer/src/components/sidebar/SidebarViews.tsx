@@ -6,6 +6,7 @@ import { useTranslate } from '@/i18n/use-translate'
 import { SidebarFilesSection } from './SidebarFilesSection'
 
 const SessionSearchPanel = lazyWithRetry(() => import('../session-search/SessionSearchPanel'))
+const SidebarTasks = lazyWithRetry(() => import('./tasks/SidebarTasks'))
 
 export function SidebarViews({ children }: { children: ReactNode }): React.JSX.Element {
   const view = useAppStore((s) => s.sidebarView)
@@ -20,9 +21,9 @@ export function SidebarViews({ children }: { children: ReactNode }): React.JSX.E
             size="xs"
             type="single"
             spacing={1}
-            value={view}
+            value={view === 'search' ? '' : view}
             onValueChange={(value) => {
-              if (value === 'projects' || value === 'files' || value === 'search') {
+              if (value === 'projects' || value === 'files' || value === 'tasks') {
                 setView(value)
               }
             }}
@@ -35,14 +36,19 @@ export function SidebarViews({ children }: { children: ReactNode }): React.JSX.E
             <ToggleGroupItem value="files" className="min-w-0 flex-1">
               {t('sidebar.files', 'Files')}
             </ToggleGroupItem>
-            <ToggleGroupItem value="search" className="min-w-0 flex-1">
-              {t('sidebar.search', 'Search')}
+            <ToggleGroupItem value="tasks" className="min-w-0 flex-1">
+              {t('ra.sidebar.tasks', 'Tasks')}
             </ToggleGroupItem>
           </ToggleGroup>
         </div>
       </div>
       {view === 'projects' ? children : null}
       {view === 'files' ? <SidebarFilesSection /> : null}
+      {view === 'tasks' ? (
+        <Suspense fallback={null}>
+          <SidebarTasks />
+        </Suspense>
+      ) : null}
       {view === 'search' ? (
         <Suspense fallback={null}>
           <SessionSearchPanel />

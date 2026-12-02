@@ -8,6 +8,7 @@ import type { SkillsApi } from './api/agent-skill-api'
 import type { AgentAwakeApi, AgentStatusApi } from './api/agent-status-api'
 
 import type { AiVaultApi } from './api/ai-vault-api'
+import type { RaTasksApi } from '../shared/ra-tasks'
 import type { AppApi, E2EApi, PlatformApi } from './api/app-api'
 
 import type { BrowserApi } from './api/browser/browser-api'
@@ -61,6 +62,7 @@ import type { FolderWorkspacesApi, SparsePresetsApi, WorktreeApi } from './api/w
 type Merged<T> = { [K in keyof T]: T[K] }
 
 export type PreloadApi = {
+  raTasks?: RaTasksApi
   app: AppApi
   orcaProfiles: OrcaProfileApi
   platform: PlatformApi

@@ -63,6 +63,7 @@ import { uiApi } from './api/ui-bridge'
 import { statsApi } from './api/stats-bridge'
 
 import { aiVaultApi } from './api/ai-vault-bridge'
+import { raTasksApi } from './api/ra-tasks-bridge'
 import { nativeChatApi } from './api/native-chat-bridge'
 import { runtimeApi } from './api/runtime-bridge'
 import { runtimeEnvironmentsApi } from './api/runtime-environments-bridge'
@@ -152,6 +153,7 @@ const api = {
   stats: statsApi,
 
   aiVault: aiVaultApi,
+  raTasks: raTasksApi,
   nativeChat: nativeChatApi,
   runtime: runtimeApi,
   runtimeEnvironments: runtimeEnvironmentsApi,

@@ -129,7 +129,7 @@ export const UiUpdateFields = z
     activeView: TopLevelViewSchema.optional(),
     sidebarWidth: z.number().finite().optional(),
     sidebarAgentsHeight: z.number().finite().nullable().optional(), // RA: persisted splitter.
-    sidebarView: z.enum(['projects', 'files', 'search']).optional(),
+    sidebarView: z.enum(['projects', 'files', 'search', 'tasks']).optional(),
     sidebarOpen: z.boolean().optional(),
     rightSidebarOpen: z.boolean().optional(),
     rightSidebarTab: RightSidebarTabParam.optional(),

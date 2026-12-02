@@ -97,6 +97,22 @@ export function createAppCommandHandlers(
   }
   return new Map<KeybindingActionId, () => boolean>([
     [
+      'app.commandPalette',
+      () => {
+        const store = useAppStore.getState()
+        return (
+          (store.activeModal === 'none' || store.activeModal === 'command-palette') &&
+          claim('app.commandPalette', () => {
+            if (store.activeModal === 'command-palette') {
+              store.closeModal()
+            } else {
+              store.openModal('command-palette')
+            }
+          })
+        )
+      }
+    ],
+    [
       'worktree.history.back',
       () => {
         if (creationLayoutActive || !shouldShowWorktreeHistoryControls(activeView)) {
@@ -128,6 +144,27 @@ export function createAppCommandHandlers(
         !creationLayoutActive && activeView !== 'settings'
           ? claim('sidebar.search.toggle', () => actions.showRightSidebarSearch())
           : false
+    ],
+    [
+      'sidebar.sessionSearch',
+      () => {
+        const store = useAppStore.getState()
+        if (
+          creationLayoutActive ||
+          (store.activeModal !== 'none' && store.activeModal !== 'command-palette')
+        ) {
+          return false
+        }
+        return claim('sidebar.sessionSearch', () => {
+          if (store.activeModal === 'command-palette') {
+            store.closeModal()
+          }
+          store.showAiVaultSearch()
+          if (store.activeView === 'settings') {
+            store.closeSettingsPage()
+          }
+        })
+      }
     ],
     [
       'sidebar.sleepingWorkspaces.toggle',

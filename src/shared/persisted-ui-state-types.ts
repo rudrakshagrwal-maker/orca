@@ -45,7 +45,7 @@ export type PersistedUIState = {
   activeView: TopLevelView
   sidebarWidth: number
   sidebarAgentsHeight?: number | null // RA: null restores the content-sized section.
-  sidebarView?: 'projects' | 'files' | 'search'
+  sidebarView?: 'projects' | 'files' | 'search' | 'tasks'
   sidebarOpen?: boolean
   rightSidebarOpen: boolean
   rightSidebarTab: RightSidebarTab

@@ -4,6 +4,14 @@ import { platformBindings } from './definitions-support'
 
 export const KEYBINDING_DEFINITION_CORE_1: readonly KeybindingDefinition[] = [
   {
+    id: 'app.commandPalette',
+    title: 'Command Palette',
+    group: 'Global',
+    scope: 'global',
+    searchKeywords: ['shortcut', 'commands', 'palette'],
+    defaultBindings: platformBindings(['Mod+Shift+P'])
+  },
+  {
     id: 'worktree.quickOpen',
     title: 'Go to File',
     group: 'Global',
@@ -169,6 +177,14 @@ export const KEYBINDING_DEFINITION_CORE_1: readonly KeybindingDefinition[] = [
     scope: 'global',
     searchKeywords: ['shortcut', 'sidebar', 'search'],
     defaultBindings: platformBindings(['Mod+Shift+F'])
+  },
+  {
+    id: 'sidebar.sessionSearch',
+    title: 'Search Agent Chats',
+    group: 'Global',
+    scope: 'global',
+    searchKeywords: ['shortcut', 'sidebar', 'search', 'agent', 'history'],
+    defaultBindings: platformBindings(['Mod+Alt+H'])
   },
   {
     id: 'sidebar.sleepingWorkspaces.toggle',

@@ -31,7 +31,7 @@ export type UISlicePreferences = {
   // RA: retained for persisted sidebar preferences.
   sidebarAgentsHeight: number | null
   setSidebarAgentsHeight: (height: number | null) => void
-  sidebarView: 'projects' | 'files' | 'search'
+  sidebarView: 'projects' | 'files' | 'search' | 'tasks'
   setSidebarView: (view: UISlicePreferences['sidebarView']) => void
   gitGraphFiltersByWorktree?: PersistedUIState['gitGraphFiltersByWorktree']
   /** Which list the sidebar body shows. Navigator-only; does not change the active view. */

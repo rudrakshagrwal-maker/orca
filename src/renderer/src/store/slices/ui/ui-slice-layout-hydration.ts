@@ -41,7 +41,9 @@ export function hydrateUiLayout(ui: PersistedUIState, s: AppState) {
       typeof ui.sidebarAgentsHeight === 'number' && Number.isFinite(ui.sidebarAgentsHeight)
         ? Math.max(90, ui.sidebarAgentsHeight)
         : null,
-    sidebarView: (ui.sidebarView === 'files' || ui.sidebarView === 'search'
+    sidebarView: (ui.sidebarView === 'files' ||
+    ui.sidebarView === 'search' ||
+    ui.sidebarView === 'tasks'
       ? ui.sidebarView
       : 'projects') as UISlice['sidebarView'],
     rightSidebarOpen: typeof ui.rightSidebarOpen === 'boolean' ? ui.rightSidebarOpen : true,
