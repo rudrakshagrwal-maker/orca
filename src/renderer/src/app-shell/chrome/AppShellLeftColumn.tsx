@@ -43,6 +43,7 @@ export function AppShellLeftColumn({
     listInColumn && shouldMount ? (
       <div
         key="titlebar-left"
+        data-ra-sidebar={!railOn && layout.sidebarOpen ? '' : undefined}
         // The floating header covers the center border; restore the seam and size to its own controls.
         className={
           railOn
@@ -63,8 +64,6 @@ export function AppShellLeftColumn({
               ? layout.leftSidebarStyle
               : undefined
             : {
-                // Why: custom sidebar appearances are scoped to the sidebar root; mirror those vars onto the header in the same left-column panel.
-                ...(layout.sidebarOpen ? layout.leftSidebarStyle : undefined),
                 // Why: size from the wrapper's live width so the header tracks in-flight drag resizes (persisted to Zustand only on mouseup).
                 width: layout.sidebarOpen ? '100%' : undefined
               }

@@ -30,7 +30,7 @@ import {
 } from '../usage/AntigravityUsageDisclaimerDialog'
 import { useTranslate } from '@/i18n/use-translate'
 
-export function useStatusBarController(floatingTerminalOpen: boolean) {
+export function useStatusBarController(floatingTerminalOpen: boolean, surface?: 'sidebar') {
   const t = useTranslate()
   const floatingTerminalShortcut = useFloatingWorkspaceShortcutLabel('floatingTerminal.toggle')
   const localRateLimits = useAppStore((s) => s.rateLimits)
@@ -114,9 +114,11 @@ export function useStatusBarController(floatingTerminalOpen: boolean) {
     )
   }, [isRefreshing, remoteOwner, refreshRemote, refreshRateLimits, refreshDetectedAgents])
 
-  if (!statusBarVisible) {
+  if (!statusBarVisible && surface !== 'sidebar') {
     return null
   }
+  const showProvider = (id: (typeof statusBarItems)[number]): boolean =>
+    surface === 'sidebar' || statusBarItems.includes(id)
 
   const { claude, codex, opencodeGo, kimi, antigravity, minimax, grok, cursor, zcode, muse } =
     rateLimits
@@ -126,7 +128,7 @@ export function useStatusBarController(floatingTerminalOpen: boolean) {
   const antigravityUsageConfigured =
     !remoteOwned &&
     antigravityUsageEnabled &&
-    statusBarItems.includes('antigravity') &&
+    showProvider('antigravity') &&
     isStatusBarItemAvailable('antigravity', detectedAgentIds)
   // Use owner-specific durable setup flags; viewer credentials cannot establish remote configuration.
   const usageSettings = {
@@ -152,9 +154,7 @@ export function useStatusBarController(floatingTerminalOpen: boolean) {
     id: 'claude' | 'codex' | 'kimi' | 'grok' | 'muse',
     visible: ProviderRateLimits | null
   ): boolean =>
-    visible !== null &&
-    statusBarItems.includes(id) &&
-    isStatusBarItemAvailable(id, detectedAgentIds)
+    visible !== null && showProvider(id) && isStatusBarItemAvailable(id, detectedAgentIds)
   const showClaude = showCliProvider('claude', visibleClaude)
   const showCodex = showCliProvider('codex', visibleCodex)
   const showKimi = showCliProvider('kimi', visibleKimi)
@@ -163,23 +163,23 @@ export function useStatusBarController(floatingTerminalOpen: boolean) {
     isAntigravityStatusBarToggleChecked({
       remoteOwned,
       antigravityUsageEnabled,
-      itemVisible: statusBarItems.includes('antigravity')
+      itemVisible: showProvider('antigravity')
     }) &&
     isStatusBarItemAvailable('antigravity', detectedAgentIds)
   // MiniMax supports cookie/API-key usage without an installed CLI.
-  const showMiniMax = visibleMiniMax !== null && statusBarItems.includes('minimax')
+  const showMiniMax = visibleMiniMax !== null && showProvider('minimax')
   const showGrok = showCliProvider('grok', visibleGrok)
   // Cursor IDE sessions can supply usage without cursor-agent on PATH.
-  const showCursor = visibleCursor !== null && statusBarItems.includes('cursor')
+  const showCursor = visibleCursor !== null && showProvider('cursor')
   // A saved ZCode Coding Plan key establishes usage independently of CLI detection.
   const showZcode =
     visibleZcode !== null &&
-    statusBarItems.includes('zcode') &&
+    showProvider('zcode') &&
     (rateLimits.zcodePlanApiKeyConfigured || isStatusBarItemAvailable('zcode', detectedAgentIds))
   const showMuse = showCliProvider('muse', visibleMuse)
   // OpenCode Go usage can use web credentials independently of CLI detection.
   const visibleOpencodeGo = getVisibleUsageProvider('opencode-go', opencodeGo, usageSettings)
-  const showOpencodeGo = visibleOpencodeGo !== null && statusBarItems.includes('opencode-go')
+  const showOpencodeGo = visibleOpencodeGo !== null && showProvider('opencode-go')
   // Show the off-by-default notice row whenever local agy is detected and opt-in usage is off.
   const showAntigravityUsageNotice =
     !remoteOwned && !antigravityUsageEnabled && detectedAgentIds?.includes('antigravity') === true

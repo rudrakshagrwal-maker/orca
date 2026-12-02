@@ -10,6 +10,7 @@ import {
   DropdownMenuTrigger
 } from '@/components/ui/dropdown-menu'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { Button } from '@/components/ui/button'
 import { useAppStore } from '@/store/index'
 import { isPairedWebClientWindow } from '@/app-shell/chrome/desktop-window-chrome'
 import { useOrcaTeamFeatureBlocked } from '@/lib/orca-team-policy'
@@ -63,7 +64,9 @@ function tooltipLabel(mode: ComputerAwakeMode, active: boolean, t: Translate = t
   )
 }
 
-export function CaffeinateStatusSegment(): React.JSX.Element | null {
+export function CaffeinateStatusSegment({
+  directToggle = false
+}: { directToggle?: boolean } = {}): React.JSX.Element | null {
   const t = useTranslate()
   const blocked = useOrcaTeamFeatureBlocked(ORCA_CLOUD_TEAM_POLICY_FLAGS.keepAwake)
   const settings = useAppStore((state) => state.settings)
@@ -114,6 +117,39 @@ export function CaffeinateStatusSegment(): React.JSX.Element | null {
     void updateSettings(computerAwakeSettingsForMode(normalizeComputerAwakeMode(nextMode)))
   }
 
+  if (directToggle) {
+    const enabled = mode !== 'off'
+    return (
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <Button
+            type="button"
+            variant="sidebar-icon"
+            size="icon-sm"
+            className="relative"
+            data-awake={enabled || undefined}
+            aria-label={ariaLabel}
+            aria-pressed={enabled}
+            onClick={() => setMode(enabled ? 'off' : 'auto')}
+          >
+            <Coffee aria-hidden />
+            {active ? (
+              <span
+                aria-hidden
+                className="absolute right-1 top-1 size-1.5 rounded-full bg-ra-sidebar-teal"
+              />
+            ) : null}
+          </Button>
+        </TooltipTrigger>
+        <TooltipContent side="top" sideOffset={4}>
+          {mode === 'auto' && !active
+            ? t('ra.sidebar.awakeAuto', 'Keep awake while agents run: On')
+            : tooltipLabel(mode, active, t)}
+        </TooltipContent>
+      </Tooltip>
+    )
+  }
+
   return (
     <DropdownMenu modal={false}>
       <Tooltip>
@@ -141,13 +177,15 @@ export function CaffeinateStatusSegment(): React.JSX.Element | null {
         sideOffset={8}
         className="w-64"
       >
-        <DropdownMenuLabel className="flex items-center justify-between gap-3">
-          <span>{title}</span>
-          <span className="font-normal text-muted-foreground">{statusText}</span>
+        <DropdownMenuLabel>
+          <span className="flex items-center justify-between gap-3">
+            <span>{title}</span>
+            <span className="font-normal text-muted-foreground">{statusText}</span>
+          </span>
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
         <DropdownMenuRadioGroup value={mode} onValueChange={setMode}>
-          <DropdownMenuRadioItem value="on" className="py-1.5">
+          <DropdownMenuRadioItem value="on">
             <span className="flex flex-col">
               <span>{getAgentAwakeModeLabel('on', t)}</span>
               <span className="text-[11px] font-normal text-muted-foreground">
@@ -158,7 +196,7 @@ export function CaffeinateStatusSegment(): React.JSX.Element | null {
               </span>
             </span>
           </DropdownMenuRadioItem>
-          <DropdownMenuRadioItem value="auto" className="py-1.5">
+          <DropdownMenuRadioItem value="auto">
             <span className="flex flex-col">
               <span>{getAgentAwakeModeLabel('auto', t)}</span>
               <span className="text-[11px] font-normal text-muted-foreground">
@@ -169,7 +207,7 @@ export function CaffeinateStatusSegment(): React.JSX.Element | null {
               </span>
             </span>
           </DropdownMenuRadioItem>
-          <DropdownMenuRadioItem value="off" className="py-1.5">
+          <DropdownMenuRadioItem value="off">
             <span className="flex flex-col">
               <span>{getAgentAwakeModeLabel('off', t)}</span>
               <span className="text-[11px] font-normal text-muted-foreground">
