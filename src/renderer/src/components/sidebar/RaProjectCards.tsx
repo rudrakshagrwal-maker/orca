@@ -10,7 +10,8 @@ import { SCROLL_TO_CURRENT_WORKSPACE_REVEAL_REQUEST_EVENT } from '@/lib/workspac
 import { meaningfulAgentSessionTitle, resolveAgentSessionTitle } from '../../../../shared/tab-title-resolution'
 import { parsePaneKey } from '../../../../shared/workspace-layout/stable-pane-id'
 import { folderWorkspaceKey, getActiveSidebarWorkspaceId } from '../../../../shared/workspace-scope'
-import { getSettingsFocusedExecutionHostId } from '../../../../shared/execution-host'
+import { LOCAL_EXECUTION_HOST_ID } from '../../../../shared/execution-host'
+import { activateAndRevealWorkspace } from '@/lib/workspace/activation/worktree-activation'
 import { filterFolderWorkspacesForVisibleHosts, filterReposForVisibleHosts, getVisibleSidebarHostIdSet } from '../../../../shared/sidebar-list/host-filtering'
 import { formatCompactDuration } from '../../../../shared/agent-status/presentation/agent-row-decay-state'
 import { SidebarHeaderActions } from './sidebar-header-actions'
@@ -27,7 +28,7 @@ export function RaProjectCards(): React.JSX.Element {
   const state = useAppStore(useShallow((s) => ({
     repos: s.repos, folders: selectFolderWorkspaces(s), groups: s.projectGroups,
     filterRepoIds: s.filterRepoIds, hostIds: s.visibleWorkspaceHostIds,
-    hostScope: s.workspaceHostScope, settings: s.settings,
+    hostScope: s.workspaceHostScope,
     projectOrderBy: s.projectOrderBy, sortBy: s.sortBy
   })))
   const focused = useAppStore((s) => s.activeWorktreeId ? getFocusedAgentPaneKeyForWorktree(s, s.activeWorktreeId) : null)
@@ -36,9 +37,11 @@ export function RaProjectCards(): React.JSX.Element {
   const cards = useRef(new Map<string, HTMLElement>())
   const projects = useMemo(() => {
     const hosts = getVisibleSidebarHostIdSet(state.hostIds, state.hostScope)
-    const defaultHost = getSettingsFocusedExecutionHostId(state.settings)
+    const defaultHost = LOCAL_EXECUTION_HOST_ID
+    // A saved filter naming a removed repo must not hide every project.
+    const activeIds = state.filterRepoIds.filter((id) => state.repos.some((repo) => repo.id === id))
     const repos = filterReposForVisibleHosts(state.repos, hosts, defaultHost)
-      .filter((repo) => !state.filterRepoIds.length || state.filterRepoIds.includes(repo.id))
+      .filter((repo) => !activeIds.length || activeIds.includes(repo.id))
     const folders = filterFolderWorkspacesForVisibleHosts(state.folders, state.groups, hosts, defaultHost)
       .filter((folder) => !folder.isArchived)
     const live = rows.filter((row) => row.rowSource === 'live' && row.agentType !== 'shell'
@@ -48,10 +51,14 @@ export function RaProjectCards(): React.JSX.Element {
       ...Array.from(new Map(repos.map((repo) => [repo.id, repo])).values()).map((repo) => ({
         id: repo.id,
         name: repo.displayName,
+        target: (() => {
+          const owned = [...worktrees.values()].filter((w) => w.repoId === repo.id)
+          return (owned.find((w) => w.isMainWorktree) ?? owned[0])?.id
+        })() as string | undefined,
         owns: (id: string) => worktrees.get(id)?.repoId === repo.id
       })),
       ...folders.map((folder) => ({
-        id: folderWorkspaceKey(folder.id), name: folder.name,
+        id: folderWorkspaceKey(folder.id), name: folder.name, target: folderWorkspaceKey(folder.id) as string | undefined,
         owns: (id: string) => id === folderWorkspaceKey(folder.id)
       }))
     ].map((project) => ({ ...project, agents: live.filter((row) => project.owns(row.tab.worktreeId)) }))
@@ -98,7 +105,14 @@ export function RaProjectCards(): React.JSX.Element {
         type="button"
         className="ra-row ra-project-heading"
         aria-expanded={open.has(project.id)}
-        onClick={() => setOpen((previous) => { const next = new Set(previous); if (next.has(project.id)) next.delete(project.id); else next.add(project.id); return next })}
+        onClick={() => {
+          // An idle project has no agent rows to click, so the heading opens its workspace.
+          if (!project.agents.length && project.target) {
+            activateAndRevealWorkspace(project.target)
+            return
+          }
+          setOpen((previous) => { const next = new Set(previous); if (next.has(project.id)) next.delete(project.id); else next.add(project.id); return next })
+        }}
       >
         <Folder className="ra-icon" style={{ color: projectFolderColor(project.name, project.id) }} />
         <span className="ra-label ra-project-name">{project.name}</span>
@@ -114,7 +128,7 @@ export function RaProjectCards(): React.JSX.Element {
               const title = paneTitle === undefined
                 ? resolveAgentSessionTitle(row.tab, row.entry.terminalTitle, 'Untitled session', row.entry.providerSession?.id)
                 : meaningfulAgentSessionTitle(paneTitle ?? '') || 'Untitled session'
-              const age = Math.max(0, now - row.startedAt)
+              const age = Math.max(0, now - row.entry.updatedAt)
               return <button
                 key={row.paneKey}
                 type="button"
@@ -126,7 +140,7 @@ export function RaProjectCards(): React.JSX.Element {
                 <AgentTypeIcon agentType={row.agentType} size={14} />
                 <span className="ra-label">{title}</span>
                 <span className="ra-age">{age < 60_000 ? 'now' : formatCompactDuration(age)}</span>
-                <span className="ra-live-dot" data-idle={row.state !== 'working'} aria-label={row.state} />
+                <span className="ra-live-dot" data-idle={row.state !== 'working' && row.state !== 'waiting' && row.state !== 'blocked'} data-waiting={row.state === 'waiting' || row.state === 'blocked' || undefined} aria-label={row.state} />
               </button>
             })}
           </div>

@@ -128,7 +128,6 @@
 1 src/renderer/src/components/sidebar/worktree-list/controls/use-sidebar-host-scope-options.ts
 1 src/renderer/src/components/sidebar/worktree-list/controls/workspace-options-menu-items.tsx
 1 src/renderer/src/components/sidebar/worktree-list/listing/SavedHostScopeWidenGate.tsx
-1 src/renderer/src/components/sidebar/worktree-list/listing/WorktreeList.tsx
 2 src/renderer/src/components/sidebar/worktree-list/listing/rendered-sidebar-worktree-order.ts
 1 src/renderer/src/components/sidebar/worktree-list/listing/use-filters.ts
 1 src/renderer/src/components/sidebar/worktree-list/listing/use-section-rows.ts

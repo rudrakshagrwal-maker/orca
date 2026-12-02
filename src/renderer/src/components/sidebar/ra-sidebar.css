@@ -46,6 +46,9 @@
 .ra-age { color: var(--ra-faint); font-size: 12px; margin-left: auto; }
 .ra-live-dot { width: 6px; height: 6px; border-radius: 50%; background: #3fb950; flex: none; }
 .ra-live-dot[data-idle='true'] { background: #444; }
+.ra-live-dot[data-waiting='true'] { background: #d29922; }
+/* The titlebar cap above the sidebar matches the card instead of a black band. */
+.workspace-sidebar-column[data-open='true']:has(.ra-sidebar) > .titlebar-left { background: transparent; border-bottom-color: rgb(255 255 255 / .07); }
 .ra-empty { color: var(--ra-faint); font-size: 12px; padding: 4px 10px 6px; }
 .ra-footer { display: flex; align-items: center; gap: 18px; border-top: 1px solid var(--ra-border); padding: 8px 8px 2px; flex: none; }
 .ra-footer > div:first-child, .ra-footer > div:first-child > div { display: contents; }
