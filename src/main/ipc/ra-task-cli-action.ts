@@ -18,6 +18,7 @@ const taskAction = lazyZodSchema(() => {
       company: z.enum(TASK_COMPANIES),
       owner: z.enum([...TASK_OWNERS, 'any']),
       task: line,
+      project: line.optional(),
       inFlight: z.literal(true).optional()
     }),
     z.object({ command: z.literal('block'), id, reason: line }),
@@ -37,6 +38,7 @@ export function raTaskCliArgs(raw: unknown): string[] {
     return [
       'add',
       ...(action.inFlight ? ['--state', 'doing', '--force'] : []),
+      ...(action.project ? [`--project=${action.project}`] : []),
       '--',
       action.company,
       owner,

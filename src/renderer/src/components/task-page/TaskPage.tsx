@@ -42,12 +42,14 @@ import { useTaskPageComposerActions } from './use-task-page-composer-actions'
 import { TaskPageSurface } from './Surface'
 import { useAppStore } from '@/store'
 import { RaTaskPage } from './ra/RaTaskPage'
+import { useRaTaskData } from './ra/RaTaskDataProvider'
 
 export default function TaskPage(): React.JSX.Element {
   const pageData = useAppStore((state) => state.taskPageData)
   const api = window.api?.raTasks
-  return api && (pageData.taskSource === 'ra' || !pageData.taskSource) ? (
-    <RaTaskPage api={api} />
+  const ra = useRaTaskData()
+  return api && ra && (pageData.taskSource === 'ra' || !pageData.taskSource) ? (
+    <RaTaskPage api={api} model={ra} />
   ) : (
     <ProviderTaskPage />
   )

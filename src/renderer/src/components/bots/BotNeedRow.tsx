@@ -26,7 +26,7 @@ export type NeedKind = 'approval' | 'question' | 'sign-in' | 'access' | 'stopped
 
 const GLYPH = 'size-3 stroke-[2.25]'
 
-function NeedGlyph({ kind }: { kind: NeedKind }): React.JSX.Element {
+export function NeedGlyph({ kind }: { kind: NeedKind }): React.JSX.Element {
   switch (kind) {
     case 'approval':
       return <Shield className={cn(GLYPH, 'text-agent-question')} />

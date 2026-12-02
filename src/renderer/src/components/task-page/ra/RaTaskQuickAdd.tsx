@@ -146,13 +146,13 @@ export function RaTaskQuickAdd({
       </DropdownMenu>
       <Button
         type="submit"
-        variant="ghost"
-        size="icon-xs"
-        aria-label={t('ra.tasks.quickAdd', 'Add a task')}
+        size="xs"
+        aria-label={t('ra.tasks.addTask', 'Add task')}
         className="shrink-0"
         disabled={locked || !title.trim()}
       >
         <Plus className="size-4" />
+        <span>{t('ra.tasks.addTask', 'Add task')}</span>
       </Button>
     </form>
   )

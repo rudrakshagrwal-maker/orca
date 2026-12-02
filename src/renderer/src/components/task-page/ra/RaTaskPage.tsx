@@ -1,6 +1,5 @@
 // RA: Local task source mounted in Orca's main Tasks page.
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
-import { Button } from '@/components/ui/button'
 import {
   RailPage,
   RailPageBody,
@@ -8,7 +7,6 @@ import {
   RAIL_PAGE_GUTTER_X
 } from '@/components/rail-page/RailPage'
 import { useAppStore } from '@/store'
-import { useNow } from '@/lib/window-activity/use-now'
 import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
 import { activateWorktreeAgentPane } from '@/components/sidebar/workspace-card/activity/use-worktree-agent-activation'
@@ -17,42 +15,50 @@ import { toast } from 'sonner'
 import { resolveRuntimePath } from '../../../../../shared/file-access/cross-platform-path'
 import {
   TASK_OWNERS,
+  raTaskProject,
   type OpenTask,
   type RaTasksApi,
   type TaskAction,
-  type TaskCompany,
   type TaskStartAgent
 } from '../../../../../shared/ra-tasks'
 import { TaskListBands } from '../ListBands'
 import { PaginationBar } from '../PaginationBar'
+import { RailPageViews } from '@/components/rail-page/RailPageToolbar'
+import { raTaskOwner, type RaTaskRow as TaskRow } from './ra-task-list'
 import {
-  RA_TASK_GROUPS,
-  taskProjectPath,
-  type RaTaskGroup,
-  type RaTaskRow as TaskRow
-} from './ra-task-list'
-import { launchRaTaskAgent, linkRaTaskAgent, prepareRaTaskWorkspace } from './ra-task-workspace'
+  launchRaTaskAgent,
+  linkRaTaskAgent,
+  prepareRaTaskWorkspace,
+  raTaskWorkspacePath
+} from './ra-task-workspace'
 import { startRaTask } from './ra-task-start'
 import { RaTaskRow } from './RaTaskRow'
 import { RaTaskBlockDialog, RaTaskDetail } from './RaTaskDetail'
 import { RaTaskQuickAdd } from './RaTaskQuickAdd'
 import { RaTaskSourcePicker } from './RaTaskSourcePicker'
-import { RaTaskProviderFilters } from './RaTaskProviderFilters'
-import { raTaskCompanyName, raTaskGroupName } from './ra-task-copy'
-import { useRaTaskRows, useRaTaskSnapshot } from './use-ra-task-data'
+import { EMPTY_RA_TASK_FILTERS, RaTaskProviderFilters, RaTaskSearch } from './RaTaskProviderFilters'
+import { raTaskCompanyName } from './ra-task-copy'
+import type { useRaTaskData } from './RaTaskDataProvider'
+import { RaTaskBoard } from './RaTaskBoard'
+import { RA_TASK_BACKLOG_COLUMNS, RA_TASK_FLIGHT_COLUMNS, RaTaskList } from './RaTaskList'
 
 const PAGE_SIZE = 40
 
-export function RaTaskPage({ api }: { api: RaTasksApi }): React.JSX.Element {
+export function RaTaskPage({
+  api,
+  model
+}: {
+  api: RaTasksApi
+  model: NonNullable<ReturnType<typeof useRaTaskData>>
+}): React.JSX.Element {
   const t = useTranslate()
-  const data = useRaTaskSnapshot(api)
-  const { rows, activeCompany, taskPaths, dispatchError } = useRaTaskRows(data.snapshot)
+  const { rows, activeCompany, taskPaths, dispatchError, data, now } = model
   const close = useAppStore((state) => state.closeTaskPage)
   const pageData = useAppStore((state) => state.taskPageData)
   const modal = useAppStore((state) => state.activeModal)
-  const now = useNow(30_000)
-  const [company, setCompany] = useState<TaskCompany | null>(null)
-  const [group, setGroup] = useState<RaTaskGroup | null>(null)
+  const [view, setView] = useState<'list' | 'board'>('list')
+  const [localFilters, setFilters] = useState(EMPTY_RA_TASK_FILTERS)
+  const filters = { ...localFilters, project: model.selectedProject }
   const [query, setQuery] = useState('')
   const [page, setPage] = useState(0)
   const [selection, setSelection] = useState<string>()
@@ -69,15 +75,19 @@ export function RaTaskPage({ api }: { api: RaTasksApi }): React.JSX.Element {
   const search = query.trim().toLowerCase()
   const matching = rows.filter(
     (row) =>
-      (!company || row.company === company) &&
-      (!group || row.group === group) &&
+      (filters.company === null || row.company === filters.company) &&
+      (filters.project === null || raTaskProject(row) === filters.project) &&
+      (filters.status === null || row.group === filters.status) &&
+      (filters.owner === null || (raTaskOwner(row) ?? '') === filters.owner) &&
+      (filters.priority === null || (row.priority ?? '') === filters.priority) &&
+      (filters.goal === null || (row.goal ?? '') === filters.goal) &&
       (!search ||
-        `${row.title} ${row.task?.id ?? ''} ${raTaskCompanyName(row.company, t)}`
+        `${row.title} ${row.task?.id ?? row.dispatch?.taskId ?? ''} ${raTaskCompanyName(row.company, t)} ${raTaskProject(row)} ${row.task?.tags?.join(' ') ?? ''}`
           .toLowerCase()
           .includes(search))
   )
-  const live = matching.filter((row) => row.group === 'doing')
-  const backlog = RA_TASK_GROUPS.slice(1).flatMap((key) =>
+  const live = RA_TASK_FLIGHT_COLUMNS.flatMap((key) => matching.filter((row) => row.group === key))
+  const backlog = RA_TASK_BACKLOG_COLUMNS.flatMap((key) =>
     matching.filter((row) => row.group === key)
   )
   const totalPages = Math.max(1, Math.ceil(backlog.length / PAGE_SIZE))
@@ -90,6 +100,14 @@ export function RaTaskPage({ api }: { api: RaTasksApi }): React.JSX.Element {
   const root = data.snapshot?.workspaceRoot
   const run = (action: TaskAction) => data.mutate(() => api.run(action))
   const canMutate = Boolean(data.snapshot) && !data.pending
+  const emptyText =
+    matching.length === 0
+      ? !data.snapshot && !data.readError
+        ? t('ra.tasks.loading', 'Loading tasks…')
+        : search || Object.values(filters).some((value) => value !== null)
+          ? t('ra.tasks.noMatches', 'No matching tasks')
+          : undefined
+      : undefined
 
   function start(row: TaskRow, agent: TaskStartAgent): void {
     const task = row.task
@@ -102,7 +120,7 @@ export function RaTaskPage({ api }: { api: RaTasksApi }): React.JSX.Element {
           task,
           agent,
           api,
-          path: taskProjectPath(root, taskPaths, task.company),
+          path: raTaskWorkspacePath(task, root, taskPaths),
           prepare: prepareRaTaskWorkspace,
           launch: (workspace, chosen, brief) => launchRaTaskAgent(task.id, workspace, chosen, brief)
         })
@@ -152,6 +170,7 @@ export function RaTaskPage({ api }: { api: RaTasksApi }): React.JSX.Element {
         task,
         owner,
         company: row.company,
+        project: raTaskProject(row),
         inFlight: true
       })
       linkRaTaskAgent(pane.key, added.id, pane.startedAt ?? undefined)
@@ -201,7 +220,7 @@ export function RaTaskPage({ api }: { api: RaTasksApi }): React.JSX.Element {
       scrollRef.current?.querySelectorAll<HTMLButtonElement>('[data-ra-task-row]') ?? []
     )
     const index = buttons.indexOf(buttons.find((button) => button === target) ?? buttons[0])
-    const row = visible[index]
+    const row = rows.find((candidate) => candidate.id === buttons[index]?.dataset.raTaskRow)
     if (target !== scrollRef.current && !buttons.some((button) => button === target)) {
       return
     }
@@ -218,24 +237,52 @@ export function RaTaskPage({ api }: { api: RaTasksApi }): React.JSX.Element {
     }
   }
 
+  function renderRow(row: TaskRow): React.JSX.Element {
+    return (
+      <RaTaskRow
+        key={row.id}
+        row={row}
+        board={view === 'board'}
+        now={now}
+        selected={selection === row.id}
+        pending={!canMutate}
+        onOpen={() => setSelection(row.id)}
+        onFocusAgent={
+          row.group !== 'todo' && (row.group !== 'done' || view === 'board')
+            ? focusAgent(row)
+            : undefined
+        }
+        onAction={(action) => void run(action)}
+        onStart={(agent) => start(row, agent)}
+        onBlock={() => {
+          if (row.task && 'state' in row.task) {
+            setBlocking(row.task)
+          }
+        }}
+        onMakeTask={() => makeTask(row)}
+      />
+    )
+  }
+
   return (
     <RailPage data-task-page="" aria-busy={data.pending} onKeyDown={onKeyDown}>
       <TaskListBands
         close={close}
         scope={<RaTaskSourcePicker />}
+        views={
+          <RailPageViews
+            label={t('ra.tasks.view', 'Task view')}
+            items={[
+              { value: 'list', label: t('ra.tasks.listView', 'List') },
+              { value: 'board', label: t('ra.tasks.boardView', 'Board') }
+            ]}
+            value={view}
+            onValueChange={setView}
+          />
+        }
         controls={
-          <RaTaskProviderFilters
-            company={company}
-            group={group}
+          <RaTaskSearch
             query={query}
-            onCompany={(value) => {
-              setCompany(value)
-              setPage(0)
-            }}
-            onGroup={(value) => {
-              setGroup(value)
-              setPage(0)
-            }}
             onQuery={(value) => {
               setQuery(value)
               setPage(0)
@@ -250,17 +297,6 @@ export function RaTaskPage({ api }: { api: RaTasksApi }): React.JSX.Element {
                   {data.readError || data.actionError}
                 </p>
               ) : null}
-              {data.readError ? (
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="xs"
-                  className="self-start"
-                  onClick={data.refresh}
-                >
-                  {t('ra.tasks.retry', 'Retry')}
-                </Button>
-              ) : null}
               {dispatchError ? (
                 <p role="status" className="text-xs text-muted-foreground">
                   {t('ra.tasks.dispatchRefreshFailed', 'Some Orca work could not be refreshed.')}
@@ -271,14 +307,31 @@ export function RaTaskPage({ api }: { api: RaTasksApi }): React.JSX.Element {
         }
       />
       <RailPageBody>
-        <div className={cn('shrink-0 py-2.5', RAIL_PAGE_GUTTER_X)}>
+        <div className={cn('flex shrink-0 flex-col gap-2.5 py-2.5', RAIL_PAGE_GUTTER_X)}>
+          <RaTaskProviderFilters
+            rows={rows}
+            filters={filters}
+            onChange={(value) => {
+              setFilters(value)
+              model.setSelectedProject(value.project)
+              setPage(0)
+            }}
+          />
           <RaTaskQuickAdd
             inputRef={inputRef}
             activeCompany={activeCompany}
             pending={data.pending}
             disabled={!data.snapshot}
             onAdd={async (value, owner, task) =>
-              Boolean(await run({ command: 'add', company: value, owner, task }))
+              Boolean(
+                await run({
+                  command: 'add',
+                  company: value,
+                  owner,
+                  task,
+                  project: model.selectedProject ?? undefined
+                })
+              )
             }
           />
         </div>
@@ -287,59 +340,37 @@ export function RaTaskPage({ api }: { api: RaTasksApi }): React.JSX.Element {
             <RailPageScroll
               ref={scrollRef}
               tabIndex={0}
-              aria-label={t('ra.tasks.taskList', 'Task list')}
-              className={cn('min-h-0 flex-1 pb-3 outline-none', RAIL_PAGE_GUTTER_X)}
+              aria-label={
+                view === 'board'
+                  ? t('ra.tasks.taskBoard', 'Task board')
+                  : t('ra.tasks.taskList', 'Task list')
+              }
+              className={cn(
+                'scrollbar-sleek min-h-0 flex-1 pb-3 outline-none',
+                RAIL_PAGE_GUTTER_X,
+                view === 'board' ? 'overflow-auto' : 'overflow-y-auto'
+              )}
             >
-              {RA_TASK_GROUPS.filter((key) => !group || group === key).map((key) => {
-                const count = matching.filter((row) => row.group === key).length
-                const sectionRows = visible.filter((row) => row.group === key)
-                if (count && sectionRows.length === 0) {
-                  return null
-                }
-                return (
-                  <section key={key} className="border-b border-border py-2 last:border-b-0">
-                    <h2 className="flex items-center gap-2 px-2 py-1 text-2xs font-semibold tracking-wider text-muted-foreground uppercase">
-                      {raTaskGroupName(key, t)}{' '}
-                      <span className="font-mono font-normal">{count}</span>
-                    </h2>
-                    {sectionRows.length > 0 ? (
-                      <ul>
-                        {sectionRows.map((row) => (
-                          <RaTaskRow
-                            key={row.id}
-                            row={row}
-                            now={now}
-                            selected={selection === row.id}
-                            pending={!canMutate}
-                            onOpen={() => setSelection(row.id)}
-                            onFocusAgent={row.group === 'doing' ? focusAgent(row) : undefined}
-                            onAction={(action) => void run(action)}
-                            onStart={(agent) => start(row, agent)}
-                            onBlock={() => {
-                              if (row.task && 'state' in row.task) {
-                                setBlocking(row.task)
-                              }
-                            }}
-                            onMakeTask={() => makeTask(row)}
-                          />
-                        ))}
-                      </ul>
-                    ) : key === 'doing' || group ? (
-                      <p role="status" className="px-2 py-2.5 text-sm text-muted-foreground">
-                        {!data.snapshot && !data.readError
-                          ? t('ra.tasks.loading', 'Loading tasks…')
-                          : search || company
-                            ? t('ra.tasks.noMatches', 'No matching tasks')
-                            : key === 'doing'
-                              ? t('ra.tasks.noWorkInFlight', 'No work in flight')
-                              : t('ra.tasks.emptyGroup', 'No tasks in this group')}
-                      </p>
-                    ) : null}
-                  </section>
-                )
-              })}
+              {view === 'board' ? (
+                <>
+                  {emptyText ? (
+                    <p role="status" className="pb-2 text-sm text-muted-foreground">
+                      {emptyText}
+                    </p>
+                  ) : null}
+                  <RaTaskBoard rows={matching} status={filters.status} renderRow={renderRow} />
+                </>
+              ) : (
+                <RaTaskList
+                  rows={matching}
+                  visible={visible}
+                  status={filters.status}
+                  emptyText={emptyText}
+                  renderRow={renderRow}
+                />
+              )}
             </RailPageScroll>
-            {totalPages > 1 ? (
+            {view === 'list' && totalPages > 1 ? (
               <PaginationBar
                 currentPage={currentPage}
                 totalPages={totalPages}
@@ -353,6 +384,7 @@ export function RaTaskPage({ api }: { api: RaTasksApi }): React.JSX.Element {
           </div>
           {selected ? (
             <RaTaskDetail
+              key={selected.id}
               row={selected}
               now={now}
               pending={!canMutate}

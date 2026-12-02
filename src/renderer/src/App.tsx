@@ -18,6 +18,7 @@ import { isWebClientLocation } from './app-shell/platform/web-client-location'
 import { AppBackgroundServices } from './app-shell/AppBackgroundServices'
 import { AppRootSurfaces } from './app-shell/AppRootSurfaces'
 import { AppWorkspaceShell } from './app-shell/AppWorkspaceShell'
+import { RaTaskDataProvider } from './components/task-page/ra/RaTaskDataProvider'
 import { WindowControls } from './app-shell/chrome/WindowControls'
 import { RaCommandPalette } from './components/sidebar/RaCommandPalette'
 import { useRaAgentFocusHistory } from './lib/app-commands/ra-agent-switcher-targets'
@@ -68,6 +69,7 @@ function App(): React.JSX.Element {
     ...(compactWorkspaceChrome && { '--app-header-height': windowControlsHeight })
   }
   const floatingWorkspace = useFloatingWorkspacePanel()
+  const raTasks = window.api?.raTasks
   const onboardingGate = useOnboardingAndFeatureTips()
 
   useAppShellServices()
@@ -124,7 +126,13 @@ function App(): React.JSX.Element {
               <UnreadDockBadgeSync floatingTerminalOpen={floatingWorkspace.open} />
             )}
             <SpaceWindowStatePublisher />
-            <AppWorkspaceShell layout={layout} floatingWorkspace={floatingWorkspace} />
+            {raTasks ? (
+              <RaTaskDataProvider api={raTasks}>
+                <AppWorkspaceShell layout={layout} floatingWorkspace={floatingWorkspace} />
+              </RaTaskDataProvider>
+            ) : (
+              <AppWorkspaceShell layout={layout} floatingWorkspace={floatingWorkspace} />
+            )}
             <AppRootSurfaces
               floatingWorkspace={floatingWorkspace}
               onboardingGate={onboardingGate}

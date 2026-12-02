@@ -10,11 +10,12 @@ import {
   type OpenTask,
   type TaskStartAgent
 } from '../../../../../shared/ra-tasks'
-import { RaTaskAgentStatus, taskAge } from './RaTaskRow'
+import { RaTaskAgentStatus, RaTaskAttentionFlags, RaTaskProjectChips, taskAge } from './RaTaskRow'
 import { TaskOwnerIcon, taskAgentName } from './RaTaskQuickAdd'
 import type { RaTaskRow } from './ra-task-list'
 import { getRaTaskLaunch } from './ra-task-workspace'
 import { raTaskCompanyName } from './ra-task-copy'
+import { RaTaskMetadataForm } from './RaTaskMetadataForm'
 
 export function RaTaskDetail({
   row,
@@ -70,11 +71,8 @@ export function RaTaskDetail({
         {open?.due ? (
           <span>{t('ra.tasks.dueValue', 'Due {{date}}', { date: open.due })}</span>
         ) : null}
-        {open?.priority ? (
-          <span>
-            {t('ra.tasks.priorityValue', 'Priority: {{priority}}', { priority: open.priority })}
-          </span>
-        ) : null}
+        <RaTaskAttentionFlags row={row} />
+        <RaTaskProjectChips row={row} />
       </div>
       {row.pane || row.dispatch ? (
         <DetailSection title={t('ra.tasks.agent', 'Agent')}>
@@ -116,6 +114,9 @@ export function RaTaskDetail({
       ) : null}
       {task ? (
         <>
+          <DetailSection title={t('ra.tasks.boardFields', 'Board fields')}>
+            <RaTaskMetadataForm id={task.id} goal={row.goal} priority={row.priority} />
+          </DetailSection>
           <DetailSection title={t('ra.tasks.notes', 'Notes')}>
             {open?.notes ? (
               <p className="whitespace-pre-wrap break-words text-sm">{open.notes}</p>

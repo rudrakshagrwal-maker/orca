@@ -25,12 +25,36 @@ export const TASK_PROJECT_PATHS: Record<TaskCompany, string> = {
 }
 
 export type TaskProjectPaths = Partial<Record<TaskCompany, string>>
+export type RaTaskMetadata = { priority?: string; goal?: string }
+
+export const TASK_PROJECT_NAMES: Record<TaskCompany, string> = {
+  EV: 'EcoValley',
+  SAFURE: 'SAFURE',
+  A2Z: 'A2Z Livestock',
+  SIDE: 'Side-Projects',
+  SETUP: 'Workspace'
+}
+
+export function raTaskProject(task: { company: TaskCompany; project?: string }): string {
+  return task.project?.trim() || TASK_PROJECT_NAMES[task.company]
+}
+
+export const RA_TASK_STUCK_DEFAULT_MINUTES = 20
+
+export function raTaskStuckMinutes(value: number | undefined): number {
+  return value !== undefined && Number.isSafeInteger(value) && value >= 1
+    ? value
+    : RA_TASK_STUCK_DEFAULT_MINUTES
+}
 
 type TaskIdentity = {
   id: string
   company: TaskCompany
   task: string
   owner: TaskAssignee
+  project?: string
+  tags?: string[]
+  checklist?: string[]
 }
 
 export type OpenTask = TaskIdentity & {
@@ -40,11 +64,10 @@ export type OpenTask = TaskIdentity & {
   added: string
   files: string[]
   notes?: string
-  priority?: string
   startedAt?: string
-}
+} & RaTaskMetadata
 
-export type CompletedTask = TaskIdentity & { completedAt: string }
+export type CompletedTask = TaskIdentity & { completedAt: string } & RaTaskMetadata
 
 export type TaskSnapshot = {
   open: OpenTask[]
@@ -55,7 +78,14 @@ export type TaskSnapshot = {
 export type ChangedTask = Omit<OpenTask, 'state'> & { state: OpenTask['state'] | 'done' }
 
 export type TaskAction =
-  | { command: 'add'; company: TaskCompany; owner: TaskAssignee; task: string; inFlight?: true }
+  | {
+      command: 'add'
+      company: TaskCompany
+      owner: TaskAssignee
+      task: string
+      project?: string
+      inFlight?: true
+    }
   | { command: 'block'; id: string; reason: string }
   | { command: 'start' | 'done' | 'release' | 'unblock'; id: string }
 

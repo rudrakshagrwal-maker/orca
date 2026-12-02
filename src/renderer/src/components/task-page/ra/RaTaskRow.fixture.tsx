@@ -2,6 +2,7 @@
 import { defineFixture } from '@/component-fixtures/component-fixture'
 import { RaTaskDetail } from './RaTaskDetail'
 import { RaTaskRow } from './RaTaskRow'
+import { RaTaskBoard } from './RaTaskBoard'
 import type { RaTaskRow as RaTaskRowData } from './ra-task-list'
 
 const now = Date.parse('2026-12-02T10:30:00Z')
@@ -10,6 +11,9 @@ const task: RaTaskRowData = {
   title: 'Check listing stock',
   company: 'SAFURE',
   group: 'doing',
+  priority: '4',
+  project: 'SAFURE',
+  attention: [],
   startedAt: now - 12 * 60_000,
   task: {
     id: 'T104',
@@ -18,7 +22,16 @@ const task: RaTaskRowData = {
     owner: 'codex',
     added: '2026-12-02',
     due: '2026-12-03',
-    priority: 'High',
+    priority: '4',
+    project: 'SAFURE',
+    tags: ['inventory', 'review'],
+    checklist: [
+      '- [x] Check stock',
+      '- [x] Check labels',
+      '- [ ] Check cartons',
+      '- [ ] Check prices',
+      '- [ ] Check totals'
+    ],
     notes: 'Check the seller inventory first.',
     blocked_on: '',
     files: ['Projects/SAFURE/inventory.csv'],
@@ -72,6 +85,89 @@ export const details = defineFixture({
         onFocusAgent={noop}
         onFile={noop}
         onStart={noop}
+      />
+    </div>
+  )
+})
+
+export const board = defineFixture({
+  width: 1280,
+  render: () => (
+    <div className="scrollbar-sleek overflow-x-auto p-4">
+      <RaTaskBoard
+        status={null}
+        rows={(
+          [
+            {
+              ...task,
+              id: 'T101',
+              group: 'todo',
+              pane: undefined,
+              title: 'Check the carton counts'
+            },
+            task,
+            {
+              ...task,
+              id: 'T105',
+              group: 'awaiting',
+              title: 'Refresh the landing page',
+              attention: ['awaiting-approval', 'awaiting-input']
+            },
+            {
+              ...task,
+              id: 'T106',
+              group: 'awaiting',
+              title: 'Check the preview',
+              attention: ['stuck']
+            },
+            {
+              ...task,
+              id: 'T107',
+              group: 'awaiting',
+              title: 'Reconcile the ledger',
+              attention: ['failed']
+            },
+            {
+              ...task,
+              id: 'T108',
+              group: 'stopped',
+              title: 'Compare shipping rates',
+              pane: undefined
+            },
+            {
+              ...task,
+              id: 'T109',
+              group: 'review',
+              title: 'Fix the dashboard filters',
+              attention: ['needs-review']
+            },
+            {
+              ...task,
+              id: 'T110',
+              group: 'done',
+              title: 'Read the provider reports',
+              pane: undefined
+            }
+          ] satisfies RaTaskRowData[]
+        ).map((row) => ({
+          ...row,
+          task: task.task && { ...task.task, id: row.id, task: row.title }
+        }))}
+        renderRow={(row) => (
+          <RaTaskRow
+            key={row.id}
+            board
+            row={row}
+            now={now}
+            selected={false}
+            pending={false}
+            onOpen={noop}
+            onAction={noop}
+            onStart={noop}
+            onBlock={noop}
+            onMakeTask={noop}
+          />
+        )}
       />
     </div>
   )

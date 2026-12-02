@@ -25,6 +25,15 @@ describe('RA Tasks CLI boundary', () => {
     ])
     expect(() => raTaskCliArgs({ command: 'start', id: '--store' })).toThrow()
     expect(() => raTaskCliArgs({ command: 'block', id: 'T104', reason: 'one\ntwo' })).toThrow()
+    expect(
+      raTaskCliArgs({
+        command: 'add',
+        company: 'EV',
+        owner: 'box',
+        task: 'Check stock',
+        project: '--store=elsewhere'
+      })
+    ).toEqual(['add', '--project=--store=elsewhere', '--', 'EV', 'box', 'Check stock'])
   })
 
   it('decodes a real CLI completion receipt and rejects refused or malformed output', () => {
@@ -40,6 +49,20 @@ describe('RA Tasks CLI boundary', () => {
       files: []
     }
     expect(parseTaskCliOutput(JSON.stringify(task), 0, taskActionOutput)).toEqual(task)
+    const enriched = {
+      ...task,
+      project: 'Brand film',
+      priority: 4,
+      tags: ['review'],
+      checklist: ['- [x] Check labels', '- [ ] Check sound']
+    }
+    expect(parseTaskCliOutput(JSON.stringify(enriched), 0, taskActionOutput)).toEqual({
+      ...enriched,
+      priority: '4'
+    })
+    expect(() =>
+      parseTaskCliOutput(JSON.stringify({ ...enriched, priority: 5 }), 0, taskActionOutput)
+    ).toThrow('invalid task data')
     expect(() => parseTaskCliOutput('{"error":"Doing is full."}', 1, taskActionOutput)).toThrow(
       'Doing is full.'
     )

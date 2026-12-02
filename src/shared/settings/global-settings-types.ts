@@ -9,7 +9,7 @@ import type { VoiceSettings } from '../speech/speech-types'
 import type { AiVaultSearchSettings } from '../ai-vault/search/ai-vault-search-settings'
 import type { GitLabProjectSettings } from '../gitlab/gitlab-types'
 import type { TaskProvider } from '../work-items/task-providers'
-import type { TaskProjectPaths } from '../ra-tasks'
+import type { RaTaskMetadata, TaskProjectPaths } from '../ra-tasks'
 import type { AppIconId } from '../app-lifecycle/identity/app-icon'
 import type { SourceControlAiSettings } from '../source-control/ai/settings/source-control-ai-settings-types'
 import type { ClaudeAgentTeamsMode } from '../agent-launch/startup/claude-agent-teams-tmux-compat'
@@ -350,6 +350,8 @@ export type GlobalSettings = GlobalSettingsBase & {
   /** Persisted last-used task source so Tasks reopens to the same provider instead of defaulting to GitHub. */
   defaultTaskSource: TaskProvider
   raTaskProjectPaths?: TaskProjectPaths
+  raTaskStuckMinutes?: number
+  raTaskMetadata?: Record<string, RaTaskMetadata>
   /** Persisted visible task providers; hides unused providers from Tasks chrome and sidebar shortcuts. */
   visibleTaskProviders: TaskProvider[]
   /** Why: one-shot guard to make Jira visible for existing profiles once, without re-adding after a later opt-out. */

@@ -21,6 +21,23 @@ function createRaTaskCache(api: RaTasksApi) {
       try {
         const snapshot = await api.getSnapshot()
         if (version === generation) {
+          const previous = new Map(
+            [...(state.snapshot?.open ?? []), ...(state.snapshot?.completed ?? [])].map((task) => [
+              task.id,
+              task
+            ])
+          )
+          snapshot.completed = snapshot.completed.map((task) => {
+            const known = previous.get(task.id)
+            return {
+              ...task,
+              project: task.project ?? known?.project,
+              priority: task.priority ?? known?.priority,
+              goal: task.goal ?? known?.goal,
+              tags: task.tags ?? known?.tags,
+              checklist: task.checklist ?? known?.checklist
+            }
+          })
           publish({ snapshot, readError: null })
         }
       } catch (error: unknown) {

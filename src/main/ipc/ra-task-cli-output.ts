@@ -8,7 +8,12 @@ const identity = lazyZodSchema(() =>
     id: z.string().regex(/^T[0-9]{3,}$/),
     company: z.enum(TASK_COMPANIES),
     task: z.string().min(1),
-    owner: z.enum([...TASK_OWNERS, 'any'])
+    owner: z.enum([...TASK_OWNERS, 'any']),
+    project: z.string().optional(),
+    tags: z.array(z.string()).optional(),
+    checklist: z.array(z.string().regex(/^- \[[ xX]\] /)).optional(),
+    priority: z.union([z.string(), z.number().int().min(0).max(4).transform(String)]).optional(),
+    goal: z.string().optional()
   })
 )
 
@@ -19,7 +24,6 @@ const taskFields = lazyZodSchema(() =>
     added: z.iso.date(),
     files: z.array(z.string()),
     notes: z.string().optional(),
-    priority: z.string().optional(),
     startedAt: z.iso.datetime({ offset: true }).optional()
   })
 )

@@ -13,6 +13,9 @@ import { useSidebarResize } from '@/hooks/useSidebarResize'
 import { cn } from '@/lib/class-names'
 import SidebarNav from './chrome/SidebarNav'
 import { RaBotsBadge, RaBotsNeedsYou } from './ra-bots-needs-you'
+import { Badge } from '@/components/ui/badge'
+import { useRaTaskAwaitingCount } from '@/components/task-page/ra/RaTaskDataProvider'
+import { RaTaskProjects } from './RaTaskProjects'
 
 const Files = lazyWithRetry(() => import('../right-sidebar/file-explorer/panel/FileExplorer'))
 const Bots = lazyWithRetry(() =>
@@ -35,6 +38,7 @@ export function RaSidebarViews({
   const setView = useAppStore((s) => s.setRaSidebarView)
   const openTaskPage = useAppStore((s) => s.openTaskPage)
   const tasksActive = useAppStore((s) => s.activeView === 'tasks')
+  const awaiting = useRaTaskAwaitingCount()
   const active = view === 'bots' && !botsEnabled ? 'projects' : view
   const [filesHeight, setFilesHeight] = useState<number | null>(null)
   return (
@@ -77,10 +81,22 @@ export function RaSidebarViews({
             onClick={() => openTaskPage()}
           >
             {t('ra.sidebar.tasks', 'Tasks')}
+            {awaiting > 0 ? (
+              <Badge
+                variant="secondary"
+                className="h-4 min-w-4 justify-center px-1 text-3xs tabular-nums text-agent-question"
+                aria-label={t('ra.tasks.awaitingCount', '{{count}} awaiting you', {
+                  count: awaiting
+                })}
+              >
+                {awaiting}
+              </Badge>
+            ) : null}
           </Button>
         </div>
       </div>
       <SidebarNav compact />
+      {active === 'projects' ? <RaTaskProjects /> : null}
       {botsEnabled ? <RaBotsNeedsYou visible={active === 'bots'} /> : null}
       <Suspense fallback={null}>
         {active === 'bots' ? (

@@ -3,14 +3,21 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import { useAppStore } from '@/store'
 import { getRaTaskCache } from '@/store/slices/ui/ra-task-cache'
 import { useAllAgentPaneThreads } from '@/components/activity/threads/use-agent-pane-threads'
-import { useNowSnapshot } from '@/lib/window-activity/use-now'
+import { activityThreadStatusId } from '@/components/activity/threads/activity-thread-presentation'
+import { useNow, useNowSnapshot } from '@/lib/window-activity/use-now'
+import { installWindowVisibilityInterval } from '@/lib/window-activity/window-visibility-interval'
 import { readIpcErrorDetail } from '@/runtime/errors/ipc-error'
 import { selectVisibleAgentOrchestration } from '@/runtime/agent-orchestration/visible-agent-orchestration'
 import { selectFolderWorkspaces } from '@/store/workspaces/catalog/workspace-record-fields'
 import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
+import { ipcOrRuntimeTargetForHostId } from '@/runtime/rpc/targets/runtime-client-target'
+import { getStructuredAgentSessionStatusFeed } from '@/runtime/native-chat/status/structured-agent-session-status-feed'
+import { structuredAgentSessionTargetForTab } from '@/runtime/native-chat/session-ownership/structured-agent-session-owner'
 import { useRuntimeStatusByEnvironmentId } from '@/store/slices/runtime-status/views/use-runtime-status-view'
 import {
   taskDay,
+  raTaskStuckMinutes,
+  raTaskProject,
   type RaTasksApi,
   type TaskProjectPaths,
   type TaskSnapshot
@@ -18,7 +25,21 @@ import {
 import { folderWorkspaceKey } from '../../../../../shared/workspace/identity/workspace-scope'
 import type { OrchestrationFleetWorker } from '../../../../../shared/orchestration/fleet/orchestration-fleet-projection'
 import type { RuntimeClientTarget } from '../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
-import { mergeRaTasks, raLiveStatus, taskCompanyForPaths, type RaDispatch } from './ra-task-list'
+import { LOCAL_EXECUTION_HOST_ID } from '../../../../../shared/execution-host/execution-host'
+import {
+  mergeRaTasks,
+  raLiveStatus,
+  raWorkspaceProject,
+  taskCompanyForPaths,
+  type RaDispatch
+} from './ra-task-list'
+import { raFleetAsks, raStatusAsks } from './ra-task-agent-evidence'
+import {
+  raOutputKey,
+  useRaTaskOutput,
+  useRaTaskReview,
+  type RaReviewRead
+} from './use-ra-task-run-evidence'
 import { getRaTaskAgentLink } from './ra-task-workspace'
 import { raTaskIdFromBrief } from './ra-task-start'
 
@@ -27,8 +48,12 @@ const LOCAL = { kind: 'local' } as const
 
 export function useRaTaskSnapshot(api: RaTasksApi) {
   const cache = getRaTaskCache(api)
-  const { snapshot, readError: readFailure } = useSyncExternalStore(cache.subscribe, cache.getSnapshot)
-  const readError = readFailure == null ? '' : (readIpcErrorDetail(readFailure) ?? String(readFailure))
+  const { snapshot, readError: readFailure } = useSyncExternalStore(
+    cache.subscribe,
+    cache.getSnapshot
+  )
+  const readError =
+    readFailure == null ? '' : (readIpcErrorDetail(readFailure) ?? String(readFailure))
   const [actionError, setActionError] = useState('')
   const [pending, setPending] = useState(false)
   const inFlight = useRef(false)
@@ -39,6 +64,7 @@ export function useRaTaskSnapshot(api: RaTasksApi) {
   useEffect(() => {
     refresh()
   }, [refresh, today])
+  useEffect(() => installWindowVisibilityInterval({ run: refresh, intervalMs: 30_000 }), [refresh])
 
   async function mutate<T>(run: () => Promise<T>): Promise<T | undefined> {
     if (inFlight.current) {
@@ -68,7 +94,13 @@ type WorkerListRow = {
   runId: string
   dispatchStatus: string
   agentTerminalHandle: string | null
-  projection?: Pick<OrchestrationFleetWorker, 'stage' | 'provider' | 'workspace' | 'liveness'>
+  createdAt?: string
+  pendingApproval?: boolean
+  pendingInput?: boolean
+  projection?: Pick<
+    OrchestrationFleetWorker,
+    'stage' | 'provider' | 'workspace' | 'liveness' | 'attention' | 'outcome'
+  >
 }
 type RuntimeTaskRow = {
   id: string
@@ -78,7 +110,11 @@ type RuntimeTaskRow = {
   created_at: string
 }
 
-async function readRaDispatches(target: RuntimeClientTarget): Promise<RaDispatch[]> {
+async function readRaDispatches(
+  target: RuntimeClientTarget,
+  openTasks: ReadonlySet<string>,
+  showTitles: boolean
+): Promise<RaDispatch[]> {
   const result = await callRuntimeRpc<{ workers: WorkerListRow[] }>(
     target,
     'orchestration.workerList',
@@ -86,11 +122,11 @@ async function readRaDispatches(target: RuntimeClientTarget): Promise<RaDispatch
     { background: true }
   )
   const workers = result.workers.filter(
-    (worker) =>
-      (worker.dispatchStatus === 'dispatched' || worker.dispatchStatus === 'pending') &&
-      worker.projection?.liveness?.verdict !== 'exited'
+    (worker) => openTasks.has(worker.taskId) || activeDispatch(worker)
   )
-  const runs = [...new Set(workers.map((worker) => worker.runId))]
+  const runs = showTitles
+    ? [...new Set(workers.filter(activeDispatch).map((worker) => worker.runId))]
+    : []
   const tasks = new Map<string, RuntimeTaskRow>()
   const results = await Promise.allSettled(
     runs.map(async (run) => {
@@ -113,7 +149,21 @@ async function readRaDispatches(target: RuntimeClientTarget): Promise<RaDispatch
   }
   return workers.map((worker) => {
     const task = tasks.get(`${worker.runId}:${worker.taskId}`)
-    const createdAt = task ? Date.parse(task.created_at) : Number.NaN
+    const createdAt = Date.parse(worker.createdAt ?? task?.created_at ?? '')
+    const projection = worker.projection
+    const pending = raFleetAsks(activeDispatch(worker) ? projection?.attention : undefined)
+    const status =
+      projection?.outcome === 'stopped'
+        ? 'stopped'
+        : projection?.outcome === 'failed' ||
+            worker.dispatchStatus === 'failed' ||
+            worker.dispatchStatus === 'circuit_broken'
+          ? 'failed'
+          : projection?.outcome === 'succeeded'
+            ? 'done'
+            : projection?.liveness?.verdict === 'exited'
+              ? 'stopped'
+              : raLiveStatus(projection?.stage.activity)
     return {
       id: worker.dispatchId,
       runId: worker.runId,
@@ -124,14 +174,36 @@ async function readRaDispatches(target: RuntimeClientTarget): Promise<RaDispatch
       workspaceId: worker.projection?.workspace?.id,
       agent: worker.projection?.provider?.id,
       startedAt: Number.isFinite(createdAt) ? createdAt : null,
-      status: raLiveStatus(worker.projection?.stage.activity)
+      status,
+      evidence: {
+        approval:
+          activeDispatch(worker) &&
+          (pending.approval ||
+            worker.pendingApproval ||
+            (projection?.stage.activity === 'blocked' && !pending.input && !worker.pendingInput)),
+        input: activeDispatch(worker) && (pending.input || worker.pendingInput),
+        lastOutputAt: projection?.stage.modelWait?.since
+      }
     }
   })
 }
 
-function useRaDispatches(): { dispatches: RaDispatch[]; dispatchError: boolean } {
+function activeDispatch(worker: WorkerListRow): boolean {
+  return (
+    (worker.dispatchStatus === 'dispatched' || worker.dispatchStatus === 'pending') &&
+    worker.projection?.liveness?.verdict !== 'exited'
+  )
+}
+
+function useRaDispatches(openTaskIds: string): {
+  dispatches: RaDispatch[]
+  dispatchError: boolean
+} {
   const [dispatches, setDispatches] = useState<RaDispatch[]>([])
   const [dispatchError, setError] = useState(false)
+  const showTitles = useAppStore(
+    (state) => state.activeView === 'tasks' && (state.taskPageData.taskSource ?? 'ra') === 'ra'
+  )
   const inventory = useRuntimeStatusByEnvironmentId()
   const reachableIds = JSON.stringify(
     [...inventory]
@@ -149,10 +221,11 @@ function useRaDispatches(): { dispatches: RaDispatch[]; dispatchError: boolean }
       running = true
       try {
         const environmentIds: string[] = JSON.parse(reachableIds)
+        const openTasks = new Set<string>(JSON.parse(openTaskIds))
         const results = await Promise.allSettled([
-          readRaDispatches(LOCAL),
+          readRaDispatches(LOCAL, openTasks, showTitles),
           ...environmentIds.map((environmentId) =>
-            readRaDispatches({ kind: 'environment', environmentId })
+            readRaDispatches({ kind: 'environment', environmentId }, openTasks, showTitles)
           )
         ])
         if (current) {
@@ -177,25 +250,44 @@ function useRaDispatches(): { dispatches: RaDispatch[]; dispatchError: boolean }
         running = false
       }
     }
-    void read()
-    const interval = window.setInterval(() => void read(), 5_000)
+    const stop = installWindowVisibilityInterval({
+      run: () => void read(),
+      intervalMs: 5_000,
+      slowWhileUnfocused: true
+    })
     const unsubscribe = window.api.runtime.onOrchestrationSessionWorkersChanged?.(() => void read())
     return () => {
       current = false
-      window.clearInterval(interval)
+      stop()
       unsubscribe?.()
     }
-  }, [reachableIds])
+  }, [reachableIds, openTaskIds, showTitles])
   return { dispatches, dispatchError }
 }
 
 export function useRaTaskRows(snapshot: TaskSnapshot | undefined) {
+  const now = useNow(30_000)
   const taskPaths = useAppStore((state) => state.settings?.raTaskProjectPaths) ?? EMPTY_PATHS
+  const stuckMinutes = useAppStore((state) =>
+    raTaskStuckMinutes(state.settings?.raTaskStuckMinutes)
+  )
+  const metadata = useAppStore((state) => state.settings?.raTaskMetadata)
   const activeWorktreeId = useAppStore((state) => state.activeWorktreeId)
   const visibleContexts = useAppStore(selectVisibleAgentOrchestration)
-  const { allThreads } = useAllAgentPaneThreads()
-  const { dispatches, dispatchError } = useRaDispatches()
+  const {
+    allThreads,
+    storeData: { structuredTabs: tabs }
+  } = useAllAgentPaneThreads()
+  const { dispatches, dispatchError } = useRaDispatches(
+    JSON.stringify(snapshot?.open.map(({ id }) => id).sort() ?? [])
+  )
   const root = snapshot?.workspaceRoot ?? ''
+  const projects = useMemo(
+    () => [
+      ...new Set([...(snapshot?.open ?? []), ...(snapshot?.completed ?? [])].map(raTaskProject))
+    ],
+    [snapshot]
+  )
   const companyForWorkspace = useCallback(
     (id: string | undefined) => {
       const state = useAppStore.getState()
@@ -206,53 +298,179 @@ export function useRaTaskRows(snapshot: TaskSnapshot | undefined) {
     },
     [root, taskPaths]
   )
-  const rows = useMemo(
-    () =>
-      mergeRaTasks(
-        snapshot,
-        [...allThreads]
-          .sort((a, b) => b.latestTimestamp - a.latestTimestamp)
-          .flatMap((thread) => {
-            const entry = thread.currentAgentEntry ?? thread.paneEntry
-            const link = getRaTaskAgentLink(thread.paneKey) ?? getRaTaskAgentLink(thread.tab.id)
-            if (
-              !entry ||
-              (!thread.currentAgentEntry &&
-                !(entry.state === 'done' && thread.latestEvent?.agentAlive))
-            ) {
-              return []
+  const candidates = useMemo(() => {
+    const state = useAppStore.getState()
+    const tabsById = new Map(tabs.map((tab) => [tab.id, tab]))
+    return allThreads.flatMap((thread) => {
+      const entry = thread.currentAgentEntry ?? thread.paneEntry
+      if (!entry || entry.restoredUnconfirmed || entry.sessionBoundary) {
+        return []
+      }
+      const chatTab = tabsById.get(thread.tab.id)
+      const link =
+        getRaTaskAgentLink(thread.paneKey) ??
+        getRaTaskAgentLink(thread.tab.id) ??
+        (chatTab ? getRaTaskAgentLink(chatTab.entityId) : undefined)
+      const context = visibleContexts[thread.paneKey] ?? entry.orchestration
+      const taskId = link?.taskId ?? raTaskIdFromBrief(entry.prompt) ?? context?.taskId
+      const statusId = activityThreadStatusId(thread)
+      const status =
+        context?.dispatchStatus === 'failed' || context?.dispatchStatus === 'circuit_broken'
+          ? 'failed'
+          : raLiveStatus(
+              thread.currentAgentEntry || entry.state === 'done' ? statusId : entry.state
+            )
+      if (!thread.currentAgentEntry && !thread.latestEvent?.agentAlive && !taskId) {
+        return []
+      }
+      const chatTarget = chatTab ? structuredAgentSessionTargetForTab(state, chatTab) : null
+      const chat =
+        chatTab && chatTarget ? { target: chatTarget, sessionId: chatTab.entityId } : undefined
+      const terminalTarget = chatTab
+        ? null
+        : ipcOrRuntimeTargetForHostId(thread.worktree.hostId ?? LOCAL_EXECUTION_HOST_ID)
+      const output =
+        terminalTarget && status === 'working'
+          ? { target: terminalTarget, worktreeId: thread.tab.worktreeId }
+          : undefined
+      return [
+        {
+          entry,
+          chat,
+          output,
+          live: Boolean(thread.currentAgentEntry),
+          context,
+          pane: {
+            key: thread.paneKey,
+            tabId: thread.tab.id,
+            worktreeId: thread.tab.worktreeId,
+            hostId: thread.worktree.hostId,
+            agent: thread.agentType,
+            title: thread.paneTitle,
+            company: taskCompanyForPaths(root, taskPaths, thread.repo?.path, thread.worktree.path),
+            project: raWorkspaceProject(
+              taskCompanyForPaths(root, taskPaths, thread.repo?.path, thread.worktree.path),
+              projects,
+              thread.repo?.path ?? thread.worktree.path,
+              thread.repo?.displayName
+            ),
+            status,
+            startedAt: link?.startedAt ?? entry.turnStartedAt ?? entry.stateStartedAt,
+            taskId,
+            dispatchId: context?.dispatchId,
+            runId: context?.orchestrationRunId,
+            taskTitle: context?.taskTitle ?? context?.displayName
+          }
+        }
+      ]
+    })
+  }, [allThreads, tabs, visibleContexts, root, taskPaths, projects])
+  const dispatchOutput = dispatches.flatMap((dispatch) =>
+    dispatch.target && dispatch.terminalHandle && dispatch.status === 'working'
+      ? [
+          {
+            id: dispatch.id,
+            scope: { target: dispatch.target, terminalHandle: dispatch.terminalHandle }
+          }
+        ]
+      : []
+  )
+  const outputByPane = useRaTaskOutput([
+    ...candidates.flatMap(({ output }) => (output ? [output] : [])),
+    ...dispatchOutput.map(({ scope }) => scope)
+  ])
+  const dispatchClocks = new Map(
+    dispatchOutput.map(
+      ({ id, scope }) => [id, outputByPane.get(raOutputKey(scope, scope.terminalHandle))] as const
+    )
+  )
+  const reviews: RaReviewRead[] = []
+  const panes = candidates.flatMap(({ entry, chat, output, live, context, pane }) => {
+    const feed = chat ? getStructuredAgentSessionStatusFeed(chat.target) : null
+    const summary = chat ? feed?.getSnapshot().get(chat.sessionId) : undefined
+    const chatLive = chat && feed?.getSessionObservation(chat.sessionId) === 'live'
+    const outputAt = output ? outputByPane.get(raOutputKey(output, pane.key)) : undefined
+    const turnStartedAt = entry.turnStartedAt ?? entry.stateStartedAt
+    const lastOutputAt = chatLive
+      ? summary?.updatedAt
+      : outputAt === null
+        ? turnStartedAt
+        : outputAt
+    const status =
+      !live && pane.status !== 'failed' && entry.state !== 'done' && lastOutputAt === undefined
+        ? 'unknown'
+        : pane.status
+    if (!live && status === 'unknown' && !pane.taskId) {
+      return []
+    }
+    const finishedAt = summary?.statusStartedAt ?? entry.turnEndedAt
+    const review =
+      status === 'done' && chat && finishedAt != null ? { ...chat, finishedAt } : undefined
+    if (review) {
+      reviews.push(review)
+    }
+    const fleet = raFleetAsks(context?.attention)
+    const asks = live && status === 'waiting' ? raStatusAsks(entry) : undefined
+    return [
+      {
+        pane: {
+          ...pane,
+          status,
+          evidence: {
+            approval: Boolean(
+              fleet.approval || asks?.approval || (chatLive && summary?.awaitsApproval)
+            ),
+            input: Boolean(
+              fleet.input ||
+              asks?.input ||
+              (chatLive && (summary?.awaitsAnswer || summary?.awaitsBlockingQuestion))
+            ),
+            lastOutputAt:
+              lastOutputAt === undefined ? undefined : Math.max(lastOutputAt, turnStartedAt)
+          }
+        },
+        review
+      }
+    ]
+  })
+  const changed = useRaTaskReview(reviews)
+  const rows = mergeRaTasks(
+    snapshot,
+    panes.map(({ pane, review }) => ({
+      ...pane,
+      evidence: { ...pane.evidence, hasChanges: review && changed.has(JSON.stringify(review)) }
+    })),
+    dispatches.map((dispatch) => {
+      const workspace = useAppStore
+        .getState()
+        .allWorktrees()
+        .find((row) => row.id === dispatch.workspaceId)
+      const folder = selectFolderWorkspaces(useAppStore.getState()).find(
+        (row) => folderWorkspaceKey(row.id) === dispatch.workspaceId
+      )
+      const project = raWorkspaceProject(
+        companyForWorkspace(dispatch.workspaceId),
+        projects,
+        workspace?.path ?? folder?.folderPath
+      )
+      const outputAt = dispatchClocks.get(dispatch.id)
+      return outputAt === undefined
+        ? { ...dispatch, project }
+        : {
+            ...dispatch,
+            project,
+            evidence: {
+              ...dispatch.evidence,
+              lastOutputAt: Math.max(outputAt ?? 0, dispatch.startedAt ?? 0) || undefined
             }
-            const context = visibleContexts[thread.paneKey] ?? entry.orchestration
-            return [
-              {
-                key: thread.paneKey,
-                tabId: thread.tab.id,
-                worktreeId: thread.tab.worktreeId,
-                hostId: thread.worktree.hostId,
-                agent: thread.agentType,
-                title: thread.paneTitle,
-                company: taskCompanyForPaths(
-                  root,
-                  taskPaths,
-                  thread.repo?.path,
-                  thread.worktree.path
-                ),
-                status: raLiveStatus(thread.currentAgentState ?? entry.state),
-                startedAt: link?.startedAt ?? entry.turnStartedAt ?? entry.stateStartedAt,
-                taskId: link?.taskId ?? raTaskIdFromBrief(entry.prompt) ?? context?.taskId,
-                dispatchId: context?.dispatchId,
-                runId: context?.orchestrationRunId,
-                taskTitle: context?.taskTitle ?? context?.displayName
-              }
-            ]
-          }),
-        dispatches,
-        companyForWorkspace
-      ),
-    [allThreads, snapshot, visibleContexts, root, taskPaths, dispatches, companyForWorkspace]
+          }
+    }),
+    companyForWorkspace,
+    { now, stuckMinutes, metadata }
   )
   return {
     rows,
+    now,
     taskPaths,
     dispatchError,
     activeCompany: companyForWorkspace(activeWorktreeId ?? undefined)

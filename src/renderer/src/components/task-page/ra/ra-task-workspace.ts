@@ -10,10 +10,44 @@ import { getRepoExecutionHostId } from '../../../../../shared/execution-host/exe
 import { normalizeRuntimePathForComparison } from '../../../../../shared/file-access/cross-platform-path'
 import type { TuiAgent } from '../../../../../shared/agent-launch/catalog/tui-agent'
 import { createNonSecureContextUuid } from '../../../../../shared/identifiers/non-secure-context-uuid'
+import {
+  raTaskProject,
+  TASK_PROJECT_NAMES,
+  type OpenTask,
+  type TaskProjectPaths
+} from '../../../../../shared/ra-tasks'
+import { taskProjectPath } from './ra-task-list'
 
 type TaskLink = { taskId: string; startedAt: number }
 const taskLinks = new Map<string, TaskLink>()
 const taskLaunches = new Map<string, { agent: TuiAgent; startedAt: number }>()
+
+export function raTaskWorkspacePath(task: OpenTask, root: string, paths: TaskProjectPaths): string {
+  const project = raTaskProject(task)
+  const state = useAppStore.getState()
+  const matches = (name: string, path: string): boolean =>
+    name.toLowerCase() === project.toLowerCase() ||
+    path.replaceAll('\\', '/').split('/').filter(Boolean).at(-1)?.toLowerCase() ===
+      project.toLowerCase()
+  const candidates = new Set([
+    ...state.repos
+      .filter(
+        (repo) => getRepoExecutionHostId(repo) === 'local' && matches(repo.displayName, repo.path)
+      )
+      .map((repo) => repo.path),
+    ...selectFolderWorkspaces(state)
+      .filter(
+        (folder) =>
+          getFolderWorkspaceHostId(folder, state.projectGroups) === 'local' &&
+          matches(folder.name, folder.folderPath)
+      )
+      .map((folder) => folder.folderPath)
+  ])
+  if (candidates.size === 1) return [...candidates][0]
+  if (project === TASK_PROJECT_NAMES[task.company])
+    return taskProjectPath(root, paths, task.company)
+  throw new Error(`The project ${project} needs an unambiguous workspace before an agent can run.`)
+}
 
 export function linkRaTaskAgent(id: string, taskId: string, startedAt = Date.now()): void {
   taskLinks.set(id, { taskId, startedAt })

@@ -3,6 +3,7 @@ import { GitPane } from '../source-control/GitPane'
 import { GitProviderApiBudgetPane } from '../source-control/GitProviderApiBudgetPane'
 import { TasksPane } from '../tasks/TasksPane'
 import { RaTaskProjectPaths } from '../tasks/RaTaskProjectPaths'
+import { RaTaskAttentionSettings } from '../tasks/RaTaskAttentionSettings'
 import { SettingsSection } from '../section-layout/SettingsSection'
 import { translate } from '@/i18n/i18n'
 import type { Translate } from '@/i18n/use-translate'
@@ -75,7 +76,10 @@ export function renderTasksSettingsSection(
       {view.isSectionMounted('tasks') ? (
         <>
           {window.api?.raTasks ? (
-            <RaTaskProjectPaths paths={model.settings.raTaskProjectPaths} />
+            <>
+              <RaTaskProjectPaths paths={model.settings.raTaskProjectPaths} />
+              <RaTaskAttentionSettings minutes={model.settings.raTaskStuckMinutes} />
+            </>
           ) : null}
           <TasksPane settings={model.settings} updateSettings={model.updateSettings} />
         </>

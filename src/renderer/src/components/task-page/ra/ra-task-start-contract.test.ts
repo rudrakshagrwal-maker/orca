@@ -65,4 +65,23 @@ describe('RA task worker handoff', () => {
       })
     ).rejects.toThrow('The task is blocked.')
   })
+
+  it('keeps one start per task while the agent opens', async () => {
+    const opening = Promise.withResolvers<void>()
+    const args = {
+      task,
+      agent: 'codex' as const,
+      path: 'C:/Workspace/Projects/A2Z Livestock',
+      prepare: async (path: string) => path,
+      api: { run: async () => ({ ...task, state: 'doing' as const }) },
+      launch: () => opening.promise
+    }
+    const first = startRaTask(args)
+    try {
+      await expect(startRaTask(args)).rejects.toThrow('already starting')
+    } finally {
+      opening.resolve()
+      await first
+    }
+  })
 })
