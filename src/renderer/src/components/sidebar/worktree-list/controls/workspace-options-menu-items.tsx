@@ -10,7 +10,7 @@ import {
   DropdownMenuSubTrigger
 } from '@/components/ui/dropdown-menu'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
-import { countActiveWorkspaceFilters } from '../../../../../../shared/workspace-view/workspace-row-filters'
+import { countActiveWorkspaceFilters, NO_WORKSPACE_ROW_FILTERS } from '../../../../../../shared/workspace-view/workspace-row-filters'
 import { useShallow } from 'zustand/react/shallow'
 import { selectSidebarFilterState, sidebarWorkspaceRowFilters } from './sidebar-filter-actions'
 import SidebarRepositoryFilterSection from './SidebarRepositoryFilterSection'
@@ -36,7 +36,7 @@ import {
 import { useTranslate } from '@/i18n/use-translate'
 import { SidebarGroupByToggle } from './SidebarGroupByToggle'
 
-export function useWorkspaceOptionsFilterBadge(): {
+export function useWorkspaceOptionsFilterBadge(projectCards = false): {
   hasAnyFilter: boolean
   activeFilterCount: number
 } {
@@ -45,10 +45,12 @@ export function useWorkspaceOptionsFilterBadge(): {
   const activeFilterCount = useMemo(
     () =>
       countActiveWorkspaceFilters(
-        sidebarWorkspaceRowFilters(filterState),
+        projectCards
+          ? { ...NO_WORKSPACE_ROW_FILTERS, filterRepoIds: filterState.filterRepoIds, visibleHostIds: sidebarWorkspaceRowFilters(filterState).visibleHostIds }
+          : sidebarWorkspaceRowFilters(filterState),
         repos.map((repo) => repo.id)
       ),
-    [filterState, repos]
+    [filterState, repos, projectCards]
   )
   return {
     hasAnyFilter: activeFilterCount > 0,
@@ -257,9 +259,11 @@ function SectionHeading({ section }: { section: WorkspaceViewSection }): JSX.Ele
 }
 
 export function WorkspaceOptionsMenuItems({
-  preserveWorkspaceBoardOpen = false
+  preserveWorkspaceBoardOpen = false,
+  projectCards = false
 }: {
   preserveWorkspaceBoardOpen?: boolean
+  projectCards?: boolean
 }): JSX.Element {
   const t = useTranslate()
   const repoCount = useAppStore((s) => s.repos.length)
@@ -271,14 +275,19 @@ export function WorkspaceOptionsMenuItems({
   const runtimeEnvironmentCatalogHydrated = useAppStore((s) => s.runtimeEnvironmentCatalogHydrated)
   const { hostOptions } = useSidebarHostScopeOptions()
   const sections = getShownWorkspaceViewSections({
-    groupBy,
+    groupBy: projectCards ? 'repo' : groupBy,
     hideSleepingWorkspaces: !showSleepingWorkspaces,
     hideWorkspacesFromOtherDevices,
     newCardStyle,
     hasRemoteHosts: shouldShowHostScopeControls(hostOptions),
     projectCount: repoCount,
     mayHaveServerHosts: !runtimeEnvironmentCatalogHydrated || runtimeEnvironmentCount > 0
-  })
+  }).map((section) => ({
+    ...section,
+    options: projectCards
+      ? section.options.filter((option) => ['hosts', 'projects', 'sortBy', 'projectOrderBy'].includes(option.key))
+      : section.options
+  })).filter((section) => section.options.length > 0)
 
   return (
     <>

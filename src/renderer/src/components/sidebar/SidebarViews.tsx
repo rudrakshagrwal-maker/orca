@@ -1,51 +1,42 @@
 import { Suspense, type ReactNode } from 'react'
+import { ArrowLeft, ListTodo, Search } from 'lucide-react'
 import { useAppStore } from '@/store'
-import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { lazyWithRetry } from '@/app-shell/startup/lazy-with-retry'
-import { useTranslate } from '@/i18n/use-translate'
+import { dispatchAppCommand } from '@/lib/app-commands/app-command-dispatch'
 import { SidebarFilesSection } from './SidebarFilesSection'
+import { useTasksDrawer } from './tasks/tasks-drawer-state'
 
 const SessionSearchPanel = lazyWithRetry(() => import('../session-search/SessionSearchPanel'))
 
 export function SidebarViews({ children }: { children: ReactNode }): React.JSX.Element {
   const view = useAppStore((s) => s.sidebarView)
   const setView = useAppStore((s) => s.setSidebarView)
-  const t = useTranslate()
-  return (
-    <div className="flex min-h-0 flex-1 flex-col">
-      <div className="shrink-0 px-2 py-2">
-        <div className="rounded-md bg-muted p-0.5">
-          <ToggleGroup
-            variant="segmented"
-            size="xs"
-            type="single"
-            spacing={1}
-            value={view === 'search' || view === 'tasks' ? '' : view}
-            onValueChange={(value) => {
-              if (value === 'projects' || value === 'files') {
-                setView(value)
-              }
-            }}
-            aria-label={t('sidebar.view', 'Sidebar view')}
-            className="h-6 w-full"
-          >
-            <ToggleGroupItem value="projects" className="min-w-0 flex-1">
-              {t('dashboard.sidebar.projects', 'Projects')}
-            </ToggleGroupItem>
-            <ToggleGroupItem value="files" className="min-w-0 flex-1">
-              {t('sidebar.files', 'Files')}
-            </ToggleGroupItem>
-          </ToggleGroup>
-        </div>
-      </div>
-      {/* RA 2 Dec: Tasks moved to the right column; an old saved 'tasks' view shows Projects. */}
-      {view === 'projects' || view === 'tasks' ? children : null}
-      {view === 'files' ? <SidebarFilesSection /> : null}
-      {view === 'search' ? (
-        <Suspense fallback={null}>
-          <SessionSearchPanel />
-        </Suspense>
-      ) : null}
-    </div>
-  )
+  const tasksOpen = useTasksDrawer((s) => s.open)
+  const toggleTasks = useTasksDrawer((s) => s.toggle)
+  const alternate = view === 'search' || view === 'files'
+  return <div className="flex min-h-0 flex-1 flex-col">
+    <button
+      type="button"
+      className="ra-row"
+      onClick={() => dispatchAppCommand('sidebar.sessionSearch', 'palette')}
+    >
+      <Search className="ra-icon" />
+      <span className="ra-label">Search</span>
+    </button>
+    <button
+      type="button"
+      className="ra-row"
+      data-current={tasksOpen || undefined}
+      aria-expanded={tasksOpen}
+      aria-controls="ra-tasks-drawer"
+      onClick={toggleTasks}
+    >
+      <ListTodo className="ra-icon" />
+      <span className="ra-label">Tasks</span>
+    </button>
+    {alternate ? <button type="button" className="ra-row" onClick={() => setView('projects')}><ArrowLeft className="ra-icon" />Projects</button> : null}
+    {view === 'files' ? <SidebarFilesSection /> : view === 'search' ? <Suspense fallback={null}>
+      <SessionSearchPanel />
+    </Suspense> : <div className="worktree-sidebar-scrollbar min-h-0 flex-1 overflow-y-auto">{children}</div>}
+  </div>
 }

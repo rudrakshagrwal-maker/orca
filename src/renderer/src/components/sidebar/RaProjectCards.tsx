@@ -1,0 +1,144 @@
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { ChevronRight, Folder, Plus } from 'lucide-react'
+import { useShallow } from 'zustand/react/shallow'
+import { useAppStore } from '@/store'
+import { useWorktreeMap } from '@/store/slices/worktrees/listing/use-worktree-catalog'
+import { AgentTypeIcon } from '@/components/agent/icons/agent-type-icon'
+import { resolveAgentRowPaneLiveTitle } from '@/components/dashboard/agent-row-pane-live-title'
+import { useNow } from '@/hooks/use-now'
+import { SCROLL_TO_CURRENT_WORKSPACE_REVEAL_REQUEST_EVENT } from '@/lib/workspace/navigation/scroll-to-current-workspace-status'
+import { meaningfulAgentSessionTitle, resolveAgentSessionTitle } from '../../../../shared/tab-title-resolution'
+import { parsePaneKey } from '../../../../shared/workspace-layout/stable-pane-id'
+import { folderWorkspaceKey, getActiveSidebarWorkspaceId } from '../../../../shared/workspace-scope'
+import { getSettingsFocusedExecutionHostId } from '../../../../shared/execution-host'
+import { filterFolderWorkspacesForVisibleHosts, filterReposForVisibleHosts, getVisibleSidebarHostIdSet } from '../../../../shared/sidebar-list/host-filtering'
+import { formatCompactDuration } from '../../../../shared/agent-status/presentation/agent-row-decay-state'
+import { SidebarHeaderActions } from './sidebar-header-actions'
+import { useSidebarAgentRows } from './use-sidebar-agent-rows'
+import { activateWorktreeAgentPane } from './workspace-card/activity/use-worktree-agent-activation'
+import { getFocusedAgentPaneKeyForWorktree } from './workspace-card/activity/focused-agent-row-highlight'
+import { projectFolderColor } from './project-folder-color'
+import { tabHasLivePty } from '../../../../shared/tab-has-live-pty'
+import { selectFolderWorkspaces } from '@/store/workspaces/catalog/workspace-record-fields'
+
+export function RaProjectCards(): React.JSX.Element {
+  const { rows, inputs } = useSidebarAgentRows()
+  const worktrees = useWorktreeMap()
+  const state = useAppStore(useShallow((s) => ({
+    repos: s.repos, folders: selectFolderWorkspaces(s), groups: s.projectGroups,
+    filterRepoIds: s.filterRepoIds, hostIds: s.visibleWorkspaceHostIds,
+    hostScope: s.workspaceHostScope, settings: s.settings,
+    projectOrderBy: s.projectOrderBy, sortBy: s.sortBy
+  })))
+  const focused = useAppStore((s) => s.activeWorktreeId ? getFocusedAgentPaneKeyForWorktree(s, s.activeWorktreeId) : null)
+  const now = useNow(60_000)
+  const [open, setOpen] = useState<ReadonlySet<string>>(new Set())
+  const cards = useRef(new Map<string, HTMLElement>())
+  const projects = useMemo(() => {
+    const hosts = getVisibleSidebarHostIdSet(state.hostIds, state.hostScope)
+    const defaultHost = getSettingsFocusedExecutionHostId(state.settings)
+    const repos = filterReposForVisibleHosts(state.repos, hosts, defaultHost)
+      .filter((repo) => !state.filterRepoIds.length || state.filterRepoIds.includes(repo.id))
+    const folders = filterFolderWorkspacesForVisibleHosts(state.folders, state.groups, hosts, defaultHost)
+      .filter((folder) => !folder.isArchived)
+    const live = rows.filter((row) => row.rowSource === 'live' && row.agentType !== 'shell'
+      && !inputs.paneForegroundAgentByPaneKey[row.paneKey]?.shellForeground
+      && (tabHasLivePty(inputs.ptyIdsByTabId, row.tab.id) || row.entry.structuredHostOwned || row.entry.launchAttested === true))
+    const result = [
+      ...Array.from(new Map(repos.map((repo) => [repo.id, repo])).values()).map((repo) => ({
+        id: repo.id,
+        name: repo.displayName,
+        owns: (id: string) => worktrees.get(id)?.repoId === repo.id
+      })),
+      ...folders.map((folder) => ({
+        id: folderWorkspaceKey(folder.id), name: folder.name,
+        owns: (id: string) => id === folderWorkspaceKey(folder.id)
+      }))
+    ].map((project) => ({ ...project, agents: live.filter((row) => project.owns(row.tab.worktreeId)) }))
+    for (const project of result) {
+      project.agents.sort((a, b) => state.sortBy === 'name'
+        ? resolveAgentSessionTitle(a.tab, a.entry.terminalTitle, '').localeCompare(resolveAgentSessionTitle(b.tab, b.entry.terminalTitle, ''))
+        : state.sortBy === 'manual' ? a.tab.sortOrder - b.tab.sortOrder
+          : state.sortBy === 'smart' && (a.state === 'blocked' || a.state === 'waiting') !== (b.state === 'blocked' || b.state === 'waiting')
+            ? (a.state === 'blocked' || a.state === 'waiting' ? -1 : 1)
+            : b.entry.updatedAt - a.entry.updatedAt)
+    }
+    if (state.projectOrderBy === 'recent') {
+      result.sort((a, b) => Math.max(0, ...b.agents.map((r) => r.entry.updatedAt)) - Math.max(0, ...a.agents.map((r) => r.entry.updatedAt)))
+    }
+    return result
+  }, [state, rows, worktrees, inputs])
+
+  useEffect(() => {
+    const reveal = () => {
+      const store = useAppStore.getState()
+      const active = getActiveSidebarWorkspaceId(store.activeWorkspaceKey, store.activeWorktreeId)
+      const project = projects.find((candidate) => active && candidate.owns(active))
+      if (project) {
+        setOpen((previous) => new Set(previous).add(project.id))
+        cards.current.get(project.id)?.scrollIntoView({ block: 'nearest', behavior: 'instant' })
+      }
+    }
+    window.addEventListener(SCROLL_TO_CURRENT_WORKSPACE_REVEAL_REQUEST_EVENT, reveal)
+    return () => window.removeEventListener(SCROLL_TO_CURRENT_WORKSPACE_REVEAL_REQUEST_EVENT, reveal)
+  }, [projects])
+
+  return <>
+    <div className="ra-head">
+      <span>Projects</span>
+      <SidebarHeaderActions />
+    </div>
+    {projects.map((project) => <section
+      key={project.id}
+      ref={(node) => { if (node) cards.current.set(project.id, node); else cards.current.delete(project.id) }}
+      className="ra-project"
+      data-open={open.has(project.id)}
+    >
+      <button
+        type="button"
+        className="ra-row ra-project-heading"
+        aria-expanded={open.has(project.id)}
+        onClick={() => setOpen((previous) => { const next = new Set(previous); if (next.has(project.id)) next.delete(project.id); else next.add(project.id); return next })}
+      >
+        <Folder className="ra-icon" style={{ color: projectFolderColor(project.name, project.id) }} />
+        <span className="ra-label ra-project-name">{project.name}</span>
+        <span className="ra-count">{project.agents.length ? `${project.agents.length} agent${project.agents.length === 1 ? '' : 's'}` : 'idle'}</span>
+        <ChevronRight className="ra-chevron" />
+      </button>
+      <div className="ra-fold" inert={!open.has(project.id)}>
+        <div>
+          <div className="ra-agent-box">
+            {project.agents.map((row) => {
+              const activationKey = row.activationPaneKey ?? row.paneKey
+              const paneTitle = resolveAgentRowPaneLiveTitle(inputs.terminalLayoutsByTabId[row.tab.id], inputs.runtimePaneTitlesByTabId[row.tab.id], parsePaneKey(activationKey)?.leafId, row.runtimePaneId)
+              const title = paneTitle === undefined
+                ? resolveAgentSessionTitle(row.tab, row.entry.terminalTitle, 'Untitled session', row.entry.providerSession?.id)
+                : meaningfulAgentSessionTitle(paneTitle ?? '') || 'Untitled session'
+              const age = Math.max(0, now - row.startedAt)
+              return <button
+                key={row.paneKey}
+                type="button"
+                className="ra-row ra-agent"
+                data-current={focused === activationKey || focused === row.paneKey || undefined}
+                title={title}
+                onClick={() => activateWorktreeAgentPane(row.tab.worktreeId, row.tab.id, activationKey)}
+              >
+                <AgentTypeIcon agentType={row.agentType} size={14} />
+                <span className="ra-label">{title}</span>
+                <span className="ra-age">{age < 60_000 ? 'now' : formatCompactDuration(age)}</span>
+                <span className="ra-live-dot" data-idle={row.state !== 'working'} aria-label={row.state} />
+              </button>
+            })}
+          </div>
+        </div>
+      </div>
+    </section>)}
+    <div className="ra-head">
+      <span>Bots</span>
+      <button type="button" className="ra-icon-button" aria-label="New bot (coming in pass 2)">
+        <Plus size={16} />
+      </button>
+    </div>
+    <p className="ra-empty">No bots yet. Press + to make one.</p>
+  </>
+}

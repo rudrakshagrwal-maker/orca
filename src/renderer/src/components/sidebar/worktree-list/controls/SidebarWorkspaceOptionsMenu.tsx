@@ -16,18 +16,20 @@ import {
 } from './workspace-options-menu-items'
 
 type SidebarWorkspaceOptionsMenuProps = {
+  projectCards?: boolean
   preserveWorkspaceBoardOpen?: boolean
   onMenuOpenChange?: (open: boolean) => void
 }
 
 const SidebarWorkspaceOptionsMenu = React.memo(function SidebarWorkspaceOptionsMenu({
+  projectCards = false,
   preserveWorkspaceBoardOpen = false,
   onMenuOpenChange
 }: SidebarWorkspaceOptionsMenuProps) {
   const t = useTranslate()
   useUiLanguageRevision()
   const [open, setOpen] = useState(false)
-  const { hasAnyFilter, activeFilterCount } = useWorkspaceOptionsFilterBadge()
+  const { hasAnyFilter, activeFilterCount } = useWorkspaceOptionsFilterBadge(projectCards)
 
   const handleOpenChange = useCallback(
     (next: boolean) => {
@@ -92,7 +94,7 @@ const SidebarWorkspaceOptionsMenu = React.memo(function SidebarWorkspaceOptionsM
         className="w-72 pb-2"
         data-workspace-board-preserve-open={preserveWorkspaceBoardOpen ? '' : undefined}
       >
-        <WorkspaceOptionsMenuItems preserveWorkspaceBoardOpen={preserveWorkspaceBoardOpen} />
+        <WorkspaceOptionsMenuItems preserveWorkspaceBoardOpen={preserveWorkspaceBoardOpen} projectCards={projectCards} />
       </DropdownMenuContent>
     </DropdownMenu>
   )

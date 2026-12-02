@@ -16,9 +16,11 @@ import {
 } from '../native-chat/agent-session-wire/host/structured-agent-session-registry'
 import { subscribeAgentSessionUploadRemoval } from '../native-chat/agent-session-attachments/agent-session-attachment-store-registry'
 import { registerRaTaskHandlers } from '../ipc/ra-tasks'
+import { registerRaRoutineHandlers } from '../ipc/ra-routines'
 
 export function registerMainProcessIpcHandlers(): void {
   registerRaTaskHandlers()
+  registerRaRoutineHandlers()
   ipcMain.handle('app:awaitFirstWindowStartupServices', async () => {
     await Promise.all([
       state.firstWindowStartupServicesReady,

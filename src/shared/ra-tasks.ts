@@ -23,6 +23,10 @@ export type CompletedTask = TaskIdentity & { completedAt: string }
 
 export type TaskSnapshot = { open: OpenTask[]; completed: CompletedTask[] }
 
+export function isWaitingOnRa(task: Pick<OpenTask, 'state' | 'blocked_on'>): boolean {
+  return task.state === 'blocked' && /^RA\b/i.test(task.blocked_on.trim())
+}
+
 export type TaskAction =
   | { command: 'add'; company: TaskCompany; owner: TaskOwner; task: string }
   | { command: 'block'; id: string; reason: string }

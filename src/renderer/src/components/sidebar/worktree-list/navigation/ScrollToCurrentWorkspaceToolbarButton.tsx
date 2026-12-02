@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { requestScrollToCurrentWorkspaceReveal } from '@/lib/workspace/navigation/scroll-to-current-workspace-status'
 import { useTranslate } from '@/i18n/use-translate'
+import { useAppStore } from '@/store'
 
 export function ScrollToCurrentWorkspaceToolbarButton(): React.JSX.Element {
   const t = useTranslate()
@@ -18,7 +19,10 @@ export function ScrollToCurrentWorkspaceToolbarButton(): React.JSX.Element {
             'auto.components.sidebar.ScrollToCurrentWorkspaceToolbarButton.23989bb663',
             'Reveal active workspace'
           )}
-          onClick={requestScrollToCurrentWorkspaceReveal}
+          onClick={() => {
+            useAppStore.getState().setSidebarView('projects')
+            requestAnimationFrame(requestScrollToCurrentWorkspaceReveal)
+          }}
           className="text-muted-foreground"
         >
           <Crosshair className="size-3.5" />

@@ -2,15 +2,14 @@ import React, { useEffect, useMemo } from 'react'
 import { useAppStore } from '@/store/index'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { useSidebarResize } from '@/hooks/useSidebarResize'
-import SidebarHeader from './SidebarHeader'
+import { RaProjectCards } from './RaProjectCards'
+import './ra-sidebar.css'
 
 import { setSidebarLiveWidth } from './sidebar-live-width'
-import WorktreeList from './worktree-list/listing/WorktreeList'
 import WslMovedProjectsSection from './WslMovedProjectsSection'
 import SidebarToolbar from './SidebarToolbar'
 import { SidebarAgentUsage } from './SidebarAgentUsage'
 import { SidebarViews } from './SidebarViews'
-import type { VirtualizedScrollAnchor } from '@/hooks/useVirtualizedScrollAnchor'
 import { cn } from '@/lib/class-names'
 import { FolderPlus, Loader2 } from 'lucide-react'
 import { useSidebarProjectDrop } from './project-admission/drop/useSidebarProjectDrop'
@@ -49,15 +48,7 @@ export const WORKTREE_SIDEBAR_RESIZE_HANDLE_CLASS_NAME =
 export const WORKTREE_SIDEBAR_RESIZE_HANDLE_LINE_CLASS_NAME =
   'pointer-events-none absolute -right-px top-0 z-20 h-full w-px bg-transparent transition-colors peer-hover:bg-ring/50 peer-active:bg-ring'
 
-type SidebarProps = {
-  worktreeScrollOffsetRef: React.MutableRefObject<number>
-  worktreeScrollAnchorRef: React.MutableRefObject<VirtualizedScrollAnchor>
-}
-
-function Sidebar({
-  worktreeScrollOffsetRef,
-  worktreeScrollAnchorRef
-}: SidebarProps): React.JSX.Element {
+function Sidebar(): React.JSX.Element {
   const sidebarOpen = useAppStore((s) => s.sidebarOpen)
   const sidebarWidth = useAppStore((s) => s.sidebarWidth)
   const setSidebarWidth = useAppStore((s) => s.setSidebarWidth)
@@ -65,9 +56,6 @@ function Sidebar({
   const startupWorktreeRefreshCompleted = useAppStore((s) => s.startupWorktreeRefreshCompleted)
   const settings = useAppStore((s) => s.settings)
 
-  const [projectsCollapseTarget, setProjectsCollapseTarget] = React.useState<HTMLDivElement | null>(
-    null
-  )
   const fetchAllWorktrees = useAppStore((s) => s.fetchAllWorktrees)
   const activeModal = useAppStore((s) => s.activeModal)
 
@@ -88,6 +76,7 @@ function Sidebar({
   const { containerRef, onResizeStart, isResizing } = useSidebarResize<HTMLDivElement>({
     isOpen: sidebarOpen,
     width: sidebarWidth,
+    renderedExtraWidth: -2,
     minWidth: MIN_WIDTH,
     maxWidth: MAX_WIDTH,
     deltaSign: 1,
@@ -110,27 +99,20 @@ function Sidebar({
       <div className="relative flex min-h-0 flex-shrink-0 scrollbar-sleek-parent">
         <div
           ref={sidebarRef}
-          className="relative min-h-0 flex-shrink-0 bg-worktree-sidebar flex flex-col overflow-hidden"
+          className="ra-chrome ra-sidebar relative min-h-0 flex-shrink-0 flex flex-col overflow-hidden"
           style={leftSidebarStyle}
           {...dropHandlers}
         >
           {sidebarOpen && (
             <>
               <SidebarViews>
-                <SidebarHeader projectsCollapseTarget={setProjectsCollapseTarget} />
                 <SeveredTerminalDaemonBanner />
                 <StalledTerminalDaemonBanner />
                 {/* RA: Projects owns the agent trees and sidebar height. */}
                 <LocalGitToolchainScanBanner />
                 <StartupWorktreeRefreshStatus />
-                <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
-                  <WorktreeList
-                    scrollOffsetRef={worktreeScrollOffsetRef}
-                    scrollAnchorRef={worktreeScrollAnchorRef}
-                    projectsCollapseTarget={projectsCollapseTarget}
-                  />
-                  <WslMovedProjectsSection />
-                </div>
+                <RaProjectCards />
+                <WslMovedProjectsSection />
               </SidebarViews>
 
               <SidebarAgentUsage />

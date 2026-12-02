@@ -43,7 +43,7 @@ function AddProjectButton({
 export function SidebarHeaderActions(): React.JSX.Element {
   return (
     <div className="flex shrink-0 items-center gap-1" data-sidebar-header-actions="">
-      <SidebarWorkspaceOptionsMenu />
+      <SidebarWorkspaceOptionsMenu projectCards />
       <AddProjectButton preserveWorkspaceBoardOpen={false} />
     </div>
   )

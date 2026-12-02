@@ -4,6 +4,14 @@ import { platformBindings } from './definitions-support'
 
 export const KEYBINDING_DEFINITION_CORE_1: readonly KeybindingDefinition[] = [
   {
+    id: 'view.tasks',
+    title: 'Toggle tasks',
+    group: 'Global',
+    scope: 'global',
+    searchKeywords: ['tasks', 'routines'],
+    defaultBindings: platformBindings([])
+  },
+  {
     id: 'app.commandPalette',
     title: 'Command Palette',
     group: 'Global',

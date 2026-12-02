@@ -16,7 +16,7 @@ export function hydrateUiLayout(ui: PersistedUIState, s: AppState) {
   return {
     // Why: persisted widths may be stale/corrupt/hand-edited; clamp during hydration so invalid values can't break layout.
     sidebarWidth: sanitizePersistedSidebarWidth(
-      ui.sidebarWidth,
+      ui.sidebarWidth === 280 ? 248 : ui.sidebarWidth,
       s.sidebarWidth,
       MAX_LEFT_SIDEBAR_WIDTH
     ),

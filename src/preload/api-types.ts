@@ -9,6 +9,7 @@ import type { AgentAwakeApi, AgentStatusApi } from './api/agent-status-api'
 
 import type { AiVaultApi } from './api/ai-vault-api'
 import type { RaTasksApi } from '../shared/ra-tasks'
+import type { RaRoutinesApi } from '../shared/ra-routines'
 import type { AppApi, E2EApi, PlatformApi } from './api/app-api'
 
 import type { BrowserApi } from './api/browser/browser-api'
@@ -63,6 +64,7 @@ type Merged<T> = { [K in keyof T]: T[K] }
 
 export type PreloadApi = {
   raTasks?: RaTasksApi
+  raRoutines?: RaRoutinesApi
   app: AppApi
   orcaProfiles: OrcaProfileApi
   platform: PlatformApi

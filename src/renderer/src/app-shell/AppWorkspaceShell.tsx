@@ -1,4 +1,4 @@
-import { Suspense, useRef } from 'react'
+import { Suspense } from 'react'
 import { lazyWithRetry as lazy } from '@/app-shell/startup/lazy-with-retry'
 import { useTranslate } from '@/i18n/use-translate'
 
@@ -6,7 +6,6 @@ import Sidebar from '../components/Sidebar'
 import { RecoverableRenderErrorBoundary } from '../components/error-boundaries/RecoverableRenderErrorBoundary'
 
 import { TerminalWorkbenchContainer } from '../components/TerminalWorkbenchContainer'
-import type { VirtualizedScrollAnchor } from '../hooks/useVirtualizedScrollAnchor'
 import { TitlebarLeftControls } from './TitlebarLeftControls'
 import { TitlebarMainStrip } from './TitlebarMainStrip'
 import type { AppChromeLayout } from './use-app-chrome-layout'
@@ -21,20 +20,9 @@ const Settings = lazy(() => import('../components/settings/Settings'))
 
 const Terminal = lazy(() => import('../components/Terminal'))
 
-const SidebarTasks = lazy(() => import('../components/sidebar/tasks/SidebarTasks'))
+const TasksDrawer = lazy(() => import('../components/sidebar/tasks/TasksDrawer'))
 
-type WorktreeSidebarScrollRefs = {
-  scrollOffsetRef: React.MutableRefObject<number>
-  scrollAnchorRef: React.MutableRefObject<VirtualizedScrollAnchor>
-}
-
-function WorktreeSidebar({
-  layout,
-  scrollRefs
-}: {
-  layout: AppChromeLayout
-  scrollRefs: WorktreeSidebarScrollRefs
-}): React.JSX.Element {
+function WorktreeSidebar({ layout }: { layout: AppChromeLayout }): React.JSX.Element {
   const t = useTranslate()
   return (
     <RecoverableRenderErrorBoundary
@@ -54,10 +42,7 @@ function WorktreeSidebar({
             )
       }
     >
-      <Sidebar
-        worktreeScrollOffsetRef={scrollRefs.scrollOffsetRef}
-        worktreeScrollAnchorRef={scrollRefs.scrollAnchorRef}
-      />
+      <Sidebar />
     </RecoverableRenderErrorBoundary>
   )
 }
@@ -82,10 +67,6 @@ export function AppWorkspaceShell(props: { layout: AppChromeLayout }): React.JSX
   const { layout } = props
   const titlebarLeftControls = <TitlebarLeftControls layout={layout} />
   const titlebarMainStrip = <TitlebarMainStrip layout={layout} />
-  // Keep scroll memory above sidebar view remounts to preserve list position.
-  const scrollOffsetRef = useRef(0)
-  const scrollAnchorRef = useRef<VirtualizedScrollAnchor>(null)
-  const sidebarScrollRefs = { scrollOffsetRef, scrollAnchorRef }
   // `orca plugin shot` captures the right sidebar, which the parked launcher floats over.
 
   return (
@@ -142,7 +123,7 @@ export function AppWorkspaceShell(props: { layout: AppChromeLayout }): React.JSX
                   </div>
                   {/* Keep a shrinkable flex viewport below the fixed header so the sidebar can scroll. */}
                   <div className="flex min-h-0 flex-1">
-                    <WorktreeSidebar layout={layout} scrollRefs={sidebarScrollRefs} />
+                    <WorktreeSidebar layout={layout} />
                   </div>
                 </div>
               ) : (
@@ -150,7 +131,7 @@ export function AppWorkspaceShell(props: { layout: AppChromeLayout }): React.JSX
                   className="workspace-sidebar-column flex min-h-0 shrink-0"
                   data-open={layout.sidebarOpen}
                 >
-                  <WorktreeSidebar layout={layout} scrollRefs={sidebarScrollRefs} />
+                  <WorktreeSidebar layout={layout} />
                 </div>
               )
             ) : null}
@@ -203,13 +184,10 @@ export function AppWorkspaceShell(props: { layout: AppChromeLayout }): React.JSX
                 </div>
               </div>
             </div>
-            {/* RA 2 Dec: shared Tasks live in a fixed right column, out of the left sidebar. */}
             {layout.activeView !== 'settings' ? (
-              <aside className="hidden min-[1100px]:flex w-[300px] shrink-0 min-h-0 flex-col overflow-y-auto border-l border-border bg-sidebar">
-                <Suspense fallback={null}>
-                  <SidebarTasks />
-                </Suspense>
-              </aside>
+              <Suspense fallback={null}>
+                <TasksDrawer />
+              </Suspense>
             ) : null}
           </div>
         </div>

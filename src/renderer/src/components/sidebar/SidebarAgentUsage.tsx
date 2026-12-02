@@ -1,69 +1,73 @@
+import { Fragment, useId, useState } from 'react'
 import type { RateLimitState, RateLimitWindow } from '../../../../shared/rate-limit-types'
 import { useSidebarAgentUsage } from './use-sidebar-agent-usage'
 
+function UsageMeter({ value }: { value: number | undefined }) {
+  return value === undefined ? <span className="ra-usage-meter" aria-hidden /> : <meter
+    className="ra-usage-meter"
+    min={0}
+    max={100}
+    low={80}
+    high={95}
+    optimum={0}
+    value={value}
+    aria-hidden
+  />
+}
+
 function UsageWindow({ label, window }: { label: string; window: RateLimitWindow | null }) {
-  const percent = window ? Math.round(window.usedPercent) : null
-  const resetDate = window?.resetsAt ? new Date(window.resetsAt) : null
-  const reset = resetDate
-    ? [
-        window && window.windowMinutes >= 10080
-          ? resetDate.toLocaleDateString(undefined, { weekday: 'short' })
-          : null,
-        resetDate.toLocaleTimeString(undefined, {
-          hour: '2-digit',
-          minute: '2-digit',
-          hour12: false
-        })
-      ]
-        .filter(Boolean)
-        .join(' ')
+  const date = window?.resetsAt ? new Date(window.resetsAt) : null
+  const reset = date && Number.isFinite(date.getTime())
+    ? `${window && window.windowMinutes >= 10080 ? `${date.toLocaleDateString(undefined, { weekday: 'short' })} ` : ''}${date.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', hour12: false })}`
     : window?.resetDescription
-  return (
-    <span className="min-w-0 flex-[3] last:flex-[4]" title={reset ?? undefined}>
-      <span className="flex items-center justify-between gap-1 whitespace-nowrap text-3xs tabular-nums">
-        <span className="shrink-0">
-          {label} {percent === null ? '—' : `${percent}%`}
-        </span>
-        <span className="truncate text-muted-foreground">{reset ?? '—'}</span>
-      </span>
-      <span
-        role="meter"
-        aria-label={label}
-        aria-valuemin={0}
-        aria-valuemax={100}
-        aria-valuenow={percent ?? undefined}
-        className="mt-0.5 block h-0.5 overflow-hidden rounded-full bg-worktree-sidebar-accent"
-      >
-        <span
-          className="block h-full bg-worktree-sidebar-foreground/60"
-          style={{ width: `${Math.max(0, Math.min(100, percent ?? 0))}%` }}
-        />
-      </span>
-    </span>
-  )
+  return <>
+    <span className="ra-usage-window">{label}</span>
+    <span className="ra-usage-percent">{window ? `${Math.round(window.usedPercent)}%` : '—'}</span>
+    <UsageMeter value={window?.usedPercent} />
+    <span className="ra-usage-reset">{reset || '—'}</span>
+  </>
 }
 
 export function SidebarAgentUsageRows({ usage }: { usage: RateLimitState | null }) {
-  return (
-    <div
-      aria-label="Agent usage"
-      className="shrink-0 border-t border-worktree-sidebar-border px-2 py-1 text-worktree-sidebar-foreground"
+  const [open, setOpen] = useState(false)
+  const id = useId()
+  return <div className="ra-usage" data-open={open}>
+    <button
+      type="button"
+      className="ra-usage-toggle"
+      aria-expanded={open}
+      aria-controls={id}
+      onClick={() => setOpen(!open)}
     >
-      {(['claude', 'codex'] as const).map((provider) => (
-        <div
+      {(['claude', 'codex'] as const).map((provider) => <span key={provider} className="ra-usage-summary">
+        <UsageMeter value={usage?.[provider]?.weekly?.usedPercent} />
+        <span>
+          {provider === 'claude' ? 'Claude' : 'Codex'}
+          {' '}
+          <b>{usage?.[provider]?.weekly ? `${Math.round(usage[provider]!.weekly!.usedPercent)}%` : '—'}</b>
+        </span>
+      </span>)}
+    </button>
+    <div className="ra-fold" id={id} inert={!open}>
+      <div>
+        {(['claude', 'codex'] as const).map((provider) => <section
+          className="ra-usage-agent"
           key={provider}
-          role="group"
-          aria-label={provider === 'claude' ? 'Claude' : 'Codex'}
+          aria-label={`${provider} usage`}
           title={usage?.[provider]?.error ?? undefined}
-          className="flex w-full items-center gap-1 py-1 text-left"
         >
-          <span className="w-9 shrink-0 text-3xs capitalize">{provider}</span>
-          <UsageWindow label="5h" window={usage?.[provider]?.session ?? null} />
-          <UsageWindow label="7d" window={usage?.[provider]?.weekly ?? null} />
-        </div>
-      ))}
+          <h2>{provider === 'claude' ? 'Claude' : 'Codex'}</h2>
+          <span className="ra-usage-reset">Resets</span>
+          {(['session', 'weekly'] as const).map((period) => <Fragment key={period}>
+            <UsageWindow
+              label={period === 'session' ? '5h' : '7d'}
+              window={usage?.[provider]?.[period] ?? null}
+            />
+          </Fragment>)}
+        </section>)}
+      </div>
     </div>
-  )
+  </div>
 }
 
 export function SidebarAgentUsage() {
