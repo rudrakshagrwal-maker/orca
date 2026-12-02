@@ -36,6 +36,40 @@ export type ResumeRecordStatus = Pick<
 
 export type ResumeRecordTab = { id: string; title?: string }
 
+export function shouldUseStatusForColdRestore(
+  status: Pick<
+    ResumeRecordStatus,
+    'agentType' | 'state' | 'providerSession' | 'updatedAt' | 'terminalResumeEligible'
+  >,
+  saved: SleepingAgentSessionRecord | undefined
+): boolean {
+  if (status.agentType !== 'claude' || !status.providerSession) {
+    return status.state !== 'done'
+  }
+  if (status.terminalResumeEligible === false) {
+    return false
+  }
+  return (
+    !saved ||
+    (status.updatedAt >= saved.updatedAt &&
+      (status.state !== 'done' ||
+        saved.agent !== 'claude' ||
+        !agentProviderSessionsEqual('claude', status.providerSession, saved.providerSession)))
+  )
+}
+
+function isOlderClaudeResume(
+  saved: SleepingAgentSessionRecord | undefined,
+  candidate: SleepingAgentSessionRecord
+): boolean {
+  return (
+    saved !== undefined &&
+    candidate.agent === 'claude' &&
+    candidate.updatedAt < saved.updatedAt &&
+    !recoveryRecordTargetsSameSession(saved, candidate)
+  )
+}
+
 export function copyLaunchConfig(config: SleepingAgentLaunchConfig): SleepingAgentLaunchConfig {
   return {
     ...(config.agentCommand ? { agentCommand: config.agentCommand } : {}),
@@ -158,6 +192,9 @@ export function liveResumeRecordChange(
   live: SleepingAgentSessionRecord | null
 ): { set: SleepingAgentSessionRecord } | 'clear' | null {
   if (live) {
+    if (isOlderClaudeResume(existing, live)) {
+      return null
+    }
     return recoveryRecordMatches(existing, live) ? null : { set: live }
   }
   return existing ? 'clear' : null
@@ -197,6 +234,9 @@ export function capturedResumeRecord(args: {
     launchConfig: args.launchConfigOf(),
     origin
   })
+  if (record && isOlderClaudeResume(existing, record)) {
+    return null
+  }
   if (
     mode === 'periodic' &&
     existing?.origin === 'quit' &&

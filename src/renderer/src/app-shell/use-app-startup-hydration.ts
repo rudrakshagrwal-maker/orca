@@ -7,6 +7,7 @@ import { installCodexDetachedPaneRestartExecutor } from '@/components/terminal-p
 import { useAppStore } from '../store/index'
 import { reconcileHydratedWorkspaceTabModels } from './reconcile-hydrated-workspace-tab-models'
 import { useStartupActions } from './use-app-startup-actions'
+import { awaitAgentStatusStartupSnapshot } from '../hooks/ipc-events/agent-status-startup-snapshot'
 import { waitForNativeChatDraftsAtStartup } from './native-chat-draft-startup'
 import { WORKTREE_REFRESH_CONCURRENCY } from '../store/slices/worktrees/listing/worktree-slice-constants'
 import { sweepRestoredCodexPanesForStaleAccounts } from '../lib/agent-session/accounts/codex/codex-stale-pane-sweep'
@@ -267,6 +268,9 @@ export function useAppStartupHydration(): void {
           )
           await restoreLocalStructuredChatsAtStartup(useAppStore.getState().settings, (restore) =>
             timeRendererStartupStep('project-structured-session-tabs', restore)
+          )
+          await timeRendererStartupStep('agent-status-startup-snapshot', () =>
+            awaitAgentStatusStartupSnapshot()
           )
           if (cancelled) {
             return

@@ -23,6 +23,7 @@ import {
   isResumableTuiAgent,
   normalizeAgentProviderSession
 } from '../../../../../../shared/agent-session/lifecycle/agent-session-resume'
+import { shouldUseStatusForColdRestore } from '../../../../../../shared/agent-session/lifecycle/agent-resume-record-from-status'
 
 import type { HeldPaneReopenOutcome } from '../../session-restore/newer-daemon/newer-daemon-hold-state'
 import type { ColdRestoreAgentResumeStartup } from './fresh-spawn-types'
@@ -40,7 +41,7 @@ export function findColdRestoreResumeSource(session: ConnectPanePtySession, stat
   const entry = state.agentStatusByPaneKey[session.cacheKey]
   const sleepingRecordEntry = session.getSleepingRecordForPane(state)
   const sleepingRecord = sleepingRecordEntry?.record
-  const liveEntry = entry && entry.state !== 'done' ? entry : null
+  const liveEntry = entry && shouldUseStatusForColdRestore(entry, sleepingRecord) ? entry : null
   const agent = liveEntry ? liveEntry.agentType : sleepingRecord?.agent
   if (!agent || !isResumableTuiAgent(agent)) {
     return null
@@ -81,9 +82,10 @@ export function bindBuildColdRestoreAgentResumeStartup(session: ConnectPanePtySe
         ? sleepingRecord
         : undefined
     // A live invocation takes the decision's answer, none included; only otherwise the saved record.
-    const launchConfig = entry
-      ? state.getAgentLaunchConfigForStatusEntry(entry)
-      : matchingSleepingRecord?.launchConfig
+    const launchConfig =
+      entry && entry.state !== 'done'
+        ? state.getAgentLaunchConfigForStatusEntry(entry)
+        : matchingSleepingRecord?.launchConfig
     // Quote resume for the live pane’s effective Windows shell rather than the platform’s PowerShell default.
     // Why: a nested-SSH pane on a server runs on its SSH target; the pane's host names a worktree
     // copy, while a folder's own record carries its connection.

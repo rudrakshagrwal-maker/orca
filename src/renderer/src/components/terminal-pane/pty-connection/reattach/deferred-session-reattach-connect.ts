@@ -55,11 +55,8 @@ async function prepareDeferredSessionReattach(
 ): Promise<void> {
   const generation = session.transportStreamGeneration
   let waitedForSnapshot = false
-  if (
-    !session.runtimeEnvironmentId &&
-    !session.buildColdRestoreAgentResumeStartup() &&
-    !isAgentStatusStartupSnapshotReady()
-  ) {
+  // The hook snapshot may know a newer session than the saved workspace layout.
+  if (!session.runtimeEnvironmentId && !isAgentStatusStartupSnapshotReady()) {
     waitedForSnapshot = true
     await awaitAgentStatusStartupSnapshot()
   }
