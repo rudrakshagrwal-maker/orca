@@ -41,6 +41,7 @@ import { useBotsEnabled } from '@/lib/bot-catalog'
 import { selectActivityInboxEnabled } from '@/lib/activity-center-enabled'
 import { StartupWorktreeRefreshStatus } from './worktree-list/listing/StartupWorktreeRefreshStatus'
 import {
+  selectAppRailVisible,
   selectRailPageHidesWorkspaceList,
   selectWorkspaceListOpen,
   WORKSPACE_LIST_REGION_ID
@@ -49,7 +50,7 @@ import { useRailPageListFocusRelease } from '@/components/app-rail/rail-page-lis
 import { setWorkspaceListRegionPresent } from '@/components/app-rail/workspace-list-region-presence'
 import { SidebarModalHost } from './SidebarModalHost'
 import { RaSidebarViews } from './RaSidebarViews'
-import { selectAppRailVisible } from '../app-rail/app-rail-layout'
+import { RaSidebarFooter } from './chrome/RaSidebarFooter'
 
 const SidebarBotsSection = lazyWithRetry(() =>
   import('@/components/bots/SidebarBotsSection').then((module) => ({
@@ -303,9 +304,10 @@ function Sidebar({
         <div
           ref={sidebarRef}
           data-sidebar-content-shell=""
+          data-ra-sidebar={appRailVisible ? undefined : ''}
           id={WORKSPACE_LIST_REGION_ID}
           className="relative min-h-0 flex-shrink-0 bg-worktree-sidebar flex flex-col overflow-hidden"
-          style={leftSidebarStyle}
+          style={appRailVisible ? leftSidebarStyle : undefined}
           // Hidden rows stay mounted but out of the tab order, pointer and accessibility tree.
           inert={hiddenByRailPage || undefined}
           aria-hidden={hiddenByRailPage || undefined}
@@ -342,23 +344,25 @@ function Sidebar({
                 <SidebarSectionDragOverlay sidebarStyle={leftSidebarStyle} />
               </DndContext>
 
-              {/* mt-auto keeps the toolbar at the bottom when both sections are folded and nothing grows. */}
-              <div className="relative mt-auto shrink-0">
-                {appRailVisible ? <SetupScriptPromptCard /> : null}
-
-                <SidebarToolbar
-                  workspaceBoardOpen={workspaceBoardOpen}
-                  workspaceBoardDragPreviewOpen={workspaceBoardDragPreviewOpen}
-                  onWorkspaceBoardToggle={toggleWorkspaceBoard}
-                />
-              </div>
+              {appRailVisible ? (
+                <>
+                  <SetupScriptPromptCard />
+                  <SidebarToolbar
+                    workspaceBoardOpen={workspaceBoardOpen}
+                    workspaceBoardDragPreviewOpen={workspaceBoardDragPreviewOpen}
+                    onWorkspaceBoardToggle={toggleWorkspaceBoard}
+                  />
+                </>
+              ) : (
+                <RaSidebarFooter botsEnabled={botsEnabled} />
+              )}
             </>
           )}
 
           {sidebarOpen && affordance.visible ? (
             <div
               className={cn(
-                'pointer-events-none absolute inset-2 z-20 flex flex-col items-center justify-center gap-1.5 rounded-md border bg-worktree-sidebar-accent/95 px-4 text-center text-worktree-sidebar-accent-foreground shadow-xs',
+                'pointer-events-none absolute inset-2 z-20 flex flex-col items-center justify-center gap-1.5 rounded-md border bg-worktree-sidebar-accent px-4 text-center text-worktree-sidebar-accent-foreground shadow-xs',
                 affordance.tone === 'blocked'
                   ? 'border-destructive/70'
                   : 'border-worktree-sidebar-ring/70'

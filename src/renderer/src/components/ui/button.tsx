@@ -17,6 +17,9 @@ const disabledOnAccentButtonClasses =
 const insetFocusRingClasses =
   'focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring'
 
+const sidebarButtonClasses =
+  'transition-colors duration-150 motion-reduce:transition-none hover:bg-worktree-sidebar-accent hover:text-worktree-sidebar-accent-foreground data-[current=true]:bg-worktree-sidebar-accent focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-worktree-sidebar-ring'
+
 const buttonVariants = cva(
   "inline-flex shrink-0 items-center justify-center gap-2 rounded-md cursor-pointer text-sm font-medium whitespace-nowrap transition-[color,background-color,opacity] outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 aria-disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
   {
@@ -53,6 +56,9 @@ const buttonVariants = cva(
         disclosure:
           'text-xs focus-visible:ring-inset hover:bg-accent hover:text-accent-foreground dark:hover:bg-accent/50',
         'ghost-inset': `hover:bg-accent hover:text-accent-foreground dark:hover:bg-accent/50 transition-colors ${insetFocusRingClasses}`,
+        'sidebar-row': `${sidebarButtonClasses} text-[13px] font-normal text-worktree-sidebar-foreground`,
+        'sidebar-section': `${sidebarButtonClasses} text-2xs font-semibold tracking-wider uppercase text-ra-sidebar-muted`,
+        'sidebar-icon': `${sidebarButtonClasses} text-ra-sidebar-muted data-[state=open]:bg-worktree-sidebar-accent aria-pressed:bg-worktree-sidebar-accent data-[awake=true]:text-ra-sidebar-teal`,
         // Keep icon states visible on muted fields, which share accent's light-theme fill.
         'muted-field-icon':
           'text-muted-foreground hover:bg-foreground/[0.08] hover:text-foreground focus-visible:bg-foreground/[0.08] focus-visible:text-foreground aria-expanded:bg-foreground/[0.08] aria-expanded:text-foreground data-[state=open]:bg-foreground/[0.08] data-[state=open]:text-foreground aria-pressed:bg-foreground/15 aria-pressed:text-foreground data-[active=true]:bg-foreground/15 data-[active=true]:text-foreground',
@@ -112,6 +118,8 @@ const buttonVariants = cva(
         // A ghost name inside a row label: `inline`'s height, padded so its hover fill clears the text.
         inlineChip: 'h-6 gap-1 px-1.5',
         sm: 'h-8 gap-1.5 rounded-md px-3 has-[>svg]:px-2.5',
+        'sidebar-row': 'h-8 w-full min-w-0 justify-start gap-2 px-2 text-left',
+        'sidebar-nested': 'h-8 w-full min-w-0 justify-start gap-2 pr-2 pl-6 text-left',
         // A rail page's header and toolbar bands: every control there is 28px.
         toolbar: 'h-7 gap-1.5 rounded-md px-2.5 text-xs has-[>svg]:px-2',
         'responsive-sm':

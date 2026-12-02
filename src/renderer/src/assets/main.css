@@ -136,6 +136,9 @@
   /* Bots/Projects split line; stronger than --worktree-sidebar-border so the seam reads. */
   --color-worktree-sidebar-section-divider: var(--worktree-sidebar-section-divider);
   --color-worktree-sidebar-ring: var(--worktree-sidebar-ring);
+  --color-ra-sidebar-line: var(--ra-sidebar-line);
+  --color-ra-sidebar-muted: var(--ra-sidebar-muted);
+  --color-ra-sidebar-teal: var(--ra-sidebar-teal);
   --color-sidebar-primary: var(--sidebar-primary);
   --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
   --color-sidebar-accent: var(--sidebar-accent);
@@ -366,6 +369,16 @@
   --worktree-sidebar-border: #e5e5e5;
   --worktree-sidebar-section-divider: #d4d4d8;
   --worktree-sidebar-ring: #a1a1a1;
+  --ra-sidebar-surface: #f5f6f5;
+  --ra-sidebar-ink: #202526;
+  --ra-sidebar-muted: #575f60;
+  --ra-sidebar-row: #e7edeb;
+  --ra-sidebar-line: #dce2df;
+  --ra-sidebar-teal: #086b62;
+  --ra-sidebar-green: #3b693b;
+  --ra-sidebar-steel: #466174;
+  --ra-sidebar-slate: #526070;
+  --ra-sidebar-blue: #355e99;
   --sidebar: #fafafa;
   --sidebar-foreground: #0a0a0a;
   --sidebar-primary: #171717;
@@ -521,6 +534,16 @@
   --worktree-sidebar-border: rgb(255 255 255 / 0.07);
   --worktree-sidebar-section-divider: rgb(255 255 255 / 0.14);
   --worktree-sidebar-ring: #737373;
+  --ra-sidebar-surface: #191c1d;
+  --ra-sidebar-ink: #e3e7e2;
+  --ra-sidebar-muted: #a1acab;
+  --ra-sidebar-row: #2b3233;
+  --ra-sidebar-line: #323a3a;
+  --ra-sidebar-teal: #77d1c4;
+  --ra-sidebar-green: #9ac387;
+  --ra-sidebar-steel: #9ab8c9;
+  --ra-sidebar-slate: #a9b5c3;
+  --ra-sidebar-blue: #98b5e8;
   --sidebar: #171717;
   --sidebar-foreground: #f0f0f0;
   --sidebar-primary: #1447e6;
@@ -1874,6 +1897,44 @@ html.native-shell .app-layout {
    so keep the standard titlebar surface instead of the sidebar tint. */
 .titlebar-left-floating {
   background: var(--bg-titlebar, var(--card));
+}
+
+[data-ra-sidebar] {
+  --worktree-sidebar: var(--ra-sidebar-surface);
+  --worktree-sidebar-foreground: var(--ra-sidebar-ink);
+  --worktree-sidebar-accent: var(--ra-sidebar-row);
+  --worktree-sidebar-accent-foreground: var(--ra-sidebar-ink);
+  --worktree-sidebar-border: var(--ra-sidebar-line);
+  --worktree-sidebar-ring: var(--ra-sidebar-teal);
+  --ra-sidebar-muted: color-mix(
+    in srgb,
+    var(--worktree-sidebar-foreground) 68%,
+    var(--worktree-sidebar)
+  );
+}
+
+[data-ra-sidebar][data-sidebar-content-shell] {
+  box-shadow: inset -1px 0 var(--worktree-sidebar-border);
+}
+
+.ra-sidebar-project-badge,
+.ra-sidebar-count {
+  --badge-ink: var(--ra-sidebar-teal);
+  background: color-mix(in srgb, var(--badge-ink) 16%, var(--worktree-sidebar));
+  color: var(--badge-ink);
+}
+
+.ra-sidebar-project-badge[data-tone='green'] {
+  --badge-ink: var(--ra-sidebar-green);
+}
+.ra-sidebar-project-badge[data-tone='steel'] {
+  --badge-ink: var(--ra-sidebar-steel);
+}
+.ra-sidebar-project-badge[data-tone='slate'] {
+  --badge-ink: var(--ra-sidebar-slate);
+}
+.ra-sidebar-project-badge[data-tone='blue'] {
+  --badge-ink: var(--ra-sidebar-blue);
 }
 
 .titlebar-traffic-light-pad {
