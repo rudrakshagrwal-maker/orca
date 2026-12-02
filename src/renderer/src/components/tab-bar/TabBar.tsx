@@ -1,3 +1,4 @@
+import { useAppStore } from '@/store'
 import React, { useCallback, useMemo } from 'react'
 import { useTabStripOverflowNavigation } from './strip/tab-strip-overflow-navigation'
 import { useTabStripDragScrollHandlers } from './strip/tab-strip-drag-scroll'
@@ -99,18 +100,28 @@ function TabBarInner(props: TabBarProps): React.JSX.Element {
     createMenuOptions: pluginCreateMenu.menuOptions,
     handleSelectCreateMenuOption: pluginCreateMenu.onSelectMenuOption
   }
+  const botsEnabled = useBotsEnabled()
+  const bots = useBots(botsEnabled && parseWorkspaceKey(worktreeId)?.type === 'folder')
+  // One catalog subscription: the page's bot (as useBotForWorkspace finds it) and each chat's Home lookup.
+  const bot = findBotByWorkspace(bots, worktreeId)
+  // RA: Keep one visible conversation tab in each bot or group workspace.
+  const showThreads = useAppStore((state) => state.settings?.showBotChatThreads === true)
+  const activeSession = props.agentSessionTabs?.find((tab) => tab.id === props.groupActiveTabId)
+  const visibleChat = bot && !showThreads ? (activeSession?.entityId ?? bot.chatSessionId) : null
+  const activeRoom = runtime.unifiedTabs.find(
+    (tab) => tab.contentType === 'room' && tab.id === props.groupActiveTabId
+  )
+  const visibleRoom = botGroup && !showThreads ? (activeRoom?.entityId ?? botGroup.id) : null
   const projectedItems = useTabBarItemProjection({
     props,
     resolvedGroupId: runtime.resolvedGroupId,
     unifiedTabs: runtime.unifiedTabs,
     unifiedTabByVisibleId: runtime.unifiedTabByVisibleId,
     generatedTabTitlesEnabled: runtime.generatedTabTitlesEnabled,
-    statusByRelativePath: runtime.statusByRelativePath
+    statusByRelativePath: runtime.statusByRelativePath,
+    visibleChat,
+    visibleRoom
   })
-  const botsEnabled = useBotsEnabled()
-  const bots = useBots(botsEnabled && parseWorkspaceKey(worktreeId)?.type === 'folder')
-  // One catalog subscription: the page's bot (as useBotForWorkspace finds it) and each chat's Home lookup.
-  const bot = findBotByWorkspace(bots, worktreeId)
   // Each chat asks for the bot on its own host, as its row does, so a mixed-host group never borrows another's Home.
   // Null on a strip no bot calls home (any Git worktree, bots off), which then skips the walk over its tabs.
   // A tab saved without a host joins the lookup only once this app's records own the workspace.

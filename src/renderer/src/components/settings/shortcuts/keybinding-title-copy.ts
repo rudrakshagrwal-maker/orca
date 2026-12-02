@@ -19,6 +19,13 @@ type StaticKeybindingActionId = Exclude<
 
 // Literal keys keep extraction and coverage gates aware of every shortcut title.
 const STATIC_TITLE_COPY = {
+  'app.commandPalette': () => translate('ra.commands.palette', 'Command Palette'),
+  'ra.agentSwitcher': () => translate('ra.commands.switchAgent', 'Switch Agent'),
+  'ra.nextWaitingAgent': () => translate('ra.commands.nextWaiting', 'Next Agent Waiting on You'),
+  'ra.previousAgent': () => translate('ra.commands.previousAgent', 'Previous Agent'),
+  'ra.bots': () => translate('ra.commands.bots', 'Show Bots'),
+  'ra.tasks': () => translate('ra.commands.tasks', 'Show Tasks'),
+  'ra.sessionSearch': () => translate('ra.commands.sessionSearch', 'Search Agent Chats'),
   'worktree.quickOpen': () => translate('keybindings.title.1d1d2ec47b', 'Go to file'),
   'app.settings': () => translate('keybindings.title.e316152321', 'Open settings'),
   'app.forceReload': () => translate('keybindings.title.8a1982d598', 'Force reload'),

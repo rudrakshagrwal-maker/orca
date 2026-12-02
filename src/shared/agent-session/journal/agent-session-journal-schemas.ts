@@ -242,7 +242,8 @@ const KnownItemBody = z.discriminatedUnion('kind', [
       .object({
         operationId: z.string().min(1).max(512),
         afterFence: z.number().int().nonnegative(),
-        clearedAt: z.number().int().nonnegative()
+        clearedAt: z.number().int().nonnegative(),
+        rolloverSummary: z.string().max(4_000).optional() // RA: Context rollover keeps this transcript.
       })
       .optional(),
     tone: z.string().optional(),

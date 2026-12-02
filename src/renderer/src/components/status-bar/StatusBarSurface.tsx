@@ -6,7 +6,6 @@ import { lazyWithRetry } from '@/app-shell/startup/lazy-with-retry'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useTranslate } from '@/i18n/use-translate'
 import { shouldOpenStatusBarContextMenu } from './composition/status-bar-context-menu-policy'
-import { CaffeinateStatusSegment } from './CaffeinateStatusSegment'
 import { PluginStatusBarItems } from './plugins/PluginStatusBarItems'
 import { StatusBarAttentionPill } from './attention/StatusBarAttentionPill'
 import { WorkspaceCleanupStatusChip } from '../workspace-cleanup/removal/run/WorkspaceCleanupStatusChip'
@@ -108,7 +107,7 @@ export function StatusBarSurface({
           {!isPairedWebClientWindow() ? (
             <>
               <PluginStatusBarItems />
-              <CaffeinateStatusSegment />
+              {/* RA: The Awake menu is in the sidebar footer. */}
             </>
           ) : null}
           {showGitBlame ? <GitBlameStatusSegment /> : null}

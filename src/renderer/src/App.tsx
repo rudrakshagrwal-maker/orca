@@ -19,6 +19,8 @@ import { AppBackgroundServices } from './app-shell/AppBackgroundServices'
 import { AppRootSurfaces } from './app-shell/AppRootSurfaces'
 import { AppWorkspaceShell } from './app-shell/AppWorkspaceShell'
 import { WindowControls } from './app-shell/chrome/WindowControls'
+import { RaCommandPalette } from './components/sidebar/RaCommandPalette'
+import { useRaAgentFocusHistory } from './lib/app-commands/ra-agent-switcher-targets'
 import {
   MAC_TRAFFIC_LIGHTS_WIDTH,
   WINDOW_CONTROLS_HEIGHT,
@@ -69,6 +71,7 @@ function App(): React.JSX.Element {
   const onboardingGate = useOnboardingAndFeatureTips()
 
   useAppShellServices()
+  useRaAgentFocusHistory()
   // Load drafts before the startup chain so no failed step can skip them.
   useEffect(startNativeChatDraftLoad, [])
   // Committed WSL moves only: the list is empty otherwise, and always with the internal gate closed.
@@ -146,7 +149,9 @@ function App(): React.JSX.Element {
       <PinnedTabCloseDialog />
       <RunningTerminalCloseDialog />
       {/* Electron drag hit-testing follows DOM order, ignoring z-index; render controls last to keep them clickable. */}
-      {hasCustomTitleBar && <WindowControls closeOnly={tilingWindowMode} />}
+      <RaCommandPalette />
+      {/* RA: Keep the window controls exposed only in the opt-in tiling mode. */}
+      {hasCustomTitleBar && tilingWindowMode ? <WindowControls closeOnly /> : null}
     </div>
   )
 }

@@ -1,3 +1,5 @@
+import { readBotsEnabled } from '@/lib/bot-catalog'
+import { RA_AGENT_ACTIONS, runRaAgentCommand } from './ra-agent-switcher-targets'
 import { canShowRightSidebarForView } from '@/components/right-sidebar/visibility/right-sidebar-visibility'
 import { runBuiltInOrReplacement } from '@/lib/plugins/commands/plugin-command-replacements'
 import { isFloatingWorkspacePanelFocused } from '@/components/floating-terminal/workspace/floating-workspace-terminal-actions'
@@ -130,6 +132,21 @@ export function createAppCommandHandlers(
       : false
 
   return new Map<KeybindingActionId, () => boolean>([
+    // RA: One handler serves the shortcut and the palette.
+    ...RA_AGENT_ACTIONS.map((actionId): [KeybindingActionId, () => boolean] => [
+      actionId,
+      () => {
+        const state = useAppStore.getState()
+        if (
+          creationLayoutActive ||
+          (state.activeModal !== 'none' && state.activeModal !== 'ra-command-palette') ||
+          (actionId === 'ra.bots' && !readBotsEnabled())
+        ) {
+          return false
+        }
+        return claim(actionId, () => runRaAgentCommand(actionId))
+      }
+    ]),
     [
       'worktree.history.back',
       () => {
@@ -288,7 +305,10 @@ export function createAppCommandHandlers(
       'sidebar.explorer.toggle',
       () =>
         canRevealRightSidebar
-          ? claim('sidebar.explorer.toggle', () => actions.showRightSidebarFiles())
+          ? claim('sidebar.explorer.toggle', () => {
+              // RA: Ctrl+Shift+E opens the left Files panel.
+              useAppStore.getState().setRaSidebarView('files')
+            })
           : false
     ],
     [

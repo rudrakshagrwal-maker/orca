@@ -19,6 +19,9 @@ import { BotItemRowFace } from './items/BotItemRowFace'
 /** The bot an ask is from, in a group's merged Needs you; the rows under it show its face. */
 export const NeedRowBot = createContext<Bot | null>(null)
 
+// RA: The sidebar can answer a request alongside its source and details.
+export const InlineBotApprovalActions = createContext(false)
+
 export type NeedKind = 'approval' | 'question' | 'sign-in' | 'access' | 'stopped'
 
 const GLYPH = 'size-3 stroke-[2.25]'

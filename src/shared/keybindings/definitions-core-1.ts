@@ -3,6 +3,73 @@ import type { KeybindingDefinition } from './types'
 import { platformBindings } from './definitions-support'
 
 export const KEYBINDING_DEFINITION_CORE_1: readonly KeybindingDefinition[] = [
+  // RA: Leave Ctrl+J to terminals and Ctrl+Shift+J to the upstream workspace actions.
+  {
+    id: 'app.commandPalette',
+    title: 'Command Palette',
+    group: 'Global',
+    scope: 'global',
+    searchKeywords: ['shortcut', 'agent', 'sidebar', 'command'],
+    defaultBindings: platformBindings(['Mod+Shift+P'])
+  },
+  {
+    id: 'ra.agentSwitcher',
+    title: 'Switch Agent',
+    group: 'Global',
+    scope: 'global',
+    searchKeywords: ['shortcut', 'agent', 'sidebar', 'command'],
+    allowInTerminal: true,
+    runsInChatPrompt: true,
+    defaultBindings: platformBindings(['Alt+J'])
+  },
+  {
+    id: 'ra.nextWaitingAgent',
+    title: 'Next Agent Waiting on You',
+    group: 'Global',
+    scope: 'global',
+    searchKeywords: ['shortcut', 'agent', 'sidebar', 'command'],
+    allowInTerminal: true,
+    runsInChatPrompt: true,
+    defaultBindings: platformBindings(['Alt+Shift+J'])
+  },
+  {
+    id: 'ra.previousAgent',
+    title: 'Previous Agent',
+    group: 'Global',
+    scope: 'global',
+    searchKeywords: ['shortcut', 'agent', 'sidebar', 'command'],
+    allowInTerminal: true,
+    runsInChatPrompt: true,
+    defaultBindings: platformBindings(['Alt+Backquote'])
+  },
+  {
+    id: 'ra.bots',
+    title: 'Show Bots',
+    group: 'Global',
+    scope: 'global',
+    searchKeywords: ['shortcut', 'agent', 'sidebar', 'command'],
+    allowInTerminal: true,
+    runsInChatPrompt: true,
+    defaultBindings: platformBindings(['Alt+Shift+B'])
+  },
+  {
+    id: 'ra.sessionSearch',
+    title: 'Search Agent Chats',
+    group: 'Global',
+    scope: 'global',
+    searchKeywords: ['shortcut', 'search', 'sessions', 'history'],
+    defaultBindings: platformBindings(['Mod+Alt+H'])
+  },
+  {
+    id: 'ra.tasks',
+    title: 'Show Tasks',
+    group: 'Global',
+    scope: 'global',
+    searchKeywords: ['shortcut', 'agent', 'sidebar', 'command'],
+    allowInTerminal: true,
+    runsInChatPrompt: true,
+    defaultBindings: platformBindings(['Alt+Shift+T'])
+  },
   {
     id: 'worktree.quickOpen',
     title: 'Go to File',

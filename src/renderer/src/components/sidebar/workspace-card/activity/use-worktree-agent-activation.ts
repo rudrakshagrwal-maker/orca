@@ -1,3 +1,4 @@
+import { layoutContainsLeafId } from '../../../../../../shared/workspace-layout/terminal-topology/terminal-pane-tree'
 import type { ExecutionHostId } from '../../../../../../shared/execution-host/execution-host'
 import { getStructuredAgentSessionTabsByPaneKey } from '@/components/native-chat/session/status/structured-agent-session-tabs'
 import {
@@ -78,6 +79,11 @@ export function activateWorktreeAgentPane(
     return
   }
   const layout = state.terminalLayoutsByTabId[tabId]
+  // RA: A replaced or closed terminal leaf must never select the tab's unrelated active pane.
+  if (layout?.root && !layoutContainsLeafId(layout.root, parsed.leafId)) {
+    dismissStaleAgentRowByKey(paneKey)
+    return
+  }
   const terminalHost = getPtyExecutionHost(
     layout?.ptyIdsByLeafId?.[parsed.leafId] ?? state.ptyIdsByTabId[tabId]?.[0]
   )

@@ -38,11 +38,12 @@ export function agentSessionContextSequenceFor(
 }
 
 export function latestAgentSessionContextClearSequence(
-  items: Iterable<Pick<AgentJournalRenderItem, 'sequence' | 'body'>>
+  items: Iterable<Pick<AgentJournalRenderItem, 'sequence' | 'body'>>,
+  boundary = isAgentSessionContextClear
 ): number {
   let sequence = 0
   for (const item of items) {
-    if (item.sequence > sequence && isAgentSessionContextClear(item.body)) {
+    if (item.sequence > sequence && boundary(item.body)) {
       sequence = item.sequence
     }
   }
@@ -61,10 +62,25 @@ export function agentSessionContextClearOutstanding(
   )
 }
 
+// RA: An automatic provider reset is a context boundary, with history still visible.
+export function isAgentSessionTranscriptClear(body: AgentJournalItemBody | undefined): boolean {
+  return (
+    isAgentSessionContextClear(body) &&
+    body?.kind === 'status' &&
+    body.contextClear?.rolloverSummary === undefined
+  )
+}
+
+export function latestAgentSessionTranscriptClearSequence(
+  items: Iterable<Pick<AgentJournalRenderItem, 'sequence' | 'body'>>
+): number {
+  return latestAgentSessionContextClearSequence(items, isAgentSessionTranscriptClear)
+}
+
 /** Show rows from the /clear divider onward; retain earlier journal rows for workers and archives. */
 export function agentSessionTranscriptRows<
   T extends Pick<AgentJournalRenderItem, 'sequence' | 'body'>
->(items: readonly T[], floor = latestAgentSessionContextClearSequence(items)): readonly T[] {
+>(items: readonly T[], floor = latestAgentSessionTranscriptClearSequence(items)): readonly T[] {
   return floor > 0 ? items.filter((item) => item.sequence >= floor) : items
 }
 
@@ -81,7 +97,7 @@ export function agentSessionHasOlderTranscript(
   items: readonly Pick<AgentJournalRenderItem, 'body'>[],
   hasOlder: boolean
 ): boolean {
-  return hasOlder && !items.some((item) => isAgentSessionContextClear(item.body))
+  return hasOlder && !items.some((item) => isAgentSessionTranscriptClear(item.body))
 }
 
 export function agentSessionCurrentContextRows(

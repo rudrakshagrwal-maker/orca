@@ -65,6 +65,7 @@ export function useRightSidebarActivityItems({
   const isFolder = isFolderWorkspace || (activeRepo ? isFolderRepo(activeRepo) : false)
   const bot = useBotForWorkspace(isFolderWorkspace ? activeWorktreeId : null)
   const isBot = bot !== null
+  const showThreads = useAppStore((s) => s.settings?.showBotChatThreads === true)
   const group = useBotGroupForWorkspace(isFolderWorkspace ? activeWorktreeId : null)
   const isGroupHome = group !== null
   const groupMembers = useBotGroupMembers(group)
@@ -118,7 +119,8 @@ export function useRightSidebarActivityItems({
       connectorsNeedingOwner
     })
     return [
-      ...builtInItems,
+      // RA: The continuous Home Chat is the bot chat surface by default.
+      ...builtInItems.filter((item) => showThreads || item.id !== 'bot-chats'),
       // Append plugin tabs to preserve built-in navigation positions. Checked against every built-in
       // label, not only the visible ones, so a plugin tab's name never depends on what is shown.
       ...getPluginPanelActivityItems(
@@ -140,6 +142,7 @@ export function useRightSidebarActivityItems({
     sourceControlShortcut,
     isBot,
     showsHomeTab,
+    showThreads,
     needsYou,
     connectorsNeedingOwner,
     languageRevision,

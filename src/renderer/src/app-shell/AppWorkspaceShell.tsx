@@ -179,6 +179,7 @@ export function AppWorkspaceShell(props: {
   const titlebarLeftControls = <TitlebarLeftControls layout={layout} />
   const pageColumnRef = useRef<HTMLDivElement | null>(null)
   useRailPageFocusRecovery(pageColumnRef)
+  const showRightToggle = useAppStore((state) => state.settings?.rightSidebarOpenByDefault === true)
   const titlebarMainStrip = <TitlebarMainStrip layout={layout} />
   // Keep scroll memory above sidebar view remounts to preserve list position.
   const scrollOffsetRef = useRef(0)
@@ -254,7 +255,8 @@ export function AppWorkspaceShell(props: {
               ) : null}
               <div className="relative flex flex-1 min-w-0 min-h-0 overflow-hidden">
                 {/* Match the open sidebar header’s alignment to prevent toggle jitter. */}
-                {showsFloatingRightSidebarToggle(layout) && (
+                {/* RA: Hide the right-panel opener by default. */}
+                {showRightToggle && showsFloatingRightSidebarToggle(layout) && (
                   <div
                     className="absolute top-0 z-10 flex h-(--app-header-height) items-center"
                     style={

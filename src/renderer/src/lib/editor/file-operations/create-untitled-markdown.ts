@@ -34,7 +34,7 @@ type CreateUntitledMarkdownOptions = {
   /** Recovered text goes into a new `<name> (recovered)<ext>` file, never the original path; without content the file starts empty for a caller-held draft. */
   recoveredDocument?: { originalPath: string; content?: string }
   /** A plugin's new-file type: `untitled<extension>` seeded with its template text, unchanged. */
-  newFile?: { extension: string; content: string }
+  newFile?: { extension: string; content: string; projectDirectory?: 'diagrams' }
   now?: Date
   operationProvenance?: EditorFileOperationProvenance
   expectedSshTargetId?: string
@@ -75,10 +75,18 @@ export async function createUntitledMarkdownFile(
     ? await readMarkdownDocumentTemplateContent(context, options.template)
     : null
 
+  // RA: Create the project's drawing directory through the same owner as the file.
+  const directory = newFile?.projectDirectory
+  const parent = directory ? joinPath(worktreePath, directory) : worktreePath
+  if (directory) {
+    assertCurrent()
+    await createRuntimePath(context, parent, 'directory')
+  }
+
   // Existence is only a hint: createFile uses wx, so retry EEXIST races with the next name. Probe via the same runtime/SSH-aware files API, never the local shell.
   for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt += 1) {
     const fileName = fileNameFor(attempt)
-    const filePath = joinPath(worktreePath, fileName)
+    const filePath = joinPath(parent, fileName)
 
     assertCurrent()
     if (await runtimePathExists(context, filePath)) {
@@ -121,12 +129,15 @@ export async function createUntitledMarkdownFile(
 
       return {
         filePath,
-        relativePath: fileName,
+        relativePath: directory ? joinPath(directory, fileName) : fileName,
         worktreeId,
         language: detectLanguage(fileName),
         isUntitled: true,
         deleteUntouchedOnClose:
-          recovered?.content !== undefined || templateContent !== null || newFile?.content
+          directory ||
+          recovered?.content !== undefined ||
+          templateContent !== null ||
+          newFile?.content
             ? false
             : undefined,
         operationProvenance: options.operationProvenance,

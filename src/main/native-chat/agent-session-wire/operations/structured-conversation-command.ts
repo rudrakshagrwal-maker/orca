@@ -1,3 +1,4 @@
+import { botRolloverSummary } from '../../../bots/bot-context-rollover-summary'
 import { neverThrowingStructuredAgentSessionLogger } from '../host/structured-agent-session-logger'
 import type {
   AgentSessionConversationCommand,
@@ -46,6 +47,8 @@ export type ConversationCommandParams = {
   /** Only /compact queues: the drain delivers provider messages; /clear needs host-side execution. */
   delivery?: 'queue-if-active'
   userSend?: true
+  /** RA: Host-initiated rollover keeps the transcript under the same session ID. */
+  botRollover?: true
 }
 export function runStructuredConversationCommand(
   context: StructuredAgentSessionMutationContext,
@@ -134,6 +137,12 @@ async function clearUnderSerialize(
         if (blocked) {
           return { ok: false, refusal: blocked }
         }
+        const rolloverSummary = params.botRollover
+          ? botRolloverSummary(
+              await ctx.journal.reads.continuationContext(),
+              record.providerContextBoundary?.rolloverSummary
+            )
+          : undefined
         await context.stopAgent(sessionId, { cause: 'context-clear' })
         const stopped = store.requireWritableRecord(sessionId)
         const fence = stopped.lease.runtimeFence
@@ -154,7 +163,7 @@ async function clearUnderSerialize(
           phase: 'committed',
           state: 'completed'
         }
-        clear = { sessionId, fence, command: completed, now: context.now() }
+        clear = { sessionId, fence, command: completed, now: context.now(), rolloverSummary }
         if (!ctx.operationReceipt) {
           throw new Error('agent_session_clear_receipt_missing')
         }

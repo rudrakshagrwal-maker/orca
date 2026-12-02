@@ -31,7 +31,9 @@ export function useTabBarItemProjection({
   unifiedTabs,
   unifiedTabByVisibleId,
   generatedTabTitlesEnabled,
-  statusByRelativePath
+  statusByRelativePath,
+  visibleChat = null,
+  visibleRoom = null
 }: {
   props: TabBarProps
   resolvedGroupId: string
@@ -39,6 +41,8 @@ export function useTabBarItemProjection({
   unifiedTabByVisibleId: Map<string, Tab>
   generatedTabTitlesEnabled: boolean
   statusByRelativePath: Map<string, GitFileStatus>
+  visibleChat?: string | null
+  visibleRoom?: string | null
 }): TabBarItemProjection {
   const {
     tabs,
@@ -83,13 +87,21 @@ export function useTabBarItemProjection({
   const roomTabIds = useMemo(
     () =>
       unifiedTabs
-        .filter((tab) => tab.groupId === resolvedGroupId && tab.contentType === 'room')
+        .filter(
+          (tab) =>
+            tab.groupId === resolvedGroupId &&
+            tab.contentType === 'room' &&
+            (!visibleRoom || tab.entityId === visibleRoom)
+        )
         .map((tab) => tab.id),
-    [unifiedTabs, resolvedGroupId]
+    [unifiedTabs, resolvedGroupId, visibleRoom]
   )
   const agentSessionTabIds = useMemo(
-    () => agentSessionTabs?.map((tab) => tab.id) ?? [],
-    [agentSessionTabs]
+    () =>
+      agentSessionTabs
+        ?.filter((tab) => !visibleChat || tab.entityId === visibleChat)
+        .map((tab) => tab.id) ?? [],
+    [agentSessionTabs, visibleChat]
   )
   const orderedItems = useMemo(
     () =>

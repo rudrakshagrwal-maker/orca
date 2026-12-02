@@ -20,6 +20,7 @@ import type {
 } from './api/agent-usage/agent-usage-api'
 import type { AiVaultApi } from './api/ai-vault/ai-vault-api'
 import type { AppApi, E2EApi, PlatformApi } from './api/app-api'
+import type { RaTasksApi } from '../shared/ra-tasks'
 import type { AutomationsApi } from './api/automations/automation-api'
 import type { BrowserApi } from './api/browser/browser-api'
 import type { CliApi } from './api/cli-install/cli-install-api'
@@ -98,6 +99,8 @@ import type {
 type Merged<T> = { [K in keyof T]: T[K] }
 
 export type PreloadApi = {
+  // RA: Only the Windows desktop exposes the Vault task CLI.
+  raTasks?: RaTasksApi
   app: AppApi
   orcaProfiles: OrcaProfileApi
   platform: PlatformApi

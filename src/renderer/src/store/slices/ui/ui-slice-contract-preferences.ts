@@ -33,6 +33,9 @@ import type { BotChatFold } from '../../../../../shared/bots/bot-chat-tree'
 export type UISlicePreferences = {
   gitGraphFiltersByWorktree?: PersistedUIState['gitGraphFiltersByWorktree']
   /** Which list the sidebar body shows. Navigator-only; does not change the active view. */
+  // RA: Keep the Projects/Files stack separate from Bots and Tasks.
+  raSidebarView: 'projects' | 'files' | 'tasks' | 'bots'
+  setRaSidebarView: (view: UISlicePreferences['raSidebarView']) => void
   sidebarBody: 'workspaces' | 'agents'
   setSidebarBody: (body: UISlicePreferences['sidebarBody']) => void
   groupBy: 'none' | 'workspace-status' | 'repo' | 'pr-status'

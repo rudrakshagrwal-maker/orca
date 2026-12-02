@@ -4,6 +4,7 @@ import type { StatusBarItem } from '../ui-chrome/ui-chrome-types'
 export const DEFAULT_STATUS_BAR_ITEMS: StatusBarItem[] = [
   'claude',
   'codex',
+  'antigravity', // RA: Keep agy next to Claude and Codex.
   'opencode-go',
   'kimi',
   'minimax',

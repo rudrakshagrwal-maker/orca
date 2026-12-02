@@ -207,7 +207,8 @@ function BotSidebarList({
   onOpen: () => void
 }): React.JSX.Element | null {
   const t = useTranslate()
-  const chatTree = useBotOwnChatTree(bot)
+  const showThreads = useAppStore((s) => s.settings?.showBotChatThreads === true)
+  const chatTree = useBotOwnChatTree(showThreads ? bot : null)
   const entryKey = botSidebarEntryKey(bot)
   useEffect(() => {
     if (chatTree.state === 'ready') {
@@ -227,7 +228,8 @@ function BotSidebarList({
   if (chatTree.state === 'loading') {
     return null
   }
-  if (chatTree.chats.length > 0) {
+  // RA: Older and side chats remain available with Show additional bot chats.
+  if (showThreads && chatTree.chats.length > 0) {
     return (
       <BotSidebarChats
         bot={bot}

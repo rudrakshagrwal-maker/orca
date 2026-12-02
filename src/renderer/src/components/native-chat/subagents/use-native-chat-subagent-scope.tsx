@@ -1,6 +1,7 @@
+// RA: A bot provider rollover leaves its transcript visible.
 import { useEffect, useMemo } from 'react'
 import { useTranslate, type Translate } from '@/i18n/use-translate'
-import { latestAgentSessionContextClearSequence } from '../../../../../shared/agent-session/conversation-context/agent-session-context-clear'
+import { latestAgentSessionTranscriptClearSequence } from '../../../../../shared/agent-session/conversation-context/agent-session-context-clear'
 import type { AgentSessionLatestTurn } from '../../../../../shared/agent-session/agent-session-wire'
 import type {
   AgentJournalRenderItem,
@@ -139,7 +140,7 @@ export function useNativeChatSubagentScope({
             conversation: savedConversation,
             subagentRows: subagentStructure,
             roster,
-            historyFloor: () => latestAgentSessionContextClearSequence(savedJournal ?? [])
+            historyFloor: () => latestAgentSessionTranscriptClearSequence(savedJournal ?? [])
           }),
     [agentId, savedConversation, savedJournal, roster, subagentStructure]
   )

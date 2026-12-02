@@ -271,6 +271,19 @@ export abstract class OrcaRuntimeWithBots extends OrcaRuntimeWithLinearCommands 
         clientName: (installationId) => listeningClients(this, installationId)[0]?.name ?? null,
         scrubToolSecrets: (bot) => this.scrubBotToolSecrets(bot)
       }),
+      // RA: Automatic rollover belongs to Home Chat and the original group room.
+      keepsBotChatContinuous: (sessionId: string) => {
+        if (!this.bots.enabled()) {
+          return false
+        }
+        if (this.wiredBots().some((bot) => bot.chatSessionId === sessionId)) {
+          return true
+        }
+        const room = sessionId.startsWith('bot-group-')
+          ? this.botSessions.groupRoomOf(sessionId)
+          : null
+        return !!room && !room.threadId
+      },
       assertQueuedMessageAllowed: (sessionId: string, messageId: string) =>
         this.assertStructuredQueuedMessageAllowed(sessionId, messageId),
       onMessageAdmitted: (message: AdmittedMessage) => this.onChatMessageAdmitted(message),

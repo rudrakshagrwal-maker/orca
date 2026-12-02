@@ -6,11 +6,11 @@ import { ActivityTitlebarControls } from '../../components/activity/ActivityTitl
 import { useAppStore } from '../../store/index'
 import { RightSidebarToggle } from './RightSidebarToggle'
 import { selectActiveTerminalChromeState } from './active-terminal-chrome-selector'
-import { hasCustomTitleBar } from './app-window-chrome'
 import type { AppChromeLayout } from './use-app-chrome-layout'
 
 export function TitlebarMainStrip({ layout }: { layout: AppChromeLayout }): React.JSX.Element {
   const t = useTranslate()
+  const showRightToggle = useAppStore((s) => s.settings?.rightSidebarOpenByDefault === true)
   const handleToggleExpand = (): void => {
     const { effectiveActiveTabId } = selectActiveTerminalChromeState(useAppStore.getState())
     if (!effectiveActiveTabId) {
@@ -50,10 +50,10 @@ export function TitlebarMainStrip({ layout }: { layout: AppChromeLayout }): Reac
           </TooltipContent>
         </Tooltip>
       )}
-      {/* The open sidebar already renders its close button. */}
-      {layout.showRightSidebarControls && !layout.rightSidebarOpen ? <RightSidebarToggle /> : null}
-      {/* Reserve the custom window-controls overlay’s width. */}
-      {hasCustomTitleBar && <div className="window-controls-titlebar-spacer" />}
+      {/* RA: The right sidebar is summonable by shortcut or the Appearance setting. */}
+      {showRightToggle && layout.showRightSidebarControls && !layout.rightSidebarOpen ? (
+        <RightSidebarToggle />
+      ) : null}
     </>
   )
 }

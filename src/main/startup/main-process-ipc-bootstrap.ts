@@ -1,4 +1,5 @@
 import { ipcMain } from 'electron'
+import { registerRaTaskHandlers } from '../ipc/ra-tasks'
 import { isTrustedUIRenderer } from '../ipc/ui'
 import { ORCA_LAYOUT_OWNER_IS_MAIN } from '../../shared/workspace-layout/layout-owner-switch'
 import { logStartupMilestone } from './diagnostics/startup-diagnostics'
@@ -17,6 +18,10 @@ import { subscribeAgentSessionUploadRemoval } from '../native-chat/agent-session
 let freshStartClaimed = false
 
 export function registerMainProcessIpcHandlers(): void {
+  // RA: Expose the Vault Tasks tab on Windows.
+  if (process.platform === 'win32') {
+    registerRaTaskHandlers()
+  }
   // RA: Claim once per desktop launch, including across renderer reloads.
   ipcMain.handle('app:claimFreshStartOnLaunch', (event) => {
     if (

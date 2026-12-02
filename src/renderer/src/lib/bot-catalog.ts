@@ -185,7 +185,7 @@ export function useBotHostConnectorStatus(
   return useSyncExternalStore(subscribe, read, read)
 }
 
-/** Settings › Bots › Enable bots, on unless turned off. Off hides every bot surface; the bots and their folders stay. */
+/** Settings › Bots › Enable bots. Off hides bot surfaces and keeps their folders. */
 export function useBotsEnabled(): boolean {
   return useAppStore(botsEnabled)
 }

@@ -15,6 +15,8 @@ export type AgentSessionConversationClear = {
     state: 'completed'
   }
   now: number
+  // RA: Automatic rollover preserves the chat name and archives nothing.
+  rolloverSummary?: string
 }
 
 export function providerContextBoundaryForClear(clear: AgentSessionConversationClear) {
@@ -23,7 +25,8 @@ export function providerContextBoundaryForClear(clear: AgentSessionConversationC
       .update(agentSessionOperationKey(clear.command.callerKey, clear.command.operationId))
       .digest('hex'),
     afterFence: clear.fence,
-    clearedAt: clear.now
+    clearedAt: clear.now,
+    ...(clear.rolloverSummary === undefined ? {} : { rolloverSummary: clear.rolloverSummary })
   }
 }
 
@@ -41,7 +44,7 @@ export function commitConversationClearRecord(
   }
   const kept = withoutAgentSessionInstructionsKey(source)
   state.records.set(clear.sessionId, {
-    ...(kept.conversationNameSource === 'user'
+    ...(kept.conversationNameSource === 'user' || clear.rolloverSummary !== undefined
       ? kept
       : setAgentSessionRecordConversationName(kept, null, clear.now)),
     providerHandleChain: [],

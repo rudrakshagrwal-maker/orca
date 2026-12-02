@@ -87,6 +87,7 @@ export default function SortableTab({
   fork
 }: SortableTabProps): React.JSX.Element {
   const t = useTranslate()
+  const showBotChatThreads = useAppStore((s) => s.settings?.showBotChatThreads === true)
   const canClose = closable && !isPinned
   const naming = useNativeChatNamingFailure(namingFailure)
   // A chat's status and unread rows name it by its conversation's pane address.
@@ -234,7 +235,8 @@ export default function SortableTab({
       }}
     >
       {isActive && <span className={ACTIVE_TAB_INDICATOR_CLASSES} aria-hidden />}
-      {isBotHome && <BotHomeTabAccent />}
+      {/* RA: Use the classic active indicator for the continuous Home Chat. */}
+      {isBotHome && showBotChatThreads ? <BotHomeTabAccent /> : null}
       {showUnreadActivity && (
         // Why: a real DOM child keeps both drop-indicator pseudo-elements free and pointer events reaching the tab.
         <span aria-hidden className="pointer-events-none absolute inset-0 bg-amber-500/10" />
@@ -275,7 +277,7 @@ export default function SortableTab({
         />
       ) : (
         <span
-          className={`${TAB_LABEL_WIDTH_CLASSES} mr-1 ${isBotHome ? BOT_HOME_TAB_LABEL_CLASSES : ''}`}
+          className={`${TAB_LABEL_WIDTH_CLASSES} mr-1 ${isBotHome && showBotChatThreads ? BOT_HOME_TAB_LABEL_CLASSES : ''}`}
         >
           {titleNode}
         </span>

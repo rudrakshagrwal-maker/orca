@@ -1,3 +1,4 @@
+import { RA_AGENT_ACTIONS } from '@/lib/app-commands/ra-agent-switcher-targets'
 import { useEffect, useLayoutEffect, useRef } from 'react'
 import { toast } from 'sonner'
 import { translate } from '@/i18n/i18n'
@@ -235,6 +236,12 @@ export function useGlobalKeybindings(args: {
       }
 
       const handlers = createAppCommandHandlers(state, input, context)
+      // RA: These actions use configurable bindings in the main keyboard router.
+      for (const actionId of RA_AGENT_ACTIONS) {
+        if (matchShortcut(actionId) && handlers.get(actionId)?.()) {
+          return
+        }
+      }
       if (
         matchAppShortcut('sidebar.childWorkspaces.toggle') &&
         handlers.get('sidebar.childWorkspaces.toggle')?.()

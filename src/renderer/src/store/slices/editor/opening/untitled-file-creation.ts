@@ -83,14 +83,16 @@ async function openSeededUntitledFile(
   get: EditorGet,
   extension: string,
   readContent: () => Promise<string>,
-  groupId?: string
+  groupId?: string,
+  projectDirectory?: 'diagrams'
 ): Promise<boolean> {
   const failureMessage = translate('auto.store.pluginNewFile.failed', "Couldn't create the file.")
   // An empty floating panel's + menu passes the workspace ID in place of a group ID.
   const emptyFloatingPanel = groupId === FLOATING_TERMINAL_WORKTREE_ID
   if (
-    emptyFloatingPanel ||
-    (groupId && findGroupForTab(get().groupsByWorktree, FLOATING_TERMINAL_WORKTREE_ID, groupId))
+    !projectDirectory &&
+    (emptyFloatingPanel ||
+      (groupId && findGroupForTab(get().groupsByWorktree, FLOATING_TERMINAL_WORKTREE_ID, groupId)))
   ) {
     try {
       const directory = await window.api.app.getFloatingMarkdownDirectory()
@@ -118,7 +120,7 @@ async function openSeededUntitledFile(
   }
   return createUntitledFileInActiveWorkspace(
     get,
-    groupId,
+    projectDirectory && emptyFloatingPanel ? undefined : groupId,
     async (context) =>
       createUntitledMarkdownFile(
         context.worktreePath,
@@ -126,7 +128,7 @@ async function openSeededUntitledFile(
         context.connectionId,
         context.target,
         {
-          newFile: { extension, content: await readContent() },
+          newFile: { extension, content: await readContent(), projectDirectory },
           operationProvenance: context.operationProvenance,
           expectedSshTargetId: context.expectedSshTargetId,
           expectedSshConnectionGeneration: context.expectedSshConnectionGeneration,
@@ -167,7 +169,9 @@ export function createPluginNewFileActions(
           }
           return content
         },
-        groupId
+        groupId,
+        // RA: New Excalidraw drawings belong to the active project.
+        newFile.pluginKey === 'stablyai.orca-excalidraw' ? 'diagrams' : undefined
       )
     },
     openBlankFileInActiveWorkspace: async (extension) => {

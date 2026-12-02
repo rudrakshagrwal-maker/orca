@@ -1,5 +1,5 @@
 import { useCallback, useLayoutEffect, useRef, useState } from 'react'
-import { ArrowLeft, ArrowRight, MoreHorizontal } from 'lucide-react'
+import { ArrowLeft, ArrowRight, MoreHorizontal, PanelLeft, RefreshCw } from 'lucide-react'
 import { SidebarToggleIcon } from '@/components/icons/SidebarToggleIcon'
 import logo from '../../../../../resources/logo.svg'
 import { useTranslate } from '@/i18n/use-translate'
@@ -27,6 +27,12 @@ import {
   unregisterTitlebarSidebarToggle
 } from './titlebar-sidebar-toggle-ref'
 import { useLatchedOpen } from '../root-surfaces/use-latched-open'
+
+import { refreshGitStatusForWorktree } from '@/components/right-sidebar/source-control/sync/git-status-refresh'
+import { resolveWorktreeGitCopyNow } from '@/lib/workspace/ownership/worktree-git-copy'
+import { useWorktreeById } from '@/store/workspaces/selection/use-selected-worktree'
+import { useRepoById } from '@/store/repos/use-repository-catalog'
+import { isGitRepoKind } from '../../../../shared/repository/repo-kind'
 
 type TitlebarControlRole = 'menu' | 'toggle' | 'back' | 'forward'
 type TitlebarControls = Record<TitlebarControlRole, HTMLButtonElement | null>
@@ -89,6 +95,34 @@ function useTitlebarControlFocusHandoff(controlsRef: React.RefObject<TitlebarCon
 export function TitlebarLeftControls({ layout }: { layout: AppChromeLayout }): React.JSX.Element {
   const t = useTranslate()
   const toggleSidebar = useAppStore((s) => s.toggleSidebar)
+  const railVisible = useAppStore(selectAppRailVisible)
+  const worktreeId = useAppStore((s) => s.activeWorktreeId)
+  const worktree = useWorktreeById(worktreeId)
+  const repo = useRepoById(worktree?.repoId ?? null)
+  const canRefresh = !!worktree && !!repo && isGitRepoKind(repo)
+  const refreshLabel = t('ra.titlebar.refreshGitStatus', 'Refresh Git status')
+  // RA: Restore the explicit Git refresh through the selected worktree's host.
+  const refresh = (): void => {
+    if (!canRefresh || !worktree) {
+      return
+    }
+    const copy = resolveWorktreeGitCopyNow(worktree.id)
+    if (!copy) {
+      return
+    }
+    const { setGitStatus, updateWorktreeGitIdentity, setUpstreamStatus, fetchUpstreamStatus } =
+      useAppStore.getState()
+    void refreshGitStatusForWorktree({
+      target: copy.transport,
+      ownerHostId: copy.hostId,
+      connectionId: copy.connectionId,
+      worktreeId: worktree.id,
+      worktreePath: worktree.path,
+      pushTarget: worktree.pushTarget,
+      deps: { setGitStatus, updateWorktreeGitIdentity, setUpstreamStatus, fetchUpstreamStatus },
+      request: { admissionTier: 'interactive' }
+    })
+  }
   const updateSettings = useAppStore((s) => s.updateSettings)
   const canGoBackWorktree = useAppStore(canGoBackWorktreeHistory)
   const canGoForwardWorktree = useAppStore(canGoForwardWorktreeHistory)
@@ -189,6 +223,24 @@ export function TitlebarLeftControls({ layout }: { layout: AppChromeLayout }): R
             ) : null}
           </ContextMenu>
         )}
+        {!railVisible ? (
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <button
+                className="titlebar-icon-button"
+                aria-label={refreshLabel}
+                disabled={!canRefresh}
+                onClick={refresh}
+                {...keepPaneFocusPressProps}
+              >
+                <RefreshCw size={14} />
+              </button>
+            </TooltipTrigger>
+            <TooltipContent side="bottom" sideOffset={6}>
+              {refreshLabel}
+            </TooltipContent>
+          </Tooltip>
+        ) : null}
         {showSidebar && (
           <Tooltip>
             <TooltipTrigger asChild>
@@ -203,7 +255,11 @@ export function TitlebarLeftControls({ layout }: { layout: AppChromeLayout }): R
                 {...keepPaneFocusPressProps}
                 aria-label={t('auto.App.e4b9e7dff7', 'Toggle sidebar')}
               >
-                <SidebarToggleIcon side="left" size={16} />
+                {railVisible ? (
+                  <SidebarToggleIcon side="left" size={16} />
+                ) : (
+                  <PanelLeft size={16} />
+                )}
               </button>
             </TooltipTrigger>
             <TooltipContent side="bottom" sideOffset={6}>
@@ -214,8 +270,8 @@ export function TitlebarLeftControls({ layout }: { layout: AppChromeLayout }): R
           </Tooltip>
         )}
       </div>
-      {/* Show shared workspace/page history wherever its shortcut is available. */}
-      {shouldShowWorktreeHistoryControls(activeView) && (
+      {/* RA: Workspace history retains its shortcuts; the visual buttons belong to the opt-in rail. */}
+      {railVisible && shouldShowWorktreeHistoryControls(activeView) && (
         // Collapsed headers shrink-wrap, so ml-auto alone cannot leave a history-button gutter.
         <div className="ml-auto mr-3 flex items-center pl-2">
           <Tooltip>

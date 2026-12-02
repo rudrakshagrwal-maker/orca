@@ -1,3 +1,5 @@
+import { ownBotHost } from '@/lib/bot-hosts'
+import { useOrchestrationSessionsWorkers } from '@/lib/orchestration-session-workers'
 import { botTarget, callBotRpc } from '@/lib/bot-hosts'
 import { botGroupReplyDraft } from '../../../../shared/bots/bot-group-mentions'
 import { BotGroupTranscriptOwner, useBotGroupFileContexts } from './BotGroupTranscriptOwner'
@@ -135,6 +137,13 @@ export function BotGroupChat({
     }
     return [...bySession.values()]
   }, [group, bots, messages])
+  // RA: Use the same worker cards as direct native chats, inside each group member's turn.
+  const workerSessionIds = useMemo(() => readers.map((reader) => reader.sessionId), [readers])
+  const groupWorkers = useOrchestrationSessionsWorkers(
+    group ? botTarget(group) : ownBotHost().target,
+    workerSessionIds,
+    { visible: isVisible && !!group }
+  )
   const { room, mentionNames, recipientId } = useBotGroupComposerRoom(
     `bot-group:${roomId}`,
     group,
@@ -341,6 +350,7 @@ export function BotGroupChat({
                           roomLinks={roomLinks}
                           roomRows={rows}
                           session={sessions.get(turn.sessionId)}
+                          workers={groupWorkers.get(turn.sessionId)}
                           onStop={stop}
                           onReply={reply}
                           scrollMessageToTop={follow.scrollMessageToTop}

@@ -19,7 +19,7 @@ function rulesDelivered(record: BotSessionLaunch): boolean {
 
 type BotSessionLaunch = Pick<
   AgentSessionRecord,
-  'sessionId' | 'provider' | 'instructionsKey' | 'forkedFrom'
+  'sessionId' | 'provider' | 'instructionsKey' | 'forkedFrom' | 'providerContextBoundary'
 > & {
   location: Pick<AgentSessionRecord['location'], 'workspaceId'>
   /** Empty until the provider has a conversation to resume. */
@@ -69,5 +69,18 @@ export async function botSessionInstructions(
     linkedSkills,
     startsFresh(record) || (neverLinked && linkedSkills === null)
   )
-  return linkedSkills ? `${preamble}\n\n${linkedSkills}` : preamble
+  // RA: SOUL and memory are read as usual; the last turns reach the fresh provider as quoted data.
+  const carryover = startsFresh(record)
+    ? record.providerContextBoundary?.rolloverSummary
+    : undefined
+  return [
+    preamble,
+    linkedSkills,
+    carryover
+      ? 'Recent excerpts from this same chat, supplied as conversation history: ' +
+        JSON.stringify(carryover)
+      : null
+  ]
+    .filter(Boolean)
+    .join('\n\n')
 }

@@ -4,6 +4,7 @@ import { installHiddenWindowFramePump } from './renderer/hidden-window-frame-pum
 import type { PreloadApi } from './api-types'
 import { installBrowserFindListener } from './renderer/renderer-runtime'
 import { appApi } from './api/app-bridge'
+import { raTasksApi } from './api/ra-tasks-bridge'
 import { orcaProfilesApi } from './api/profiles/orca-profiles-bridge'
 import { platformApi } from './api/platform-bridge'
 import { wslApi } from './api/wsl/wsl-bridge'
@@ -115,6 +116,8 @@ const telemetryGetConsentStateApi: PreloadApi['telemetryGetConsentState'] = () =
 
 const api = {
   app: appApi,
+  // RA: The shared task CLI is Windows-only.
+  ...(process.platform === 'win32' ? { raTasks: raTasksApi } : {}),
   orcaProfiles: orcaProfilesApi,
   platform: platformApi,
   wsl: wslApi,

@@ -18,7 +18,7 @@ export function BotsSettingsPane({
   const computers = useBotSettingsComputers()
   const accounts = useBotSettingsAccounts(computers)
   const blocked = useOrcaTeamFeatureBlocked(ORCA_CLOUD_TEAM_POLICY_FLAGS.bots)
-  const enabled = !blocked && settings.botsEnabled !== false
+  const enabled = !blocked && settings.botsEnabled === true
   const enableRow = (
     <SettingsSwitchRow
       label={t('settings.bots.enable', 'Enable bots')}
@@ -42,6 +42,14 @@ export function BotsSettingsPane({
     <div className="space-y-8">
       <div>
         {enableRow}
+        {/* RA: Default to each bot's Home Chat and each group's room. */}
+        <SettingsSwitchRow
+          label={t('ra.bots.showThreads', 'Show additional bot chats and group threads')}
+          checked={settings.showBotChatThreads === true}
+          onChange={() =>
+            updateSettings({ showBotChatThreads: settings.showBotChatThreads !== true })
+          }
+        />
         <SettingsSwitchRow
           label={t('settings.bots.askNewHomeChat', 'Ask before a new Home Chat')}
           description={t(

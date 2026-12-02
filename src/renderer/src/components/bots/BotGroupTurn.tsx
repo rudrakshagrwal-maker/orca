@@ -1,3 +1,5 @@
+import { NativeChatWorkersContext } from '../native-chat/native-chat-workers-context'
+import type { OrchestrationSessionWorker } from '../../../../shared/orchestration-session-workers'
 import { useUiLanguageRevision } from '@/i18n/use-ui-language-revision'
 import type { ExecutionHostId } from '../../../../shared/execution-host/execution-host'
 import { useTranslate } from '@/i18n/use-translate'
@@ -41,10 +43,12 @@ import type { BotGroupRoomLinks } from './use-bot-group-room-links'
 import { type BotGroupTranscriptRows, useBotGroupTranscriptRows } from './bot-group-transcript-rows'
 import { botCodedText } from '../../../../shared/bots/bot-failure-copy'
 const noItems: never[] = []
+const noWorkers: readonly OrchestrationSessionWorker[] = []
 export const BotGroupTurn = memo(function BotGroupTurn({
   hostId,
   turn,
   session,
+  workers,
   onStop,
   onReply,
   scrollMessageToTop,
@@ -65,6 +69,7 @@ export const BotGroupTurn = memo(function BotGroupTurn({
   tabId: string
   isVisible: boolean
   session?: BotGroupSession
+  workers?: readonly OrchestrationSessionWorker[]
   onStop: (botId: string) => void
   onReply: (botId: string) => void
   scrollMessageToTop: (element: HTMLElement) => void
@@ -296,7 +301,9 @@ export const BotGroupTurn = memo(function BotGroupTurn({
           {scope.bar}
           {scope.lead}
           <NativeChatBotAnswerContext value>
-            <NativeChatTranscriptRowStack slots={rows} context={context} />
+            <NativeChatWorkersContext.Provider value={workers ?? noWorkers}>
+              <NativeChatTranscriptRowStack slots={rows} context={context} />
+            </NativeChatWorkersContext.Provider>
           </NativeChatBotAnswerContext>
         </section>
       </NativeChatLinkProviders>

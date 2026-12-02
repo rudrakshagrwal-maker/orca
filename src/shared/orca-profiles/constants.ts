@@ -125,7 +125,8 @@ export function getDefaultUIState(): PersistedUIState {
     lastActiveWorktreeId: null,
     activeView: 'terminal',
     sidebarWidth: 280,
-    rightSidebarOpen: true,
+    // RA: Files opens in the left sidebar; right-side tools are available on demand.
+    rightSidebarOpen: false,
     rightSidebarTab: 'explorer',
     rightSidebarExplorerView: 'files',
     rightSidebarWidth: 350,
@@ -194,7 +195,9 @@ export function getDefaultUIState(): PersistedUIState {
     acknowledgedAgentsByPaneKey: {},
     activityClearedAtByPaneKey: {},
     manuallyUnreadTurnsByPaneKey: {},
-    setupGuideSidebarDismissed: false,
+    // RA: Help can open setup on demand.
+    setupGuideSidebarDismissed: true,
+    usageEmptyStateDismissed: true,
     setupGuideBrowserMilestoneMigrated: true,
     setupGuideBrowserMilestoneLegacyComplete: false,
     browserImportHintHidden: false,

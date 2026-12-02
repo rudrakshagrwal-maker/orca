@@ -1,3 +1,4 @@
+import { useAppStore } from '@/store'
 import { useContext, useMemo, useSyncExternalStore, type ReactNode } from 'react'
 import { botRefKey, isSameBot, ownBotHost } from '@/lib/bot-hosts'
 import { readLiveBotHostIds, subscribeToBotChanges } from '@/lib/bot-catalog-snapshot'
@@ -210,6 +211,7 @@ export function BotWorkspaceChatRoom({
   const hostBots = useMemo(() => bots.filter((bot) => bot.hostId === hostId), [bots, hostId])
   const ownBot = (self && hostBots.find((bot) => isSameBot(bot, self))) || null
   const picker = useBotChatPicker(hostId, hostBots, ownBot, sessionId)
+  const showThreads = useAppStore((s) => s.settings?.showBotChatThreads === true)
   const room = useBotChatComposerRoom(
     workspaceId ?? undefined,
     hostId,
@@ -228,7 +230,7 @@ export function BotWorkspaceChatRoom({
       <NativeChatMentionNamesContext.Provider value={names}>
         <NativeChatBotChatRoomContext.Provider value={room}>
           <NativeChatBotMentionTargetContext.Provider value={mentionTargets}>
-            <NativeChatBotChatPickerContext.Provider value={picker}>
+            <NativeChatBotChatPickerContext.Provider value={showThreads ? picker : undefined}>
               <NativeChatBotChatTitleContext.Provider value={chatTitle}>
                 {children}
               </NativeChatBotChatTitleContext.Provider>

@@ -1,3 +1,4 @@
+// RA: A bot provider rollover leaves its transcript visible.
 import { toast } from 'sonner'
 import { translate } from '@/i18n/i18n'
 import {
@@ -7,7 +8,7 @@ import {
 // One navigation at a time — a rail pick or a diff reveal — pinned until it lands; rail picks and a subagent view's history page through one cancellable history loop.
 
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { latestAgentSessionContextClearSequence } from '../../../../../../shared/agent-session/conversation-context/agent-session-context-clear'
+import { latestAgentSessionTranscriptClearSequence } from '../../../../../../shared/agent-session/conversation-context/agent-session-context-clear'
 import type { AgentJournalRenderItem } from '../../../../../../shared/agent-session/journal/agent-session-journal-types'
 import type { StructuredAgentSubagentRoster } from '../../../../../../shared/agent-session/view/structured-agent-session-subagent-roster'
 import type {
@@ -186,7 +187,7 @@ export function useNativeChatNavigation({
         subagentRows,
         roster,
         // The transcript starts at its latest /clear divider; scanned only when a page is in question.
-        historyFloor: () => latestAgentSessionContextClearSequence(journalItems ?? [])
+        historyFloor: () => latestAgentSessionTranscriptClearSequence(journalItems ?? [])
       })
       if (step === 'page') {
         holdHistory()

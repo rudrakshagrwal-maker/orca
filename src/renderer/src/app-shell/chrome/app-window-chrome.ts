@@ -16,7 +16,8 @@ export const hasCustomTitleBar = shouldRenderDesktopWindowChrome(windowChrome)
 export const supportsLinuxTilingWindowMode = canUseLinuxTilingWindowMode(windowChrome)
 
 // Offset surfaces by three 46px controls and their 36px titlebar.
-export const WINDOW_CONTROLS_WIDTH = hasCustomTitleBar ? '138px' : '0px'
+// RA: Keep the desktop tab strip captionless; tiling mode still owns its close button.
+export const WINDOW_CONTROLS_WIDTH = '0px'
 export const WINDOW_CONTROLS_HEIGHT = hasCustomTitleBar ? '36px' : '0px'
 
 // Only macOS desktop windows need left-side traffic-light clearance.

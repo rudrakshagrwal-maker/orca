@@ -1,3 +1,4 @@
+import { useCreateBotFromTemplate } from './use-create-bot-from-template'
 // Bot templates: a large dialog over the app with the Setup guide's frame. One list in category order
 // (search, category chips, sticky headings) beside the selected template's detail; when the dialog is
 // narrow the detail opens in place of the list. Use opens New bot over it, prefilled: nothing is made
@@ -109,7 +110,15 @@ function BotTemplatesDialogContent({ onClose }: { onClose: () => void }): React.
     invoker.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
     setCreating(next)
   }
-  const startFrom = (template: BotTemplate): void => openNewBot({ template })
+  const quick = useCreateBotFromTemplate()
+  const startFrom = (template: BotTemplate): void => {
+    // RA: On a ready local runner, Use creates immediately. The form handles setup elsewhere.
+    if (quick.available) {
+      void quick.create(template, onClose)
+    } else {
+      openNewBot({ template })
+    }
+  }
   const narrow = (): boolean => (contentRef.current?.clientWidth ?? 0) < DETAIL_COLUMN_MIN_WIDTH
 
   // Grown back past the fold, the detail column shows again; narrowing later starts from the list.

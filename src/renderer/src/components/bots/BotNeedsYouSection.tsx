@@ -3,6 +3,8 @@
 // soon as their need clears where Orca reads it, and only focus that leaves with a row moves.
 import { memo, useContext, useLayoutEffect, useMemo, useState } from 'react'
 import { toast } from 'sonner'
+import { Button } from '@/components/ui/button'
+import { SecuritySurface } from '@/components/ui/security-surface'
 import { botTarget, type BotOnHost } from '@/lib/bot-hosts'
 import { useTranslate, type Translate } from '@/i18n/use-translate'
 import { openBotHomeTab } from '@/lib/bot-catalog'
@@ -27,7 +29,13 @@ import type { BotNeedView } from './use-bot-now'
 import { NEEDS_YOU_CAP, needsYouFold } from '../../../../shared/bots/needs-you-fold'
 import { useApprovalReports } from './use-approval-reports'
 import { NeedsYouRowCommit, useNeedsYouFocus, useNeedsYouRefocus } from './use-needs-you-focus'
-import { NeedRow, NeedRowBot, StoppedForSignInRow, type StoppedForSignIn } from './BotNeedRow'
+import {
+  InlineBotApprovalActions,
+  NeedRow,
+  NeedRowBot,
+  StoppedForSignInRow,
+  type StoppedForSignIn
+} from './BotNeedRow'
 import { PairedAskNeedRow } from './BotPairedAskNeedRow'
 import { connectorNeed } from './bot-connector-need'
 import { BotGroupFacePicturesContext, BotItemFaceFolded } from './items/bot-group-face-pictures'
@@ -62,7 +70,8 @@ function SessionNeedRow({
   onApproval: ReportApproval
 }): React.JSX.Element {
   const t = useTranslate()
-  const { prompt } = useBotSessionPrompt(bot, sessionId)
+  const { prompt, respond, holds } = useBotSessionPrompt(bot, sessionId)
+  const inline = useContext(InlineBotApprovalActions)
   const { awaiting, save } = useStructuredAgentSessionAsyncQuestionSkip(botTarget(bot), sessionId)
   const approval = prompt?.body.kind === 'approval'
   // Before paint, so an approval sorts first without showing in its old place.
@@ -76,6 +85,41 @@ function SessionNeedRow({
   const action = { label: t('bots.needs.open', 'Open'), onOpen }
   if (prompt?.body.kind === 'approval') {
     const { body } = prompt
+    if (inline) {
+      return (
+        <SecuritySurface>
+          <div className="rounded-md border border-border p-2">
+            <div className="text-xs font-medium">{title}</div>
+            <div className="mt-1 break-words text-xs text-muted-foreground">{body.title}</div>
+            {body.detail ? (
+              <pre className="mt-1 max-h-32 overflow-auto whitespace-pre-wrap break-all text-xs">
+                {approvalDetailPreview(body.detail)}
+              </pre>
+            ) : null}
+            <div className="mt-1 flex flex-wrap gap-1">
+              {body.options.map((option) => (
+                <Button
+                  key={option.id}
+                  size="xs"
+                  variant="outline"
+                  disabled={holds(prompt)}
+                  onClick={() => {
+                    void respond(prompt, { kind: 'option', optionId: option.id }).catch(
+                      (error: unknown) => toast.error(botErrorMessage(error))
+                    )
+                  }}
+                >
+                  {option.label}
+                </Button>
+              ))}
+              <Button size="xs" variant="ghost" onClick={onOpen}>
+                {action.label}
+              </Button>
+            </div>
+          </div>
+        </SecuritySurface>
+      )
+    }
     return (
       <NeedRow
         kind="approval"

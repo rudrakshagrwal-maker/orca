@@ -9,7 +9,8 @@ export const DEFAULT_EXPERIMENTAL_SETTINGS = {
   experimentalAgentHibernation: false,
   experimentalSharedCodexServers: false,
   agentHibernationIdleMs: 30 * 60 * 1000,
-  experimentalNewWorktreeCardStyle: true,
+  // RA: Use the classic workspace cards; Appearance still offers the new style.
+  experimentalNewWorktreeCardStyle: false,
   experimentalAppRail: false,
   experimentalActivityCenter: false,
   experimentalEphemeralVms: false,

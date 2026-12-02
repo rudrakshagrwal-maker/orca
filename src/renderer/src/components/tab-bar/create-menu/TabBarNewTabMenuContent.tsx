@@ -1,3 +1,4 @@
+import { useAppStore } from '@/store'
 import React from 'react'
 import { DropdownMenuSeparator } from '@/components/ui/dropdown-menu'
 import { ProjectedAgentMenuItems } from '../../agent/launch-menu/AgentMenuItems'
@@ -34,6 +35,8 @@ export function TabBarNewTabMenuContent({
   bot,
   botGroup
 }: TabBarNewTabMenuContentProps): React.JSX.Element {
+  // RA: Keep bot side chats and group threads behind the same setting.
+  const showThreads = useAppStore((s) => s.settings?.showBotChatThreads === true)
   const {
     worktreeId,
     terminalOnly = false,
@@ -95,8 +98,8 @@ export function TabBarNewTabMenuContent({
             menuOptions={createMenuOptions}
             // A group's home offers its agents only through its thread, below; a bot's
             // home searches its own chats in their place.
-            hideAgents={botGroup !== null}
-            botHome={bot && !terminalOnly ? { bot, agentMenu } : null}
+            hideAgents={botGroup !== null || (bot !== null && !showThreads)}
+            botHome={showThreads && bot && !terminalOnly ? { bot, agentMenu } : null}
             onLaunchAgentOption={launchAgentFromNewTabEntry}
             onOpenDefaultTerminal={() => {
               queueNewActiveTerminalFocusAfterNewTabMenuClose()
@@ -112,10 +115,10 @@ export function TabBarNewTabMenuContent({
         </>
       ) : null}
       {/* While a query is typed, the bot's chats are search results above instead. */}
-      {bot && !terminalOnly && showStaticCreateMenuItems ? (
+      {showThreads && bot && !terminalOnly && showStaticCreateMenuItems ? (
         <BotNewChatMenuItems bot={bot} model={agentMenu} />
       ) : null}
-      {botGroup && !terminalOnly ? (
+      {showThreads && botGroup && !terminalOnly ? (
         <>
           <BotGroupNewThreadMenuItems group={botGroup} />
           {showStaticCreateMenuItems ? <DropdownMenuSeparator /> : null}
@@ -139,7 +142,7 @@ export function TabBarNewTabMenuContent({
           }
         />
       ) : null}
-      {showStaticCreateMenuItems && showAgentLaunchItems && !botGroup ? (
+      {showStaticCreateMenuItems && showAgentLaunchItems && !botGroup && (!bot || showThreads) ? (
         <>
           <DropdownMenuSeparator />
           {bot ? (

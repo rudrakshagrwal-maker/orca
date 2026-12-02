@@ -47,6 +47,7 @@ export type UISliceContextual = {
     | 'confirm-sleep-twin'
     | 'add-repo'
     | 'quick-open'
+    | 'ra-command-palette' // RA: Commands and the live-agent switcher share a palette.
     | 'worktree-palette'
     | 'workspace-cleanup'
     | 'project-added'

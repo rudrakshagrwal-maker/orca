@@ -28,6 +28,14 @@ export type AgentTabActionId = `tab.newAgent.${TuiAgent}`
 export type PluginKeybindingActionId = `plugin:${string}`
 
 export type KeybindingActionId =
+  // RA: Command access and agent navigation.
+  | 'app.commandPalette'
+  | 'ra.agentSwitcher'
+  | 'ra.nextWaitingAgent'
+  | 'ra.previousAgent'
+  | 'ra.bots'
+  | 'ra.tasks'
+  | 'ra.sessionSearch'
   | 'worktree.quickOpen'
   | 'worktree.palette'
   | 'worktree.navigateUp'

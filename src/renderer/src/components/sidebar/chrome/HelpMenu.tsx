@@ -1,9 +1,11 @@
+import { runRaAgentCommand } from '@/lib/app-commands/ra-agent-switcher-targets'
 import React, { useState } from 'react'
 import { useTranslate } from '@/i18n/use-translate'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuItem,
   DropdownMenuTrigger
 } from '@/components/ui/dropdown-menu'
 import {
@@ -41,6 +43,10 @@ export function HelpMenuView({
         </TooltipContent>
       </Tooltip>
       <DropdownMenuContent side={side} align={align} sideOffset={8} className="w-52">
+        {/* RA: Keep a click path to the command palette without a new sidebar row. */}
+        <DropdownMenuItem onSelect={() => runRaAgentCommand('app.commandPalette')}>
+          {t('ra.commands.palette', 'Command Palette')}
+        </DropdownMenuItem>
         {controller.items}
       </DropdownMenuContent>
     </DropdownMenu>

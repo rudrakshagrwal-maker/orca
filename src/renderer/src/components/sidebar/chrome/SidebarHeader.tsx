@@ -39,6 +39,7 @@ const SidebarHeader = React.memo(function SidebarHeader({
   const groupBy = useAppStore((s) => s.groupBy)
   const setSidebarBody = useAppStore((s) => s.setSidebarBody)
   const agentsViewActive = sidebarBody === 'agents'
+  const activityEnabled = useAppStore((s) => s.settings?.experimentalActivity === true)
   const activityBadgeId = useId()
   const projectsCollapsed = useAppStore(
     (s) => collapsible && s.collapsedGroups.has(PROJECTS_SECTION_GROUP_KEY)
@@ -84,7 +85,7 @@ const SidebarHeader = React.memo(function SidebarHeader({
 
       actions={
         <>
-          {activityInbox ? null : (
+          {activityInbox || !activityEnabled ? null : (
             // RA: Keep the Activity button without the migration popover.
             <Tooltip>
               <TooltipTrigger asChild>

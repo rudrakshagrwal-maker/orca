@@ -164,7 +164,7 @@ describe('floating workspace default cohort', () => {
       tabSwitchKeybindingSeed: 'done',
       searchKeybindingSeed: 'done',
       nonMacSearchKeybindingSeed: 'done',
-      experimentalNewWorktreeCardStyle: true,
+      experimentalNewWorktreeCardStyle: false, // RA: Classic workspace cards are the default.
       experimentalAppRail: false,
       showMobileButton: false,
       worktreeCardsIntroNoticeSeen: true,

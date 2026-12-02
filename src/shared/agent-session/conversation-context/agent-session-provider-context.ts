@@ -4,6 +4,8 @@ export type AgentSessionProviderContextBoundary = {
   operationId: string
   afterFence: number
   clearedAt: number
+  // RA: Retain a bounded carryover for a fresh provider under the same chat.
+  rolloverSummary?: string
 }
 
 export function isAgentSessionProviderContextBoundary(
@@ -23,7 +25,9 @@ export function isAgentSessionProviderContextBoundary(
     'clearedAt' in value &&
     typeof value.clearedAt === 'number' &&
     Number.isSafeInteger(value.clearedAt) &&
-    value.clearedAt >= 0
+    value.clearedAt >= 0 &&
+    (!('rolloverSummary' in value) ||
+      (typeof value.rolloverSummary === 'string' && value.rolloverSummary.length <= 4_000))
   )
 }
 

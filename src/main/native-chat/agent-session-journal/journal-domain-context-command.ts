@@ -92,7 +92,8 @@ function clearJournalDomainContext(
       identity: { provider: 'orca', clientMessageId: `context-clear:${boundary.operationId}` },
       body: {
         kind: 'status',
-        text: 'Context cleared',
+        // RA: Distinguish same-chat rollover from a manual transcript clear.
+        text: boundary.rolloverSummary === undefined ? 'Context cleared' : 'Context renewed',
         presentation: 'context-cleared',
         contextClear: boundary
       },

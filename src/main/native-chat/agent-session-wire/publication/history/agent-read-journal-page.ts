@@ -1,10 +1,11 @@
+// RA: A bot provider rollover leaves its transcript visible.
 import type { AgentReadEntry } from '../../../../../shared/agent-conversations/agent-conversation-contracts'
 import { agentChatEntryOf } from '../../../../../shared/agent-conversations/agent-chat-entries'
 import {
   AGENT_SESSION_HISTORY_MAX_LIMIT,
   type AgentSessionLatestTurn
 } from '../../../../../shared/agent-session/agent-session-wire'
-import { isAgentSessionContextClear } from '../../../../../shared/agent-session/conversation-context/agent-session-context-clear'
+import { isAgentSessionTranscriptClear } from '../../../../../shared/agent-session/conversation-context/agent-session-context-clear'
 import type { AgentJournalRenderItem } from '../../../../../shared/agent-session/journal/agent-session-journal-types'
 import type { AgentStatusState } from '../../../../../shared/agent-status/contracts/agent-status-types'
 import { readAgentJournalTurnOutcome } from '../../../../../shared/agent-session/lifecycle/records/agent-session-turn-record'
@@ -79,7 +80,7 @@ function pageEntries(
       newest ??= item
       omitted ||= entry.shortened === true
     }
-    if (isAgentSessionContextClear(item.body)) {
+    if (isAgentSessionTranscriptClear(item.body)) {
       return shown(omitted)
     }
   }

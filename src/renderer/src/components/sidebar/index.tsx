@@ -48,6 +48,8 @@ import {
 import { useRailPageListFocusRelease } from '@/components/app-rail/rail-page-list-focus-loss'
 import { setWorkspaceListRegionPresent } from '@/components/app-rail/workspace-list-region-presence'
 import { SidebarModalHost } from './SidebarModalHost'
+import { RaSidebarViews } from './RaSidebarViews'
+import { selectAppRailVisible } from '../app-rail/app-rail-layout'
 
 const SidebarBotsSection = lazyWithRetry(() =>
   import('@/components/bots/SidebarBotsSection').then((module) => ({
@@ -206,7 +208,9 @@ function Sidebar({
     useSensor(MouseSensor, { activationConstraint: { distance: 4 } }),
     useSensor(TouchSensor, { activationConstraint: { delay: 200, tolerance: 6 } })
   )
-  const botsShown = sidebarBody !== 'agents' && botsEnabled
+  // RA: The opt-in app rail retains upstream's combined layout.
+  const appRailVisible = useAppStore(selectAppRailVisible)
+  const botsShown = appRailVisible && sidebarBody !== 'agents' && botsEnabled
   // Projects folds only when Bots is shown, so turning bots off always brings the list back.
   const projectsCollapsed = useAppStore(
     (s) => botsShown && s.collapsedGroups.has(PROJECTS_SECTION_GROUP_KEY)
@@ -286,7 +290,7 @@ function Sidebar({
             />
           </SidebarProjectsListSlot>
           {projectsCollapsed ? null : <WslMovedProjectsSection />}
-          {projectsCollapsed ? null : <HiddenProjectsSection />}
+          {appRailVisible && !projectsCollapsed ? <HiddenProjectsSection /> : null}
         </>
       )}
     </React.Fragment>
@@ -320,16 +324,27 @@ function Sidebar({
                 }}
               >
                 <SidebarContentViewport>
-                  {/* The inbox lists only what needs you; workspace search stays with Workspaces. */}
-                  {activityInbox && sidebarBody === 'agents' ? null : <SidebarNav />}
-                  {projectsFirst ? [projectsSection, botsSection] : [botsSection, projectsSection]}
+                  {appRailVisible ? (
+                    <>
+                      {activityInbox && sidebarBody === 'agents' ? null : <SidebarNav />}
+                      {projectsFirst
+                        ? [projectsSection, botsSection]
+                        : [botsSection, projectsSection]}
+                    </>
+                  ) : (
+                    <RaSidebarViews
+                      projects={projectsSection}
+                      onOpenBot={closeWorkspaceBoard}
+                      botsEnabled={botsEnabled}
+                    />
+                  )}
                 </SidebarContentViewport>
                 <SidebarSectionDragOverlay sidebarStyle={leftSidebarStyle} />
               </DndContext>
 
               {/* mt-auto keeps the toolbar at the bottom when both sections are folded and nothing grows. */}
               <div className="relative mt-auto shrink-0">
-                <SetupScriptPromptCard />
+                {appRailVisible ? <SetupScriptPromptCard /> : null}
 
                 <SidebarToolbar
                   workspaceBoardOpen={workspaceBoardOpen}

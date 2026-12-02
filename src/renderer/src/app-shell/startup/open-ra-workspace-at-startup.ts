@@ -98,7 +98,6 @@ export async function openRaWorkspaceAtStartup(isCancelled: () => boolean): Prom
 
   const activation = activateAndRevealWorkspaceWithOutcome(workspace.id, {
     executionHostId: LOCAL_EXECUTION_HOST_ID,
-    runtimeEnvironmentId: null,
     showWorkspaceList: true,
     providesInitialSurface: freshStart === true
   })

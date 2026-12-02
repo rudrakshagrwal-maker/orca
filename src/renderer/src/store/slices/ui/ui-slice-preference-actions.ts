@@ -48,6 +48,10 @@ import { toggleCollapsedGroupSet } from './collapsed-group-toggle'
 export function createUiPreferenceActions(set: UISliceSet, get: UISliceGet): Partial<UISlice> {
   return {
     gitGraphFiltersByWorktree: {},
+    // RA: The segmented sidebar starts on Projects.
+    raSidebarView: 'projects',
+    setRaSidebarView: (view) =>
+      set({ raSidebarView: view, sidebarOpen: true, sidebarBody: 'workspaces' }),
     sidebarBody: 'workspaces',
     setSidebarBody: (body) => set({ sidebarBody: body }),
 
