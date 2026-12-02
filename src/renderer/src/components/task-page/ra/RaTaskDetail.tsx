@@ -114,7 +114,7 @@ export function RaTaskDetail({
       ) : null}
       {task ? (
         <>
-          <DetailSection title={t('ra.tasks.boardFields', 'Board fields')}>
+          <DetailSection title={t('ra.tasks.taskFields', 'Task fields')}>
             <RaTaskMetadataForm id={task.id} goal={row.goal} priority={row.priority} />
           </DetailSection>
           <DetailSection title={t('ra.tasks.notes', 'Notes')}>

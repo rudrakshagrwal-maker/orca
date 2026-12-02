@@ -16,14 +16,13 @@ import { resolveRuntimePath } from '../../../../../shared/file-access/cross-plat
 import {
   TASK_OWNERS,
   raTaskProject,
+  taskDay,
   type OpenTask,
   type RaTasksApi,
   type TaskAction,
   type TaskStartAgent
 } from '../../../../../shared/ra-tasks'
 import { TaskListBands } from '../ListBands'
-import { PaginationBar } from '../PaginationBar'
-import { RailPageViews } from '@/components/rail-page/RailPageToolbar'
 import { raTaskOwner, type RaTaskRow as TaskRow } from './ra-task-list'
 import {
   launchRaTaskAgent,
@@ -39,10 +38,7 @@ import { RaTaskSourcePicker } from './RaTaskSourcePicker'
 import { EMPTY_RA_TASK_FILTERS, RaTaskProviderFilters, RaTaskSearch } from './RaTaskProviderFilters'
 import { raTaskCompanyName } from './ra-task-copy'
 import type { useRaTaskData } from './RaTaskDataProvider'
-import { RaTaskBoard } from './RaTaskBoard'
-import { RA_TASK_BACKLOG_COLUMNS, RA_TASK_FLIGHT_COLUMNS, RaTaskList } from './RaTaskList'
-
-const PAGE_SIZE = 40
+import { RaTaskList } from './RaTaskList'
 
 export function RaTaskPage({
   api,
@@ -56,11 +52,9 @@ export function RaTaskPage({
   const close = useAppStore((state) => state.closeTaskPage)
   const pageData = useAppStore((state) => state.taskPageData)
   const modal = useAppStore((state) => state.activeModal)
-  const [view, setView] = useState<'list' | 'board'>('list')
   const [localFilters, setFilters] = useState(EMPTY_RA_TASK_FILTERS)
   const filters = { ...localFilters, project: model.selectedProject }
   const [query, setQuery] = useState('')
-  const [page, setPage] = useState(0)
   const [selection, setSelection] = useState<string>()
   const [blocking, setBlocking] = useState<OpenTask>()
   const inputRef = useRef<HTMLInputElement>(null)
@@ -75,27 +69,21 @@ export function RaTaskPage({
   const search = query.trim().toLowerCase()
   const matching = rows.filter(
     (row) =>
+      (row.group !== 'done' ||
+        (row.task && 'completedAt' in row.task) ||
+        (row.pane?.finishedAt !== undefined && taskDay(row.pane.finishedAt) === taskDay(now))) &&
       (filters.company === null || row.company === filters.company) &&
       (filters.project === null || raTaskProject(row) === filters.project) &&
       (filters.status === null || row.group === filters.status) &&
       (filters.owner === null || (raTaskOwner(row) ?? '') === filters.owner) &&
       (filters.priority === null || (row.priority ?? '') === filters.priority) &&
       (filters.goal === null || (row.goal ?? '') === filters.goal) &&
+      (filters.tag === null || row.task?.tags?.includes(filters.tag)) &&
       (!search ||
         `${row.title} ${row.task?.id ?? row.dispatch?.taskId ?? ''} ${raTaskCompanyName(row.company, t)} ${raTaskProject(row)} ${row.task?.tags?.join(' ') ?? ''}`
           .toLowerCase()
           .includes(search))
   )
-  const live = RA_TASK_FLIGHT_COLUMNS.flatMap((key) => matching.filter((row) => row.group === key))
-  const backlog = RA_TASK_BACKLOG_COLUMNS.flatMap((key) =>
-    matching.filter((row) => row.group === key)
-  )
-  const totalPages = Math.max(1, Math.ceil(backlog.length / PAGE_SIZE))
-  const currentPage = Math.min(page, totalPages - 1)
-  const visible = [
-    ...live,
-    ...backlog.slice(currentPage * PAGE_SIZE, (currentPage + 1) * PAGE_SIZE)
-  ]
   const selected = rows.find((row) => row.id === selection)
   const root = data.snapshot?.workspaceRoot
   const run = (action: TaskAction) => data.mutate(() => api.run(action))
@@ -242,16 +230,11 @@ export function RaTaskPage({
       <RaTaskRow
         key={row.id}
         row={row}
-        board={view === 'board'}
         now={now}
         selected={selection === row.id}
         pending={!canMutate}
         onOpen={() => setSelection(row.id)}
-        onFocusAgent={
-          row.group !== 'todo' && (row.group !== 'done' || view === 'board')
-            ? focusAgent(row)
-            : undefined
-        }
+        onFocusAgent={row.group !== 'todo' && row.group !== 'done' ? focusAgent(row) : undefined}
         onAction={(action) => void run(action)}
         onStart={(agent) => start(row, agent)}
         onBlock={() => {
@@ -269,26 +252,7 @@ export function RaTaskPage({
       <TaskListBands
         close={close}
         scope={<RaTaskSourcePicker />}
-        views={
-          <RailPageViews
-            label={t('ra.tasks.view', 'Task view')}
-            items={[
-              { value: 'list', label: t('ra.tasks.listView', 'List') },
-              { value: 'board', label: t('ra.tasks.boardView', 'Board') }
-            ]}
-            value={view}
-            onValueChange={setView}
-          />
-        }
-        controls={
-          <RaTaskSearch
-            query={query}
-            onQuery={(value) => {
-              setQuery(value)
-              setPage(0)
-            }}
-          />
-        }
+        controls={<RaTaskSearch query={query} onQuery={setQuery} />}
         notices={
           data.readError || data.actionError || dispatchError ? (
             <>
@@ -314,7 +278,6 @@ export function RaTaskPage({
             onChange={(value) => {
               setFilters(value)
               model.setSelectedProject(value.project)
-              setPage(0)
             }}
           />
           <RaTaskQuickAdd
@@ -340,47 +303,14 @@ export function RaTaskPage({
             <RailPageScroll
               ref={scrollRef}
               tabIndex={0}
-              aria-label={
-                view === 'board'
-                  ? t('ra.tasks.taskBoard', 'Task board')
-                  : t('ra.tasks.taskList', 'Task list')
-              }
+              aria-label={t('ra.tasks.taskList', 'Task list')}
               className={cn(
-                'scrollbar-sleek min-h-0 flex-1 pb-3 outline-none',
-                RAIL_PAGE_GUTTER_X,
-                view === 'board' ? 'overflow-auto' : 'overflow-y-auto'
+                'scrollbar-sleek min-h-0 flex-1 overflow-y-auto pb-3 outline-none',
+                RAIL_PAGE_GUTTER_X
               )}
             >
-              {view === 'board' ? (
-                <>
-                  {emptyText ? (
-                    <p role="status" className="pb-2 text-sm text-muted-foreground">
-                      {emptyText}
-                    </p>
-                  ) : null}
-                  <RaTaskBoard rows={matching} status={filters.status} renderRow={renderRow} />
-                </>
-              ) : (
-                <RaTaskList
-                  rows={matching}
-                  visible={visible}
-                  status={filters.status}
-                  emptyText={emptyText}
-                  renderRow={renderRow}
-                />
-              )}
+              <RaTaskList rows={matching} emptyText={emptyText} renderRow={renderRow} />
             </RailPageScroll>
-            {view === 'list' && totalPages > 1 ? (
-              <PaginationBar
-                currentPage={currentPage}
-                totalPages={totalPages}
-                loadingTarget={null}
-                onPageChange={(next) => {
-                  setPage(next)
-                  scrollRef.current?.scrollTo(0, 0)
-                }}
-              />
-            ) : null}
           </div>
           {selected ? (
             <RaTaskDetail

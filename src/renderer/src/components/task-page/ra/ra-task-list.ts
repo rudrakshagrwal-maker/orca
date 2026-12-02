@@ -46,6 +46,7 @@ export type RaPane = {
   status: RaLiveStatus
   evidence?: RaTaskAgentEvidence
   startedAt: number | null
+  finishedAt?: number
   taskId?: string
   dispatchId?: string
   runId?: string

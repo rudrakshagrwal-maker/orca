@@ -19,7 +19,7 @@ import {
   type TaskStartAgent
 } from '../../../../../shared/ra-tasks'
 import { TaskOwnerIcon, taskAgentName } from './RaTaskQuickAdd'
-import { raTaskOwner, type RaLiveStatus, type RaTaskRow as TaskRow } from './ra-task-list'
+import type { RaLiveStatus, RaTaskRow as TaskRow } from './ra-task-list'
 import { raTaskAttentionName, raTaskCompanyName } from './ra-task-copy'
 
 const STATUS: Record<RaLiveStatus, AgentDotState> = {
@@ -99,7 +99,6 @@ export function RaTaskAgentStatus({
 export function RaTaskRow({
   row,
   now,
-  board = false,
   selected,
   pending,
   onOpen,
@@ -111,7 +110,6 @@ export function RaTaskRow({
 }: {
   row: TaskRow
   now: number
-  board?: boolean
   selected: boolean
   pending: boolean
   onOpen: () => void
@@ -129,10 +127,7 @@ export function RaTaskRow({
   return (
     <li
       className={cn(
-        'group flex min-w-0 gap-1 rounded-md pr-1.5 hover:bg-accent focus-within:bg-accent',
-        board
-          ? 'items-start border border-border bg-card pt-1 text-card-foreground'
-          : 'min-h-10 items-center',
+        'group flex min-h-10 min-w-0 items-center gap-1 rounded-md pr-1.5 hover:bg-accent focus-within:bg-accent',
         selected && 'bg-accent'
       )}
       data-current={selected || undefined}
@@ -140,82 +135,73 @@ export function RaTaskRow({
       <button
         type="button"
         data-ra-task-row={row.id}
-        onClick={board ? onOpen : (onFocusAgent ?? onOpen)}
-        className={cn(
-          'flex min-w-0 flex-1 gap-2 rounded-md px-2 py-2 text-left text-[13px] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring',
-          board ? 'flex-col' : 'items-center'
-        )}
+        onClick={onFocusAgent ?? onOpen}
+        className="flex min-w-0 flex-1 items-center gap-2 rounded-md px-2 py-2 text-left text-[13px] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring"
       >
-        {board ? (
-          <RaTaskBoardCard row={row} />
-        ) : (
-          <>
-            <span className="flex min-w-0 flex-1 flex-col items-start gap-1">
-              <span className="max-w-full truncate" title={row.title}>
-                {row.title}
-              </span>
-              <RaTaskAttentionFlags row={row} />
-              <RaTaskProjectChips row={row} />
-            </span>
-            <Badge variant="referenceLabel" className="h-5 px-1.5 text-2xs">
-              {raTaskCompanyName(row.company, t)}
-            </Badge>
-            {row.untracked ? (
-              <span className="shrink-0 text-xs text-muted-foreground">
-                {t('ra.tasks.untracked', 'Untracked work')}
-              </span>
-            ) : null}
-            {row.priority ? (
-              <span
-                title={row.priority}
-                aria-label={t('ra.tasks.priorityValue', 'Priority: {{priority}}', {
-                  priority: row.priority
-                })}
-              >
-                <Flag className="size-3 text-muted-foreground" />
-              </span>
-            ) : null}
-            {open?.due ? (
-              <span
-                className="hidden shrink-0 font-mono text-xs text-muted-foreground @min-[40rem]/rail-page:inline"
-                title={t('ra.tasks.dueValue', 'Due {{date}}', { date: open.due })}
-              >
-                {open.due}
-              </span>
-            ) : null}
-            {open?.files.length ? (
-              <span
-                className="flex shrink-0 items-center gap-0.5 font-mono text-2xs text-muted-foreground"
-                title={open.files.join('\n')}
-              >
-                <Paperclip className="size-3" />
-                {open.files.length}
-              </span>
-            ) : null}
-            {agent || row.dispatch || row.pane ? (
-              <span
-                className="flex shrink-0 items-center gap-1.5 text-xs text-muted-foreground @min-[40rem]/rail-page:w-28"
-                aria-label={agent ? taskAgentName(agent, t) : undefined}
-              >
-                <RaTaskAgentStatus row={row} showDot={!onFocusAgent} compact />
-              </span>
-            ) : task ? (
-              <span className="text-muted-foreground" title={taskAgentName(task.owner, t)}>
-                <TaskOwnerIcon owner={task.owner} />
-              </span>
-            ) : null}
-            {age ? (
-              <span
-                className="w-9 shrink-0 text-right font-mono text-2xs text-muted-foreground"
-                title={t('ra.tasks.runningTime', 'Time running')}
-              >
-                {age}
-              </span>
-            ) : null}
-          </>
-        )}
+        <span className="flex min-w-0 flex-1 flex-col items-start gap-1">
+          <span className="max-w-full truncate" title={row.title}>
+            {row.title}
+          </span>
+          <RaTaskAttentionFlags row={row} />
+          <RaTaskProjectChips row={row} />
+        </span>
+        <Badge variant="referenceLabel" className="h-5 px-1.5 text-2xs">
+          {raTaskCompanyName(row.company, t)}
+        </Badge>
+        {row.untracked ? (
+          <span className="shrink-0 text-xs text-muted-foreground">
+            {t('ra.tasks.untracked', 'Untracked work')}
+          </span>
+        ) : null}
+        {row.priority ? (
+          <span
+            title={row.priority}
+            aria-label={t('ra.tasks.priorityValue', 'Priority: {{priority}}', {
+              priority: row.priority
+            })}
+          >
+            <Flag className="size-3 text-muted-foreground" />
+          </span>
+        ) : null}
+        {open?.due ? (
+          <span
+            className="hidden shrink-0 font-mono text-xs text-muted-foreground @min-[40rem]/rail-page:inline"
+            title={t('ra.tasks.dueValue', 'Due {{date}}', { date: open.due })}
+          >
+            {open.due}
+          </span>
+        ) : null}
+        {open?.files.length ? (
+          <span
+            className="flex shrink-0 items-center gap-0.5 font-mono text-2xs text-muted-foreground"
+            title={open.files.join('\n')}
+          >
+            <Paperclip className="size-3" />
+            {open.files.length}
+          </span>
+        ) : null}
+        {agent || row.dispatch || row.pane ? (
+          <span
+            className="flex shrink-0 items-center gap-1.5 text-xs text-muted-foreground @min-[40rem]/rail-page:w-28"
+            aria-label={agent ? taskAgentName(agent, t) : undefined}
+          >
+            <RaTaskAgentStatus row={row} showDot={!onFocusAgent} compact />
+          </span>
+        ) : task ? (
+          <span className="text-muted-foreground" title={taskAgentName(task.owner, t)}>
+            <TaskOwnerIcon owner={task.owner} />
+          </span>
+        ) : null}
+        {age ? (
+          <span
+            className="w-9 shrink-0 text-right font-mono text-2xs text-muted-foreground"
+            title={t('ra.tasks.runningTime', 'Time running')}
+          >
+            {age}
+          </span>
+        ) : null}
       </button>
-      {row.untracked && !board ? (
+      {row.untracked ? (
         <Button type="button" variant="ghost" size="xs" disabled={pending} onClick={onMakeTask}>
           <Plus className="size-3" />{' '}
           <span className="sr-only @min-[40rem]/rail-page:not-sr-only">
@@ -223,7 +209,7 @@ export function RaTaskRow({
           </span>
         </Button>
       ) : null}
-      {onFocusAgent && !board ? (
+      {onFocusAgent ? (
         <Button
           type="button"
           variant="ghost"
@@ -253,16 +239,6 @@ export function RaTaskRow({
           <DropdownMenuItem onSelect={onOpen}>
             <ArrowUpRight /> {t('ra.tasks.openDetails', 'Open details')}
           </DropdownMenuItem>
-          {board && onFocusAgent ? (
-            <DropdownMenuItem onSelect={onFocusAgent}>
-              <ArrowUpRight /> {t('ra.tasks.focusLiveAgent', 'Focus agent')}
-            </DropdownMenuItem>
-          ) : null}
-          {board && row.untracked ? (
-            <DropdownMenuItem disabled={pending} onSelect={onMakeTask}>
-              <Plus /> {t('ra.tasks.makeTask', 'Make a task')}
-            </DropdownMenuItem>
-          ) : null}
           {open &&
             open.state !== 'blocked' &&
             !row.pane &&
@@ -338,46 +314,6 @@ export function RaTaskAttentionFlags({ row }: { row: TaskRow }): React.JSX.Eleme
         </Badge>
       ))}
     </span>
-  )
-}
-
-function RaTaskBoardCard({ row }: { row: TaskRow }): React.JSX.Element {
-  const t = useTranslate()
-  const owner = raTaskOwner(row)
-  return (
-    <>
-      <span className="flex w-full min-w-0 items-center gap-1.5 font-mono text-2xs text-muted-foreground">
-        {row.pane || row.dispatch ? (
-          <RaAgentDot status={row.pane?.status ?? row.dispatch?.status ?? 'unknown'} />
-        ) : null}
-        <span className="truncate">
-          {row.task?.id ??
-            row.dispatch?.taskId ??
-            row.pane?.taskId ??
-            t('ra.tasks.untracked', 'Untracked work')}
-        </span>
-      </span>
-      <span className="w-full break-words leading-snug">{row.title}</span>
-      <RaTaskAttentionFlags row={row} />
-      <RaTaskProjectChips row={row} />
-      <span className="flex min-w-0 flex-wrap items-center gap-1">
-        <Badge variant="referenceLabel" className="max-w-full truncate text-2xs">
-          {raTaskCompanyName(row.company, t)}
-        </Badge>
-        {row.priority ? (
-          <Badge variant="outline" className="max-w-full text-2xs">
-            <Flag />
-            <span className="truncate">{row.priority}</span>
-          </Badge>
-        ) : null}
-        {owner ? (
-          <Badge variant="referenceLabel" className="max-w-full text-2xs">
-            <TaskOwnerIcon owner={owner} />
-            <span className="truncate">{taskAgentName(owner, t)}</span>
-          </Badge>
-        ) : null}
-      </span>
-    </>
   )
 }
 

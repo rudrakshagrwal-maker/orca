@@ -356,6 +356,7 @@ export function useRaTaskRows(snapshot: TaskSnapshot | undefined) {
             ),
             status,
             startedAt: link?.startedAt ?? entry.turnStartedAt ?? entry.stateStartedAt,
+            finishedAt: status === 'done' ? entry.stateStartedAt : undefined,
             taskId,
             dispatchId: context?.dispatchId,
             runId: context?.orchestrationRunId,

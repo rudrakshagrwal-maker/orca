@@ -17,7 +17,7 @@ import { raTaskCompanyName, raTaskColumnName } from './ra-task-copy'
 import { taskAgentName } from './RaTaskQuickAdd'
 
 export type RaTaskFilters = Record<
-  'status' | 'priority' | 'company' | 'owner' | 'goal' | 'project',
+  'status' | 'priority' | 'company' | 'owner' | 'goal' | 'project' | 'tag',
   string | null
 >
 export const EMPTY_RA_TASK_FILTERS: RaTaskFilters = {
@@ -26,7 +26,8 @@ export const EMPTY_RA_TASK_FILTERS: RaTaskFilters = {
   company: null,
   owner: null,
   goal: null,
-  project: null
+  project: null,
+  tag: null
 }
 
 export function RaTaskProviderFilters({
@@ -78,6 +79,18 @@ export function RaTaskProviderFilters({
       options: values('owner', raTaskOwner, (value) =>
         value ? taskAgentName(value, t) : t('ra.tasks.noOwner', 'No owner')
       )
+    },
+    {
+      field: 'tag',
+      label: t('ra.tasks.tag', 'Tag'),
+      options: [
+        ...new Set([
+          ...rows.flatMap((row) => row.task?.tags ?? []),
+          ...(filters.tag === null ? [] : [filters.tag])
+        ])
+      ]
+        .sort((a, b) => a.localeCompare(b))
+        .map((tag) => [tag, tag])
     },
     {
       field: 'goal',

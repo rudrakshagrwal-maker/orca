@@ -2,7 +2,7 @@
 import { defineFixture } from '@/component-fixtures/component-fixture'
 import { RaTaskDetail } from './RaTaskDetail'
 import { RaTaskRow } from './RaTaskRow'
-import { RaTaskBoard } from './RaTaskBoard'
+import { RaTaskList } from './RaTaskList'
 import type { RaTaskRow as RaTaskRowData } from './ra-task-list'
 
 const now = Date.parse('2026-12-02T10:30:00Z')
@@ -90,12 +90,11 @@ export const details = defineFixture({
   )
 })
 
-export const board = defineFixture({
-  width: 1280,
+export const groupedList = defineFixture({
+  width: 760,
   render: () => (
-    <div className="scrollbar-sleek overflow-x-auto p-4">
-      <RaTaskBoard
-        status={null}
+    <div className="rail-page-container p-4">
+      <RaTaskList
         rows={(
           [
             {
@@ -110,6 +109,7 @@ export const board = defineFixture({
               ...task,
               id: 'T105',
               group: 'awaiting',
+              project: 'EcoValley',
               title: 'Refresh the landing page',
               attention: ['awaiting-approval', 'awaiting-input']
             },
@@ -138,6 +138,7 @@ export const board = defineFixture({
               ...task,
               id: 'T109',
               group: 'review',
+              project: 'Orca',
               title: 'Fix the dashboard filters',
               attention: ['needs-review']
             },
@@ -156,7 +157,6 @@ export const board = defineFixture({
         renderRow={(row) => (
           <RaTaskRow
             key={row.id}
-            board
             row={row}
             now={now}
             selected={false}
@@ -171,4 +171,17 @@ export const board = defineFixture({
       />
     </div>
   )
+})
+
+export const groupedNarrow = defineFixture({ ...groupedList, width: 390 })
+
+export const collapsedList = defineFixture({
+  ...groupedList,
+  interact: (frame) => {
+    for (const trigger of frame.querySelectorAll<HTMLButtonElement>(
+      '[data-slot="collapsible-trigger"]'
+    )) {
+      trigger.click()
+    }
+  }
 })
