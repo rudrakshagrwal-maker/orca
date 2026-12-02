@@ -35,7 +35,7 @@ vi.mock('../session-search/SessionSearchPanel', async () => {
 })
 afterEach(cleanup)
 
-it('opens Tasks from the sidebar and keeps chat search reachable through its route', async () => {
+it('shows Projects and Files only; Tasks live in the right column (RA 2 Dec); chat search keeps its route', async () => {
   useAppStore.setState({ sidebarView: 'projects' })
   render(
     <SidebarViews>
@@ -43,23 +43,18 @@ it('opens Tasks from the sidebar and keeps chat search reachable through its rou
     </SidebarViews>
   )
   expect(screen.queryByText('Project cards')).not.toBeNull()
-  expect(screen.queryByText('File tree')).toBeNull()
-  expect(screen.queryByText('Chat results')).toBeNull()
-  expect(activateSearch).not.toHaveBeenCalled()
   expect(screen.queryByRole('radio', { name: 'Search' })).toBeNull()
+  expect(screen.queryByRole('radio', { name: 'Tasks' })).toBeNull()
   fireEvent.click(screen.getByRole('radio', { name: 'Files' }))
   expect(screen.queryByText('Project cards')).toBeNull()
   expect(screen.queryByText('File tree')).not.toBeNull()
-  expect(activateSearch).not.toHaveBeenCalled()
-  fireEvent.click(screen.getByRole('radio', { name: 'Tasks' }))
-  await screen.findByText('Shared task list')
-  expect(screen.queryByText('File tree')).toBeNull()
+  act(() => useAppStore.getState().setSidebarView('tasks'))
+  expect(screen.queryByText('Project cards')).not.toBeNull()
+  expect(screen.queryByText('Shared task list')).toBeNull()
   expect(activateSearch).not.toHaveBeenCalled()
   act(() => useAppStore.getState().setSidebarView('search'))
   await waitFor(() => expect(screen.queryByText('Chat results')).not.toBeNull())
-  expect(screen.queryByText('Shared task list')).toBeNull()
   expect(screen.queryByText('Project cards')).toBeNull()
-  expect(screen.queryByText('File tree')).toBeNull()
   expect(activateSearch).toHaveBeenCalledOnce()
   fireEvent.click(screen.getByRole('radio', { name: 'Projects' }))
   expect(screen.queryByText('Chat results')).toBeNull()
