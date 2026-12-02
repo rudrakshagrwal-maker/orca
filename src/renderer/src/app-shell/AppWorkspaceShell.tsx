@@ -107,8 +107,13 @@ export function AppWorkspaceShell(props: { layout: AppChromeLayout }): React.JSX
           {/* Workspace tab groups reach the top; other pages retain the titlebar. */}
           {!layout.leftTitlebarChromeLayout.shouldMount ? (
             <div className="titlebar">
-              <div className="flex items-center shrink-0 mr-2">{titlebarLeftControls}</div>
-              {titlebarMainStrip}
+              {/* RA 2 Dec: Settings has its own Back and close; keep only the window drag strip so nothing floats outside the panels. */}
+              {layout.activeView === 'settings' ? null : (
+                <>
+                  <div className="flex items-center shrink-0 mr-2">{titlebarLeftControls}</div>
+                  {titlebarMainStrip}
+                </>
+              )}
             </div>
           ) : null}
           <div className="workspace-panels flex flex-row flex-1 min-w-0 min-h-0 overflow-hidden">
