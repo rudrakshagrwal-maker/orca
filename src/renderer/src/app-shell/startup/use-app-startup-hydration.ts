@@ -8,6 +8,7 @@ import { useAppStore } from '../../store/index'
 import { reconcileHydratedWorkspaceTabModels } from './reconcile-hydrated-workspace-tab-models'
 import { useStartupActions } from './use-app-startup-actions'
 import { openRaWorkspaceAtStartup } from './open-ra-workspace-at-startup'
+import { awaitAgentStatusStartupSnapshot } from '../../hooks/ipc-events/agent-status/agent-status-startup-snapshot'
 import { waitForNativeChatDraftsAtStartup } from '../../components/native-chat/drafts/native-chat-draft-startup'
 import { WORKTREE_REFRESH_CONCURRENCY } from '../../store/slices/worktrees/listing/worktree-slice-constants'
 import { sweepRestoredCodexPanesForStaleAccounts } from '../../lib/agent-session/accounts/codex/codex-stale-pane-sweep'
@@ -279,6 +280,9 @@ export function useAppStartupHydration(onOnboardingLoaded: (state: OnboardingSta
           )
           await restoreLocalStructuredChatsAtStartup(useAppStore.getState().settings, (restore) =>
             timeRendererStartupStep('project-structured-session-tabs', restore)
+          )
+          await timeRendererStartupStep('agent-status-startup-snapshot', () =>
+            awaitAgentStatusStartupSnapshot()
           )
           if (cancelled) {
             return

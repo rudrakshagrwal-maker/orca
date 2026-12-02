@@ -69,48 +69,65 @@ export abstract class OrcaRuntimeWithAgentSessionResumeOwnership extends OrcaRun
     worktreeId: string,
     tab: RuntimeMobileSessionTerminalTab
   ): Promise<PaneResumeStartup | Record<string, never> | undefined> {
-    const stored = this.getPaneSleepingAgentRecord(worktreeId, tab)
-    const identity = this.readPaneAgentIdentity(makePaneKey(tab.parentTabId, tab.leafId), stored)
+    const paneKey = makePaneKey(tab.parentTabId, tab.leafId)
+    const sleeping = this.findPaneSleepingAgentRecord(worktreeId, tab)
+    const stored = sleeping?.record ?? null
+    const identity = this.readPaneAgentIdentity(paneKey, stored)
     if (identity?.ended || identity?.executionHost === 'shared') {
       return {}
     }
-    const record = stored
-      ? this.isPaneOwnedResumeRecord(stored)
-        ? stored
+    if (stored && !this.isPaneOwnedResumeRecord(stored)) {
+      return undefined
+    }
+    const workspaceSession = this.getWorkspaceSessionForWorktree(worktreeId)
+    const hookRecord =
+      !stored || (stored.agent === 'claude' && !stored.connectionId)
+        ? hookRowPaneResumeRecord({
+            rows: this.getAgentProviderSessionRowsForPaneFn?.(paneKey) ?? [],
+            worktreeId,
+            tab: workspaceSession?.tabsByWorktree?.[worktreeId]?.find(
+              (candidate) => candidate.id === tab.parentTabId
+            )
+          })
         : null
-      : // Resume the hook store's conversation, never replay the pane's original launch.
-        hookRowPaneResumeRecord({
-          rows:
-            this.getAgentProviderSessionRowsForPaneFn?.(makePaneKey(tab.parentTabId, tab.leafId)) ??
-            [],
-          worktreeId,
-          tab: this.getWorkspaceSessionForWorktree(worktreeId)?.tabsByWorktree?.[worktreeId]?.find(
-            (candidate) => candidate.id === tab.parentTabId
-          )
-        })
+    const record =
+      hookRecord &&
+      (!stored ||
+        (hookRecord.agent === 'claude' &&
+          hookRecord.updatedAt >= stored.updatedAt &&
+          !agentProviderSessionsEqual(
+            'claude',
+            hookRecord.providerSession,
+            stored.providerSession
+          )))
+        ? hookRecord
+        : stored
     if (!record) {
       return undefined
     }
     const vetoed = stored ? {} : undefined
     // Records are unspent here; exclude aliases and already-live panes to prevent duplicate transcript writers.
-    const records = this.getWorkspaceSessionForWorktree(worktreeId)?.sleepingAgentSessionsByPaneKey
-    const aliases = this.findPaneSleepingAgentRecord(worktreeId, tab)?.aliases ?? []
+    const records = workspaceSession?.sleepingAgentSessionsByPaneKey
     const sharedWithAnotherPane = Object.entries(records ?? {}).some(
-      ([paneKey, other]) =>
+      ([key, other]) =>
         other !== record &&
-        !aliases.includes(paneKey) &&
+        !sleeping?.aliases.includes(key) &&
         other.agent === record.agent &&
         agentProviderSessionsEqual(record.agent, other.providerSession, record.providerSession)
     )
     // Claim before awaits so holder checks decide for this request.
     const resumeClaim = sharedWithAnotherPane
       ? null
-      : this.agentSessionResumeClaims.claim(record, makePaneKey(tab.parentTabId, tab.leafId))
+      : this.agentSessionResumeClaims.claim(record, paneKey)
     if (!resumeClaim) {
       return vetoed
     }
     // Unresumable here (including a WSL host's Windows-only CLI) restores a plain shell.
-    const resume = await this.preparePaneOwnedResume(worktreeId, record, !stored).catch(() => null)
+    const resume = await this.preparePaneOwnedResume(
+      worktreeId,
+      record,
+      record === hookRecord
+    ).catch(() => null)
     if (!resume) {
       resumeClaim.settleFailure(false)
       return vetoed
@@ -201,6 +218,9 @@ export abstract class OrcaRuntimeWithAgentSessionResumeOwnership extends OrcaRun
     return (this.getAgentProviderSessionRowsForPaneFn?.(record.paneKey) ?? []).some(
       (row) =>
         row.providerSession !== undefined &&
+        (record.agent !== 'claude' ||
+          row.agentType !== 'claude' ||
+          row.receivedAt >= record.updatedAt) &&
         // Judge a hook-read record by the rows it was read from.
         (!fromHookRows || isPaneLocalHookRow(row, record.worktreeId)) &&
         !agentProviderSessionsEqual(record.agent, row.providerSession, record.providerSession)

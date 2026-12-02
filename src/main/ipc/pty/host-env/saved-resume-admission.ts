@@ -6,6 +6,7 @@ import {
   type SleepingAgentSessionRecord
 } from '../../../../shared/agent-session/lifecycle/agent-session-resume'
 import { agentProviderSessionsEqual } from '../../../../shared/agent-session/lifecycle/resume/agent-provider-session-equality'
+import { shouldUseStatusForColdRestore } from '../../../../shared/agent-session/lifecycle/resume/agent-resume-record-from-status'
 import type {
   AgentStatusIpcPayload,
   RefusedPaneResume
@@ -98,13 +99,16 @@ export async function admitColdRestoreReattach(
   const resumes = [
     ...runtime
       .getAgentProviderSessionRows()
+      .filter(
+        (row) =>
+          row.paneKey === paneKey &&
+          !row.structuredHost &&
+          !row.connectionId &&
+          shouldUseStatusForColdRestore({ ...row, updatedAt: row.receivedAt }, saved)
+      )
+      .sort((a, b) => b.receivedAt - a.receivedAt)
       .flatMap((row) =>
-        row.paneKey === paneKey &&
-        row.state !== 'done' &&
-        !row.structuredHost &&
-        !row.connectionId &&
-        row.agentType &&
-        row.providerSession
+        row.agentType && row.providerSession
           ? [{ agent: row.agentType, providerSession: row.providerSession }]
           : []
       ),

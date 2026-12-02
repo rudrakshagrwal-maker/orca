@@ -141,7 +141,12 @@ const block = lazyZodSchema(() =>
   z.discriminatedUnion('type', [
     textBlock.extend({
       contextClear: z
-        .object({ operationId: z.string(), afterFence: z.number(), clearedAt: z.number() })
+        .object({
+          operationId: z.string(),
+          afterFence: z.number(),
+          clearedAt: z.number(),
+          rolloverSummary: z.string().max(4_000).optional()
+        })
         .optional(),
       failure: storedFailureFact.optional(),
       orcaStop: z.object({ cause: z.string(), turnItemId: text }).optional(),
