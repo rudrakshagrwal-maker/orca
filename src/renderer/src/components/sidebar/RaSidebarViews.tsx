@@ -3,7 +3,7 @@ import { openBotTemplates } from '../bots/templates/bot-templates-open'
 import { useCreateBotFromTemplate } from '../bots/templates/use-create-bot-from-template'
 import { botTemplate } from '../../../../shared/bots/bot-templates'
 import { botTemplateWord } from '../../../../shared/bots/bot-template-text'
-// RA: Restore Projects, Files and Tasks, with Bots as the fourth view.
+// RA: Keep the Tasks entry beside Projects, Files and Bots.
 import { Suspense, useState, type ReactNode } from 'react'
 import { useAppStore } from '@/store'
 import { useTranslate } from '@/i18n/use-translate'
@@ -15,7 +15,6 @@ import SidebarNav from './chrome/SidebarNav'
 import { RaBotsBadge, RaBotsNeedsYou } from './ra-bots-needs-you'
 
 const Files = lazyWithRetry(() => import('../right-sidebar/file-explorer/panel/FileExplorer'))
-const Tasks = lazyWithRetry(() => import('./tasks/SidebarTasks'))
 const Bots = lazyWithRetry(() =>
   import('../bots/SidebarBotsSection').then(({ SidebarBotsSection }) => ({
     default: SidebarBotsSection
@@ -34,12 +33,14 @@ export function RaSidebarViews({
   const t = useTranslate()
   const view = useAppStore((s) => s.raSidebarView)
   const setView = useAppStore((s) => s.setRaSidebarView)
+  const openTaskPage = useAppStore((s) => s.openTaskPage)
+  const tasksActive = useAppStore((s) => s.activeView === 'tasks')
   const active = view === 'bots' && !botsEnabled ? 'projects' : view
   const [filesHeight, setFilesHeight] = useState<number | null>(null)
   return (
     <>
       <div className="shrink-0 px-2 py-2">
-        <div className="rounded-md bg-muted p-0.5">
+        <div className="flex items-center gap-0.5 rounded-md bg-muted p-0.5">
           <ToggleGroup
             variant="segmented"
             size="xs"
@@ -47,26 +48,18 @@ export function RaSidebarViews({
             spacing={1}
             value={active}
             onValueChange={(value) => {
-              if (
-                value === 'projects' ||
-                value === 'files' ||
-                value === 'tasks' ||
-                value === 'bots'
-              ) {
+              if (value === 'projects' || value === 'files' || value === 'bots') {
                 setView(value)
               }
             }}
             aria-label={t('sidebar.view', 'Sidebar view')}
-            className="h-6 w-full"
+            className="h-6 min-w-0 flex-1"
           >
             <ToggleGroupItem value="projects" className="min-w-0 flex-1">
               {t('dashboard.sidebar.projects', 'Projects')}
             </ToggleGroupItem>
             <ToggleGroupItem value="files" className="min-w-0 flex-1">
               {t('sidebar.files', 'Files')}
-            </ToggleGroupItem>
-            <ToggleGroupItem value="tasks" className="min-w-0 flex-1">
-              {t('ra.sidebar.tasks', 'Tasks')}
             </ToggleGroupItem>
             {botsEnabled ? (
               <ToggleGroupItem value="bots" className="min-w-0 flex-1 gap-1">
@@ -75,14 +68,22 @@ export function RaSidebarViews({
               </ToggleGroupItem>
             ) : null}
           </ToggleGroup>
+          <Button
+            type="button"
+            variant="ghost"
+            size="xs"
+            className="h-6 shrink-0 aria-[current=page]:bg-accent"
+            aria-current={tasksActive ? 'page' : undefined}
+            onClick={() => openTaskPage()}
+          >
+            {t('ra.sidebar.tasks', 'Tasks')}
+          </Button>
         </div>
       </div>
       <SidebarNav compact />
       {botsEnabled ? <RaBotsNeedsYou visible={active === 'bots'} /> : null}
       <Suspense fallback={null}>
-        {active === 'tasks' ? (
-          <Tasks />
-        ) : active === 'bots' ? (
+        {active === 'bots' ? (
           <>
             <QuickBotTemplate />
             <Bots onOpenBot={onOpenBot} />

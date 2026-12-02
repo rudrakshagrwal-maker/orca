@@ -1,23 +1,29 @@
 // RA: Restore the shared Tasks workflow from ra-final.
 import { z } from 'zod'
 import { TASK_COMPANIES, TASK_OWNERS, type CompletedTask } from '../../shared/ra-tasks'
+import { lazyZodSchema } from '../../shared/schema/lazy-zod-schema'
 
-const identity = z.object({
-  id: z.string().regex(/^T[0-9]{3,}$/),
-  company: z.enum(TASK_COMPANIES),
-  task: z.string().min(1),
-  owner: z.enum(TASK_OWNERS)
-})
+const identity = lazyZodSchema(() =>
+  z.object({
+    id: z.string().regex(/^T[0-9]{3,}$/),
+    company: z.enum(TASK_COMPANIES),
+    task: z.string().min(1),
+    owner: z.enum([...TASK_OWNERS, 'any'])
+  })
+)
 
-const taskFields = identity.extend({
-  blocked_on: z.string(),
-  due: z.string(),
-  added: z.iso.date(),
-  files: z.array(z.string())
-})
-const openTask = taskFields.extend({ state: z.enum(['doing', 'todo', 'blocked']) })
-const changedTask = taskFields.extend({ state: z.enum(['doing', 'todo', 'blocked', 'done']) })
-const cliError = z.object({ error: z.string().min(1) })
+const taskFields = lazyZodSchema(() =>
+  identity.extend({
+    blocked_on: z.string(),
+    due: z.string(),
+    added: z.iso.date(),
+    files: z.array(z.string()),
+    notes: z.string().optional(),
+    priority: z.string().optional(),
+    startedAt: z.iso.datetime({ offset: true }).optional()
+  })
+)
+const cliError = lazyZodSchema(() => z.object({ error: z.string().min(1) }))
 
 export function parseTaskCliOutput<T>(
   stdout: string,
@@ -41,8 +47,12 @@ export function parseTaskCliOutput<T>(
   return result.data
 }
 
-export const taskListOutput = z.array(openTask)
-export const taskActionOutput = changedTask
+export const taskListOutput = lazyZodSchema(() =>
+  z.array(taskFields.extend({ state: z.enum(['doing', 'todo', 'blocked']) }))
+)
+export const taskActionOutput = lazyZodSchema(() =>
+  taskFields.extend({ state: z.enum(['doing', 'todo', 'blocked', 'done']) })
+)
 
 export function parseTaskCompletionLog(log: string): CompletedTask[] {
   const completed: CompletedTask[] = []
@@ -51,8 +61,11 @@ export function parseTaskCompletionLog(log: string): CompletedTask[] {
       /^(\d{2}:\d{2}:\d{2}) · STATE · (T\d{3,}) done · \[([^/]+)\/([^\]]+)\] (.+)$/.exec(line)
     if (entry) {
       const [, completedAt, id, company, owner, task] = entry
-      completed.push({ ...identity.parse({ id, company, owner, task }), completedAt })
+      const parsed = identity.safeParse({ id, company, owner, task })
+      if (parsed.success) {
+        completed.push({ ...parsed.data, completedAt })
+      }
     }
   }
-  return completed.reverse()
+  return completed.toReversed()
 }

@@ -96,7 +96,10 @@ export function useTaskPageStoreBindings() {
     persistedUIReady,
     taskResumeState,
     setTaskResumeState,
-    pageData,
+    pageData: {
+      ...pageData,
+      taskSource: pageData.taskSource === 'ra' ? undefined : pageData.taskSource
+    },
     openTaskPage,
     closeTaskPage,
     activeModal,

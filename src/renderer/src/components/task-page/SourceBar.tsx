@@ -2,7 +2,7 @@ import type { TaskPageComposerActionsModel } from './use-task-page-composer-acti
 import { Tooltip, TooltipTrigger, TooltipContent } from '@/components/ui/tooltip'
 import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
-import { ExternalLink } from 'lucide-react'
+import { ExternalLink, ListChecks } from 'lucide-react'
 import { toast } from 'sonner'
 import { cn } from '@/lib/class-names'
 import { LinearScopeSelector } from '@/components/task-page/source-selection/linear-scope-selector'
@@ -14,6 +14,79 @@ import {
   SelectItem
 } from '@/components/ui/select'
 import { openAppHttpLink } from '@/lib/browser/navigation/app-http-link-open'
+import type { TaskPageSource } from '../../../../shared/work-items/task-providers'
+
+export function TaskSourceButtons({ children }: { children: React.ReactNode }): React.JSX.Element {
+  return (
+    <div
+      className="flex shrink-0 items-center rounded-md border border-border p-0.5"
+      data-contextual-tour-target="tasks-source-filters"
+    >
+      {children}
+    </div>
+  )
+}
+
+export function TaskSourceButton({
+  source,
+  label,
+  active,
+  disabled,
+  onClick,
+  children
+}: {
+  source: TaskPageSource
+  label: string
+  active: boolean
+  disabled?: boolean
+  onClick: () => void
+  children: React.ReactNode
+}): React.JSX.Element {
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <button
+          type="button"
+          disabled={disabled}
+          onClick={onClick}
+          data-task-source={source}
+          aria-label={label}
+          aria-pressed={active}
+          className={cn(
+            'flex h-6 min-w-6 items-center justify-center gap-1.5 rounded-sm px-1 text-xs transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+            active
+              ? 'bg-muted text-foreground'
+              : 'text-muted-foreground hover:bg-accent hover:text-foreground',
+            disabled && 'cursor-not-allowed opacity-55'
+          )}
+        >
+          {children}
+        </button>
+      </TooltipTrigger>
+      <TooltipContent side="bottom" sideOffset={6}>
+        {label}
+      </TooltipContent>
+    </Tooltip>
+  )
+}
+
+export function RaTaskSourceButton({
+  active,
+  onClick
+}: {
+  active: boolean
+  onClick: () => void
+}): React.JSX.Element {
+  const t = useTranslate()
+  const label = t('ra.tasks.source', 'RA Tasks')
+  return (
+    <TaskSourceButton source="ra" label={label} active={active} onClick={onClick}>
+      <ListChecks className="size-3.5" />
+      <span className="px-0.5">{label}</span>
+    </TaskSourceButton>
+  )
+}
+
 export function TaskPageSourceBar({
   model
 }: {
@@ -51,65 +124,51 @@ export function TaskPageSourceBar({
   } = model
   return (
     <>
-      <div
-        className="flex shrink-0 items-center rounded-md border border-border p-0.5"
-        data-contextual-tour-target="tasks-source-filters"
-      >
+      <TaskSourceButtons>
+        {window.api?.raTasks ? (
+          <RaTaskSourceButton
+            active={false}
+            onClick={() => openTaskPage({ taskSource: 'ra' }, { recordTasksInteraction: false })}
+          />
+        ) : null}
         {visibleSourceOptions.map((source) => {
           const active = taskSource === source.id
           const sourceAvailabilityNotice = taskSourceAvailabilityNoticeByProvider[source.id] ?? null
           const sourceDisabled = source.disabled || sourceAvailabilityNotice?.blocking
           return (
-            <Tooltip key={source.id}>
-              <TooltipTrigger asChild>
-                <button
-                  type="button"
-                  disabled={sourceDisabled}
-                  onClick={() => {
-                    if (sourceAvailabilityNotice?.blocking) {
-                      return
-                    }
-                    taskSourceManuallyChangedRef.current = true
-                    openTaskPage(
-                      {
-                        taskSource: source.id
-                      },
-                      {
-                        recordTasksInteraction: false
-                      }
-                    )
-                    void updateSettings({
-                      defaultTaskSource: source.id
-                    }).catch(() => {
-                      toast.error(
-                        t(
-                          'auto.components.TaskPage.609532fae7',
-                          'Failed to save default task source.'
-                        )
-                      )
-                    })
-                  }}
-                  data-task-source={source.id}
-                  aria-label={sourceAvailabilityNotice?.label ?? source.label}
-                  aria-pressed={active}
-                  className={cn(
-                    'flex size-6 items-center justify-center rounded-sm transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                    active
-                      ? 'bg-muted text-foreground'
-                      : 'text-muted-foreground hover:bg-accent hover:text-foreground',
-                    sourceDisabled && 'cursor-not-allowed opacity-55'
-                  )}
-                >
-                  <source.Icon className="size-3.5" />
-                </button>
-              </TooltipTrigger>
-              <TooltipContent side="bottom" sideOffset={6}>
-                {sourceAvailabilityNotice?.label ?? source.label}
-              </TooltipContent>
-            </Tooltip>
+            <TaskSourceButton
+              key={source.id}
+              source={source.id}
+              label={sourceAvailabilityNotice?.label ?? source.label}
+              active={active}
+              disabled={sourceDisabled}
+              onClick={() => {
+                if (sourceAvailabilityNotice?.blocking) {
+                  return
+                }
+                taskSourceManuallyChangedRef.current = true
+                openTaskPage(
+                  {
+                    taskSource: source.id
+                  },
+                  {
+                    recordTasksInteraction: false
+                  }
+                )
+                void updateSettings({
+                  defaultTaskSource: source.id
+                }).catch(() => {
+                  toast.error(
+                    t('auto.components.TaskPage.609532fae7', 'Failed to save default task source.')
+                  )
+                })
+              }}
+            >
+              <source.Icon className="size-3.5" />
+            </TaskSourceButton>
           )
         })}
-      </div>
+      </TaskSourceButtons>
       {taskSource === 'linear' && linearConnected ? (
         <div className="flex min-w-0 items-center gap-1.5" title={taskSourceContextSummary.title}>
           <LinearScopeSelector

@@ -185,11 +185,13 @@ export function runRaAgentCommand(action: RACmd | 'ra.botTemplates'): void {
       state.closeSettingsPage()
     }
     useAppStore.getState().showAiVaultSearch()
-  } else if (action === 'ra.bots' || action === 'ra.tasks') {
+  } else if (action === 'ra.tasks') {
+    state.openTaskPage()
+  } else if (action === 'ra.bots') {
     if (state.activeView === 'settings') {
       state.closeSettingsPage()
     }
-    state.setRaSidebarView(action === 'ra.bots' ? 'bots' : 'tasks')
+    state.setRaSidebarView('bots')
   } else if (action === 'ra.botTemplates') {
     openBotTemplates()
   } else {

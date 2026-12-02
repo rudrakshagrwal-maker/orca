@@ -4,12 +4,33 @@ export const TASK_OWNERS = ['claude', 'codex', 'agy', 'RA', 'box'] as const
 
 export type TaskCompany = (typeof TASK_COMPANIES)[number]
 export type TaskOwner = (typeof TASK_OWNERS)[number]
+export type TaskAssignee = TaskOwner | 'any'
+export const TASK_START_AGENTS = ['codex', 'claude', 'agy'] as const
+export type TaskStartAgent = (typeof TASK_START_AGENTS)[number]
+
+export const TASK_COMPANY_NAMES: Record<TaskCompany, string> = {
+  SAFURE: 'SAFURE',
+  EV: 'EcoValley',
+  A2Z: 'A2Z',
+  SIDE: 'Side projects',
+  SETUP: 'Tools'
+}
+
+export const TASK_PROJECT_PATHS: Record<TaskCompany, string> = {
+  SAFURE: 'Projects/SAFURE',
+  EV: 'Projects/EcoValley',
+  A2Z: 'Projects/A2Z Livestock',
+  SIDE: 'Projects/Side-Projects',
+  SETUP: '.'
+}
+
+export type TaskProjectPaths = Partial<Record<TaskCompany, string>>
 
 type TaskIdentity = {
   id: string
   company: TaskCompany
   task: string
-  owner: TaskOwner
+  owner: TaskAssignee
 }
 
 export type OpenTask = TaskIdentity & {
@@ -18,20 +39,29 @@ export type OpenTask = TaskIdentity & {
   due: string
   added: string
   files: string[]
+  notes?: string
+  priority?: string
+  startedAt?: string
 }
 
 export type CompletedTask = TaskIdentity & { completedAt: string }
 
-export type TaskSnapshot = { open: OpenTask[]; completed: CompletedTask[] }
+export type TaskSnapshot = {
+  open: OpenTask[]
+  completed: CompletedTask[]
+  workspaceRoot: string
+}
+
+export type ChangedTask = Omit<OpenTask, 'state'> & { state: OpenTask['state'] | 'done' }
 
 export type TaskAction =
-  | { command: 'add'; company: TaskCompany; owner: TaskOwner; task: string }
+  | { command: 'add'; company: TaskCompany; owner: TaskAssignee; task: string; inFlight?: true }
   | { command: 'block'; id: string; reason: string }
   | { command: 'start' | 'done' | 'release' | 'unblock'; id: string }
 
 export type RaTasksApi = {
   getSnapshot: () => Promise<TaskSnapshot>
-  run: (action: TaskAction) => Promise<void>
+  run: (action: TaskAction) => Promise<ChangedTask>
   onChanged: (callback: () => void) => () => void
 }
 

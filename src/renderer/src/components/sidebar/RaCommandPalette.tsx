@@ -84,6 +84,18 @@ function Palette(): React.JSX.Element {
       label: t('ra.commands.tasks', 'Show Tasks'),
       run: () => runRaAgentCommand('ra.tasks')
     },
+    ...(window.api?.raTasks
+      ? [
+          {
+            id: null,
+            label: t('ra.tasks.quickAdd', 'Add a task'),
+            run: () => {
+              close()
+              useAppStore.getState().openTaskPage({ taskSource: 'ra', raQuickAdd: true })
+            }
+          }
+        ]
+      : []),
     ...(botsEnabled
       ? [
           {

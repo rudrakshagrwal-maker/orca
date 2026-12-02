@@ -5,8 +5,8 @@ import { access, readFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { runProcess } from '@orca/process-host'
-import { z } from 'zod'
-import { TASK_COMPANIES, TASK_OWNERS, taskDay, type TaskSnapshot } from '../../shared/ra-tasks'
+import type { z } from 'zod'
+import { taskDay, type TaskSnapshot } from '../../shared/ra-tasks'
 import { isTrustedUIRenderer, sendToTrustedUIRenderer } from './ui'
 import {
   parseTaskCliOutput,
@@ -15,36 +15,12 @@ import {
   taskListOutput
 } from './ra-task-cli-output'
 import { watchRaTaskFile } from './ra-task-file-watch'
+import { raTaskCliArgs } from './ra-task-cli-action'
 
 const tasksDirectory = join(homedir(), 'Documents', 'Obsidian Vault', 'Claude')
 const taskStore = join(tasksDirectory, 'Tasks.md')
-const taskScript = join(
-  homedir(),
-  'Documents',
-  'Workspace',
-  'Projects',
-  'Agents',
-  'tasks',
-  'tasks.py'
-)
-
-const taskId = z.string().regex(/^T[0-9]{3,}$/)
-const line = z
-  .string()
-  .trim()
-  .min(1)
-  .max(8_000)
-  .regex(/^[^\r\n\u0000]+$/)
-const taskAction = z.discriminatedUnion('command', [
-  z.object({
-    command: z.literal('add'),
-    company: z.enum(TASK_COMPANIES),
-    owner: z.enum(TASK_OWNERS),
-    task: line
-  }),
-  z.object({ command: z.literal('block'), id: taskId, reason: line }),
-  z.object({ command: z.enum(['start', 'done', 'release', 'unblock']), id: taskId })
-])
+const workspaceRoot = join(homedir(), 'Documents', 'Workspace')
+const taskScript = join(workspaceRoot, 'Projects', 'Agents', 'tasks', 'tasks.py')
 
 function requireTaskWindow(event: IpcMainInvokeEvent): void {
   if (
@@ -96,7 +72,7 @@ async function readTasks(): Promise<TaskSnapshot> {
   })
   const completed = parseTaskCompletionLog(log)
   const completedIds = new Set(completed.map((task) => task.id))
-  return { open: open.filter((task) => !completedIds.has(task.id)), completed }
+  return { open: open.filter((task) => !completedIds.has(task.id)), completed, workspaceRoot }
 }
 
 export function registerRaTaskHandlers(): void {
@@ -109,17 +85,6 @@ export function registerRaTaskHandlers(): void {
   })
   ipcMain.handle('raTasks:run', async (event, raw: unknown) => {
     requireTaskWindow(event)
-    const parsed = taskAction.safeParse(raw)
-    if (!parsed.success) {
-      throw new Error('Enter a valid task action and keep task text on one line.')
-    }
-    const action = parsed.data
-    if (action.command === 'add') {
-      await runTaskCli(['add', '--', action.company, action.owner, action.task], taskActionOutput)
-    } else if (action.command === 'block') {
-      await runTaskCli(['block', '--', action.id, action.reason], taskActionOutput)
-    } else {
-      await runTaskCli([action.command, action.id], taskActionOutput)
-    }
+    return runTaskCli(raTaskCliArgs(raw), taskActionOutput)
   })
 }

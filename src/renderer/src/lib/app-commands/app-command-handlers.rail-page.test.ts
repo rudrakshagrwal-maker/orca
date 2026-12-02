@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { afterEach, beforeEach, expect, it } from 'vitest'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { useAppStore } from '@/store/index'
 import type { AppState } from '@/store/types'
 import { TOGGLE_WORKSPACE_BOARD_EVENT } from '@/components/sidebar/workspace-board/surface/useWorkspaceBoardPanel'
@@ -60,7 +60,25 @@ beforeEach(() => {
   useAppStore.setState(initial, true)
 })
 afterEach(() => {
+  vi.unstubAllGlobals()
   useAppStore.setState(initial, true)
+})
+
+it('the Tasks shortcut opens the main RA Tasks surface without switching the sidebar', () => {
+  setUp(false, true)
+  vi.stubGlobal('api', {
+    ...window.api,
+    raTasks: { getSnapshot: vi.fn(), run: vi.fn(), onChanged: vi.fn() }
+  })
+  useAppStore.getState().setRaSidebarView('files')
+
+  expect(handlers().get('ra.tasks')?.()).toBe(true)
+  expect(useAppStore.getState()).toMatchObject({
+    activeView: 'tasks',
+    previousViewBeforeTasks: 'terminal',
+    taskPageData: { taskSource: 'ra' },
+    raSidebarView: 'files'
+  })
 })
 
 it('on a rail page the list commands return to Workspaces with the list showing before acting', () => {

@@ -33,6 +33,16 @@ export function createUiTaskActions(set: UISliceSet, get: UISliceGet): Partial<U
     githubTaskDrawerWorkItem: null,
     newWorkspaceDraft: null,
     openTaskPage: (data = {}, options = {}) => {
+      if (
+        !data.taskSource &&
+        !data.openGitHubWorkItem &&
+        !data.openGitLabWorkItem &&
+        !data.openLinearIssue &&
+        !data.openJiraIssue &&
+        window.api?.raTasks
+      ) {
+        data = { ...data, taskSource: 'ra' }
+      }
       if (options.recordTasksInteraction !== false) {
         const wasTasksPreviouslyInteracted = hasFeatureInteraction(
           get().featureInteractions,
@@ -105,6 +115,9 @@ export function createUiTaskActions(set: UISliceSet, get: UISliceGet): Partial<U
           state.activeView === 'tasks' ? state.previousViewBeforeTasks : state.activeView,
         taskPageData: data
       }))
+      if (data.taskSource === 'ra') {
+        return
+      }
       // Warm work-item SWR cache during first render so the page effect joins it (~300–800ms saved).
       const state = get()
       const preferredVisibleTaskProviders = normalizeVisibleTaskProviders(

@@ -40,8 +40,20 @@ import { useTaskPageLinearCollectionEffects } from './linear/projects/use-task-p
 import { useTaskPageJiraListEffects } from './jira/listing/use-task-page-jira-list-effects'
 import { useTaskPageComposerActions } from './use-task-page-composer-actions'
 import { TaskPageSurface } from './Surface'
+import { useAppStore } from '@/store'
+import { RaTaskPage } from './ra/RaTaskPage'
 
 export default function TaskPage(): React.JSX.Element {
+  const pageData = useAppStore((state) => state.taskPageData)
+  const api = window.api?.raTasks
+  return api && (pageData.taskSource === 'ra' || !pageData.taskSource) ? (
+    <RaTaskPage api={api} />
+  ) : (
+    <ProviderTaskPage />
+  )
+}
+
+function ProviderTaskPage(): React.JSX.Element {
   const stage1 = useTaskPageStoreBindings()
   const stage2 = useTaskPageRepoSelection(stage1)
   const stage3 = useTaskPageRuntimeHosts(stage2)
