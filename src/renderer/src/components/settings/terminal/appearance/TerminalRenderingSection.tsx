@@ -7,6 +7,8 @@ import {
 import { SearchableSetting } from '../../section-layout/SearchableSetting'
 import { TerminalContrastSetting } from './TerminalContrastSetting'
 import { useTranslate } from '@/i18n/use-translate'
+import { getShortcutPlatform } from '@/lib/keyboard/shortcut-platform'
+import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
 import { resolveTerminalInlineImagesEnabled } from '../../../../../../shared/terminal/images/terminal-inline-images-settings'
 import { resolveTerminalBoldBrightColors } from '@/lib/pane-manager/pane-terminal-options'
 import { getTerminalBoldBrightSearchEntry } from './terminal-typography-search'
@@ -92,6 +94,17 @@ export function TerminalRenderingSection({
       </SearchableSetting>
 
       <TerminalContrastSetting settings={settings} updateSettings={updateSettings} />
+
+      {getShortcutPlatform() === 'win32' && !isWebClientLocation() && (
+        <SettingsSwitchRow
+          label="Fresh start on launch"
+          description="Close previous unpinned tabs in local Git workspaces and open a new Claude terminal."
+          checked={settings.freshStartOnLaunch !== false}
+          onChange={() =>
+            updateSettings({ freshStartOnLaunch: settings.freshStartOnLaunch === false })
+          }
+        />
+      )}
 
       <SearchableSetting {...boldBright} className="py-2">
         <SettingsSwitchRow

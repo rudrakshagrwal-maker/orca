@@ -108,6 +108,8 @@ export type GlobalSettings = GlobalSettingsBase & {
   /** One-shot migration guard for moving inherited TUI wheel reports from 3 to 1. */
   terminalTuiScrollSensitivityDefaultedToOne?: boolean
   /** auto tries WebGL with DOM fallback for risk/unsupported hosts; on always tries WebGL; off uses DOM. */
+  // RA: Start each desktop launch with a new Claude terminal.
+  freshStartOnLaunch?: boolean
   terminalGpuAcceleration: 'auto' | 'on' | 'off'
   /** auto enables @xterm/addon-ligatures only for known ligature fonts (Fira Code, JetBrains Mono, Cascadia).
    * Explicit on/off survives font changes. */

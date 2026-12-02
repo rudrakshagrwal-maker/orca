@@ -41,6 +41,7 @@ export type WorkspaceTabCommand =
       type: 'close'
       target?: WorkspaceTabTarget
       context?: KeybindingContext
+      preservePinned?: boolean
       skipEmptyCheck?: boolean
       bulk?: boolean
       floatingPanelGuestOwned?: boolean
@@ -210,7 +211,8 @@ export function dispatchWorkspaceTabCommand(command: WorkspaceTabCommand): boole
       worktreeId: target.worktreeId,
       groupTabs: state.unifiedTabsByWorktree[target.worktreeId] ?? []
     })
-    if ((command.bulk || command.skipEmptyCheck) && tab.isPinned) {
+    // RA: A tab-close shortcut protects pins and still closes the last unpinned tab.
+    if ((command.preservePinned || command.bulk || command.skipEmptyCheck) && tab.isPinned) {
       return true
     }
     const unsentNotes = tab.contentType === 'browser' && hasUnsentBrowserNotes(state, tab.entityId)

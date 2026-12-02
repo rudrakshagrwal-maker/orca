@@ -1,3 +1,4 @@
+import { flushSync } from 'react-dom'
 import {
   ContextMenuItem,
   ContextMenuSeparator,
@@ -36,7 +37,8 @@ export function TerminalTabSplitMenuSection({
   const t = useTranslate()
   const splitActiveTerminalPane = (direction: 'vertical' | 'horizontal'): void => {
     if (!isActive) {
-      onActivate(tabId)
+      // RA: Commit activation so the idle terminal attaches its split listener.
+      flushSync(() => onActivate(tabId))
     }
     requestActiveTerminalPaneSplit({ tabId, direction })
   }

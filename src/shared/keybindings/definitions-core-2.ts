@@ -245,7 +245,8 @@ export const KEYBINDING_DEFINITION_CORE_2: readonly KeybindingDefinition[] = [
     defaultBindings: {
       darwin: ['Ctrl+1'],
       linux: ['Alt+1'],
-      win32: ['Alt+1']
+      // RA: Match Chrome's tab selection on Windows.
+      win32: ['Ctrl+1']
     }
   },
   {

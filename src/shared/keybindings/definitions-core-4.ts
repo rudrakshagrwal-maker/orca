@@ -1,9 +1,23 @@
 import type { KeybindingDefinition } from './types'
 import { platformBindings } from './definitions-support'
 
+// RA: Declare directional focus separately so it uses the normal shortcut policy.
+const DIRECTIONAL_PANE_BINDINGS = (['Left', 'Right', 'Up', 'Down'] as const).map(
+  (direction): KeybindingDefinition => ({
+    id: `terminal.focusPane${direction}`,
+    title: `Focus pane ${direction.toLowerCase()}`,
+    group: 'Terminal Panes',
+    scope: 'terminal',
+    searchKeywords: ['shortcut', 'pane', 'focus', direction.toLowerCase()],
+    defaultBindings: platformBindings([`Mod+Arrow${direction}`]),
+    allowInTerminal: true
+  })
+)
+
 const WINDOWS_LINUX_TOGGLE_BINDINGS = ['Mod+Shift+F11', 'Mod+Shift+J']
 
 export const KEYBINDING_DEFINITION_CORE_4: readonly KeybindingDefinition[] = [
+  ...DIRECTIONAL_PANE_BINDINGS,
   {
     id: 'terminal.focusPreviousPane',
     title: 'Focus previous pane',

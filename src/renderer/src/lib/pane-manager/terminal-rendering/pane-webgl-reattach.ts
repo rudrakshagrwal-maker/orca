@@ -1,5 +1,10 @@
 import type { ManagedPaneInternal } from '../pane-manager-types'
-import { attachWebgl, clearTerminalWebglAttachBackoff, disposeWebgl } from './pane-webgl-renderer'
+import {
+  attachWebgl,
+  clearTerminalWebglAttachBackoff,
+  disposeWebgl,
+  recoverLostPaneWebglContext
+} from './pane-webgl-renderer'
 import { canRetryPaneWebglAfterContextLoss } from './pane-webgl-context-loss-policy'
 import {
   setTerminalWebglAtlasRebuilder,
@@ -27,7 +32,13 @@ export function clearPaneWebglContextLossForRetry(pane: ManagedPaneInternal): bo
 }
 
 export function reattachWebglIfNeeded(pane: ManagedPaneInternal): void {
-  if (pane.gpuRenderingEnabled && !pane.webglAddon && clearPaneWebglContextLossForRetry(pane)) {
+  if (pane.webglAddon) {
+    recoverLostPaneWebglContext(pane)
+  } else if (
+    pane.gpuRenderingEnabled &&
+    !pane.webglAttachmentDeferred &&
+    clearPaneWebglContextLossForRetry(pane)
+  ) {
     attachWebgl(pane)
   }
 }
@@ -47,6 +58,9 @@ export function rebuildAttachedWebgl(pane: ManagedPaneInternal): void {
     return
   }
   pane.webglRebuildDeferred = false
+  if (recoverLostPaneWebglContext(pane)) {
+    return
+  }
   disposeWebgl(pane)
   reattachDetachedWebgl(pane)
 }
@@ -75,6 +89,9 @@ function detachPanesWebgl(
   const reattach: ManagedPaneInternal[] = []
   for (const pane of panes) {
     if (!pane.webglAddon || pane.webglDisabledAfterContextLoss) {
+      continue
+    }
+    if (recoverLostPaneWebglContext(pane)) {
       continue
     }
     disposeWebgl(pane)

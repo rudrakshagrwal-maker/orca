@@ -74,6 +74,7 @@ export const appApi = {
     ipcRenderer.invoke('app:awaitGitEnvironmentStartupBarrier'),
   prepareTerminalStartupRestoration: (): Promise<void> =>
     ipcRenderer.invoke('app:prepareTerminalStartupRestoration'),
+  claimFreshStartOnLaunch: (): Promise<boolean> => ipcRenderer.invoke('app:claimFreshStartOnLaunch'),
   holdsStructuredAgentSessions: (): Promise<boolean> =>
     ipcRenderer.invoke('app:holdsStructuredAgentSessions'),
   onStructuredAgentSessionsHeldChanged: (callback: (held: boolean) => void): (() => void) => {

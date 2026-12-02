@@ -108,6 +108,14 @@ export class RuntimeRpcLifecycle extends RuntimeRpcWebSocketDispatch {
     const activeTransports: RpcTransport[] = [socketTransport]
     const transportsMeta: RuntimeTransportMetadata[] = [transportMeta]
 
+    // RA: The local CLI needs the installation ID even when mobile sharing is off.
+    try {
+      this.hostDescriptor = await loadHostDescriptor(this.userDataPath)
+    } catch (error) {
+      await socketTransport.stop().catch(() => {})
+      throw error
+    }
+
     // Per-device tokens/E2EE avoid React Native's inability to pin self-signed TLS certificates.
     if (this.enableWebSocket) {
       // Flush deferred lastSeen before replacement registry reads disk.
@@ -124,8 +132,6 @@ export class RuntimeRpcLifecycle extends RuntimeRpcWebSocketDispatch {
         this.queueRelayPhonesChanged()
         this.e2eeKeypair = pairingIdentity.e2eeKeypair
         this.pairingInitializationFailure = null
-        this.hostDescriptor = await loadHostDescriptor(this.userDataPath)
-        publishHostDescriptor(this.runtime.getRuntimeId(), this.hostDescriptor)
         try {
           const host = this.resolveInitialWebSocketBindHost()
           this.webSocketSourceGuard = createServeNetworkSourceGuard({
@@ -162,6 +168,8 @@ export class RuntimeRpcLifecycle extends RuntimeRpcWebSocketDispatch {
       }
     }
 
+    publishHostDescriptor(this.runtime.getRuntimeId(), this.hostDescriptor)
+
     // Set live endpoint/token before metadata publication.
     this.activeTransports = activeTransports
     this.transports = transportsMeta
@@ -169,6 +177,7 @@ export class RuntimeRpcLifecycle extends RuntimeRpcWebSocketDispatch {
     try {
       this.writeMetadata()
     } catch (error) {
+      publishHostDescriptor(this.runtime.getRuntimeId(), null)
       // Without metadata CLI cannot discover runtime; close transports rather than serve invisibly.
       this.activeTransports = []
       this.transports = []

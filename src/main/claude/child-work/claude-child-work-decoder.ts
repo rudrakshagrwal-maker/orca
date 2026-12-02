@@ -2,6 +2,7 @@
 
 import { ClaudeTaskInvocations } from '../background-tasks/claude-task-invocations'
 import type { AgentChildWorkEvidence } from '../../../shared/agent-status/child-work/agent-status-child-work-evidence'
+import { recognizeAgentLaunchCommand } from '../../../shared/agent-launch/startup/agent-command-line-intent'
 import { classifyClaudeBackgroundTaskKind } from '../../../shared/agent-hook-listener/providers/claude/background-tasks/claude-background-task-kind'
 import {
   liveClaudeTaskRunState,
@@ -185,6 +186,10 @@ export class ClaudeChildWorkDecoder {
         running: liveClaudeTaskRunState(message.status) !== null || carried?.running === true,
         name: taskName(message) ?? carried?.name,
         description: taskDescription(message.description) ?? carried?.description,
+        commandAgent:
+          (kind === 'command' && typeof message.command === 'string'
+            ? recognizeAgentLaunchCommand(message.command, { includeHeadlessOneShot: true })?.agent
+            : undefined) ?? carried?.commandAgent,
         toolUseId: toolUseId ?? carried?.toolUseId,
         parentTaskId: invocation.parentTaskId,
         ...tf.claudeCarriedMarks(existing, toolUseId, awaitsAgents)
@@ -254,6 +259,7 @@ export class ClaudeChildWorkDecoder {
         running: running || existing?.running === true,
         name: name ?? existing?.name,
         description: description ?? existing?.description,
+        commandAgent: existing?.commandAgent,
         toolUseId: existing?.toolUseId,
         parentTaskId: existing?.parentTaskId,
         ...tf.claudeCarriedMarks(existing, existing?.toolUseId)

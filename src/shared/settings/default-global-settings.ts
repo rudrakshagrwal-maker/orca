@@ -1,4 +1,5 @@
 import type { GlobalSettings } from './global-settings-types'
+import { DEFAULT_TERMINAL_THEME_DARK } from '../terminal-themes/terminal-theme-defaults'
 import { DEFAULT_EXPERIMENTAL_SETTINGS } from './default-experimental-settings'
 import type { NotificationSettings } from '../notifications/notification-settings-types'
 import type { VoiceSettings } from '../speech/speech-types'
@@ -51,7 +52,8 @@ export function buildDefaultSettings(args: {
     branchPrefix: 'git-username',
     branchPrefixCustom: '',
     jiraIssueKeyCasing: 'lowercase',
-    theme: 'system',
+    // RA: Start with the dark Tango palette regardless of the system appearance.
+    theme: 'dark',
     pluginAppTheme: null,
     pluginAppThemeLight: null,
     pluginAppThemeDark: null,
@@ -92,6 +94,9 @@ export function buildDefaultSettings(args: {
     terminalFastScrollSensitivity: 5,
     terminalTuiScrollSensitivity: 1,
     terminalTuiScrollSensitivityDefaultedToOne: true,
+    // RA: The Windows desktop starts with a fresh Claude tab.
+    freshStartOnLaunch: true,
+    automaticUpdateMode: 'off',
     // Why: "auto" uses WebGL when supported, falling back to DOM on renderer failure or software/unknown GPU.
     terminalGpuAcceleration: 'auto',
     // Why 'auto': enable ligatures only for known ligature fonts, never forced. Resolver in shared/terminal-ligatures.ts.
@@ -102,7 +107,7 @@ export function buildDefaultSettings(args: {
     terminalCursorStyle: 'block',
     terminalCursorStyleDefaultedToBlock: true,
     terminalCursorBlink: true,
-    terminalThemeDark: 'Ghostty Default Style Dark',
+    terminalThemeDark: DEFAULT_TERMINAL_THEME_DARK,
     terminalDividerColorDark: '#3f3f46',
     terminalUseSeparateLightTheme: true,
     terminalColorOverridesSplit: true,
@@ -200,7 +205,8 @@ export function buildDefaultSettings(args: {
     // New profiles only; saved profiles without a choice keep it shown (keepMobileButtonForExistingProfiles).
     showMobileButton: false,
     showPinnedWorktreesInGroups: false,
-    ctrlTabOrderMode: 'mru',
+    // RA: Ctrl+Tab follows the current workspace's visible tab order.
+    ctrlTabOrderMode: 'sequential',
     // Why: Orca-first keeps core shortcuts working from a focused terminal; TUI-ownership users opt in.
     terminalShortcutPolicy: 'orca-first',
     floatingTerminalEnabled: false,

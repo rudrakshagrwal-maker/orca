@@ -60,11 +60,8 @@ export default function RecentTabSwitcher(): React.JSX.Element | null {
         return
       }
 
-      const model = buildRecentTabSwitcherModel(
-        store,
-        targetWorktreeId,
-        normalizeCtrlTabOrderMode(store.settings?.ctrlTabOrderMode)
-      )
+      const mode = normalizeCtrlTabOrderMode(store.settings?.ctrlTabOrderMode)
+      const model = buildRecentTabSwitcherModel(store, targetWorktreeId, mode)
       if (!model) {
         return
       }
@@ -79,6 +76,19 @@ export default function RecentTabSwitcher(): React.JSX.Element | null {
         currentIndex,
         direction
       )
+      // RA: Sequential cycling selects immediately, like Chrome.
+      if (mode === 'sequential') {
+        const selected = model.items[selectedIndex]
+        if (!selected) {
+          return
+        }
+        if (isFloating) {
+          activateFloatingWorkspaceCyclableTab(store, selected)
+        } else {
+          activateCyclableTab(store, selected)
+        }
+        return
+      }
       setSwitcherState({ items: model.items, selectedIndex, targetWorktreeId })
     },
     [setSwitcherState]

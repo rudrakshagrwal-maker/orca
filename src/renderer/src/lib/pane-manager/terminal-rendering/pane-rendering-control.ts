@@ -9,14 +9,12 @@ import {
   attachWebgl,
   clearTerminalWebglAttachBackoff,
   disposeWebgl,
-  isPaneWebglContextLost,
   markComplexScriptOutput,
   clearWebglTextureAtlas,
   resetWebglTextureAtlas
 } from './pane-webgl-renderer'
 import { presentPaneViewport } from './pane-viewport-present'
 import {
-  clearPaneWebglContextLossForRetry,
   rebuildAttachedWebgl,
   reattachWebglIfNeeded
 } from './pane-webgl-reattach'
@@ -100,12 +98,7 @@ export function resumePaneRendering(
     resumeTerminalCursorBlink(pane.terminal)
     const rebuildDeferred = pane.webglRebuildDeferred === true
     pane.webglAttachmentDeferred = false
-    // Reveal can retry before the next resume, so both paths share the bounded loss policy.
-    clearPaneWebglContextLossForRetry(pane)
     pane.webglRebuildDeferred = false
-    if (pane.webglAddon && isPaneWebglContextLost(pane)) {
-      disposeWebgl(pane)
-    }
     if (rebuildDeferred && pane.webglAddon) {
       rebuildAttachedWebgl(pane)
       continue

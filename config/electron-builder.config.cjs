@@ -148,7 +148,9 @@ const devChannelBuildVersion = isHourlyChannel
     : undefined
 // Separate dev-channel repos: 24 hourly tags/day would evict stable/RC from the ten-entry release feed; isolate adhoc from hourly subscribers too.
 const devChannelRepo = isHourlyChannel ? 'orca-hourly' : isAdhocChannel ? 'orca-adhoc' : null
-const appId = 'com.stablyai.orca'
+// RA: Windows packages build with isolated application and installer identity.
+const raWindowsBuild = process.env.ORCA_RA_WINDOWS_BUILD === '1' || process.platform === 'win32'
+const appId = raWindowsBuild ? 'com.rudraksh.orca' : 'com.stablyai.orca'
 const featureWallResources = {
   from: 'resources/onboarding/feature-wall',
   to: 'onboarding/feature-wall'
@@ -301,15 +303,15 @@ const ORCA_MAC_TEAM_ID = '6CX3WHS9HZ'
 /** @type {import('electron-builder').Configuration} */
 module.exports = {
   appId,
-  productName: 'Orca',
-  protocols: [{ name: 'Orca', schemes: ['orca'] }],
+  productName: raWindowsBuild ? 'Orca RA' : 'Orca',
   releaseInfo: createUpdateManifestReleaseInfo(),
   toolsets: { appimage: '1.0.3' },
-  ...(devChannelBuildVersion
-    ? { extraMetadata: { version: devChannelBuildVersion } }
-    : localBuildVersion
-      ? { extraMetadata: { version: localBuildVersion } }
-      : {}),
+  extraMetadata: {
+    ...(raWindowsBuild ? { productName: 'Orca RA' } : {}),
+    ...(devChannelBuildVersion || localBuildVersion
+      ? { version: devChannelBuildVersion || localBuildVersion }
+      : {})
+  },
   directories: {
     buildResources: 'resources/build'
   },
@@ -749,7 +751,11 @@ module.exports = {
     }
   },
   win: {
+    // RA: Keep Orca.exe for the bundled native CLI launcher.
+    appId: 'com.rudraksh.orca',
     executableName: 'Orca',
+    protocols: [],
+    publish: null,
     // SignPath signs Windows installers after packaging, so set release publisherName explicitly.
     // Unsigned dev channels omit it or updater signature checks reject dev updates and return to stable.
     // Sign hook signs nothing: it relays transient NSIS uninstaller files to CI SignPath; unset relay env leaves local/dev builds inert.
@@ -791,15 +797,22 @@ module.exports = {
     ]
   },
   nsis: {
-    artifactName: getWindowsInstallerArtifactName(),
+    // RA: Per-user manual builds are distributed under a separate artifact name.
+    artifactName: raWindowsBuild
+      ? 'Orca-RA-Setup-${version}.${ext}'
+      : getWindowsInstallerArtifactName(),
+    oneClick: true,
+    perMachine: false,
+    allowElevation: false,
+    packElevateHelper: false,
     shortcutName: '${productName}',
     uninstallDisplayName: '${productName}',
-    createDesktopShortcut: 'always',
-    // One NSIS include hosts update-guarded daemon cleanup and additive markdown Open With registration.
-    // Avoid fileAssociations: it would steal default .md ownership; see the include’s header.
-    include: resolve(__dirname, 'nsis', 'orca-installer-hooks.nsh')
+    createDesktopShortcut: false,
+    // RA: Official Orca owns the shared associations and installer cleanup.
+    include: resolve(__dirname, 'nsis', 'ra-installer.nsh')
   },
   mac: {
+    protocols: [{ name: 'Orca', schemes: ['orca'] }],
     // Alternate rank preserves Finder’s default; one entry per extension because app-builder globs the value as a string.
     fileAssociations: [
       ...MARKDOWN_FILE_EXTENSIONS.map((ext) => ({
@@ -905,6 +918,7 @@ module.exports = {
     format: 'ULFO'
   },
   linux: {
+    protocols: [{ name: 'Orca', schemes: ['orca'] }],
     // shared-mime-info already maps md/markdown: advertise handler only, leaving mimeapps.list defaults intact.
     // Omit mdx because Ubuntu 24.04 maps it to application/x-genesis-32x-rom; claiming it would need a glob override.
     mimeTypes: ['text/markdown', 'text/csv', 'text/tab-separated-values'],

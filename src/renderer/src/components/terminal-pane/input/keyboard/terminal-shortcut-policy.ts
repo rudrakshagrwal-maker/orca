@@ -12,6 +12,7 @@ import {
   encodeTerminalShiftEnter,
   TERMINAL_CTRL_BACKSPACE_INPUT
 } from '../../../../../../shared/terminal/protocol/input-modes/terminal-modified-enter-encoding'
+import { isRightCtrlHeld } from './right-ctrl-held'
 import type { WindowsShiftEnterEncoding } from './terminal-windows-shift-enter'
 import {
   resolveTerminalOptionShortcutAction,
@@ -52,7 +53,7 @@ export type TerminalShortcutAction =
   | { type: 'selectAll' }
   | { type: 'toggleSearch' }
   | { type: 'clearActivePane' }
-  | { type: 'focusPane'; direction: 'next' | 'previous' }
+  | { type: 'focusPane'; direction: 'next' | 'previous' | 'left' | 'right' | 'up' | 'down' }
   | { type: 'equalizePaneSizes' }
   | { type: 'toggleExpandActivePane' }
   | { type: 'setTitle' }
@@ -118,6 +119,22 @@ export function resolveTerminalShortcutAction(
 
   if (matches('terminal.copySessionId')) {
     return { type: 'copySessionId' }
+  }
+
+  // RA: Claim directional focus before terminal word-jump encoding, including repeats.
+  if (isMac || !event.ctrlKey || !event.key.startsWith('Arrow') || isRightCtrlHeld()) {
+    if (matches('terminal.focusPaneLeft')) {
+      return { type: 'focusPane', direction: 'left' }
+    }
+    if (matches('terminal.focusPaneRight')) {
+      return { type: 'focusPane', direction: 'right' }
+    }
+    if (matches('terminal.focusPaneUp')) {
+      return { type: 'focusPane', direction: 'up' }
+    }
+    if (matches('terminal.focusPaneDown')) {
+      return { type: 'focusPane', direction: 'down' }
+    }
   }
 
   if (!event.repeat) {

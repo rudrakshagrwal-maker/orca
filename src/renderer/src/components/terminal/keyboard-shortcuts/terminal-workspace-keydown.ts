@@ -206,7 +206,7 @@ export function handleTerminalWorkspaceKeyDown(
     if (previewOwnsClose || floatingWorkspaceFocused) {
       return
     }
-    if (dispatchWorkspaceTabCommand({ type: 'close', context })) {
+    if (dispatchWorkspaceTabCommand({ type: 'close', context, preservePinned: true })) {
       event.preventDefault()
       notifyTerminalCapture('tab.close')
     }

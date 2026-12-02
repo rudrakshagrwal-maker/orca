@@ -1,3 +1,5 @@
+import { hasBinaryFileExtension } from '../../../../../../shared/file-preview/binary-file-extensions'
+import { filePreviewForPath } from '../../../../../../shared/file-preview/file-preview-kind'
 import {
   downloadAndOpenRemoteTerminalFile,
   downloadRemoteTerminalFile,
@@ -166,7 +168,15 @@ export function openDetectedFilePath(
     }
 
     const canOpenWithSystemDefault = shouldOpenTerminalFileWithSystemDefault(fileContext)
-    if (explicitGroupRequest && openWithSystemDefault) {
+    // RA: A binary without an Orca preview belongs in the OS default app.
+    const unsupportedBinary =
+      !statResult.isDirectory &&
+      !explicitEditor &&
+      !explicitBrowser &&
+      hasBinaryFileExtension(mappedFilePath) &&
+      filePreviewForPath(mappedFilePath) === null
+    const needsSystemDefault = openWithSystemDefault || unsupportedBinary
+    if (explicitGroupRequest && needsSystemDefault) {
       refuseExplicitNonEditorRoute()
       return
     }
@@ -192,12 +202,18 @@ export function openDetectedFilePath(
         : null
     const opensWithSystemDefault = pageDestination
       ? pageDestination === 'system'
-      : openWithSystemDefault
+      : needsSystemDefault
     // Why folders skip this: the folder branch opens them with the OS too, and reports a failed open.
     if (opensWithSystemDefault && canOpenWithSystemDefault && !statResult.isDirectory) {
       // Shift+Cmd/Ctrl follows URL-link behavior and OS file associations without new editor settings.
       const location = line === null ? undefined : { line, column: column ?? undefined }
       if (await window.api.shell.openFilePath(mappedFilePath, LOCAL_EXECUTION_HOST_ID, location)) {
+        return
+      }
+      if (unsupportedBinary) {
+        if (isCurrentRequest()) {
+          deps.onOpenFailure?.({ verdict: 'unavailable' })
+        }
         return
       }
     }
@@ -224,9 +240,15 @@ export function openDetectedFilePath(
     }
 
     // Shift+Cmd/Ctrl must match popover’s Download & open with default app; OS cannot directly launch remote paths.
-    if (openWithSystemDefault && !canOpenWithSystemDefault) {
+    if (needsSystemDefault && !canOpenWithSystemDefault) {
       const download = { grant: hostGrant, isCurrent: isCurrentRequest }
       if (await downloadAndOpenRemoteTerminalFile(fileContext, mappedFilePath, download)) {
+        return
+      }
+      if (unsupportedBinary) {
+        if (isCurrentRequest()) {
+          deps.onOpenFailure?.({ verdict: 'unavailable' })
+        }
         return
       }
     }

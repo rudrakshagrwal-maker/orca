@@ -1,3 +1,4 @@
+import { useAppStore } from '@/store/index'
 import type { ManagedPane } from '@/lib/pane-manager/pane-manager-types'
 import type { PaneManager } from '@/lib/pane-manager/pane-manager'
 import type { PaneCwdMap } from '../../layout/split/resolve-split-cwd'
@@ -108,6 +109,11 @@ export function dispatchTerminalShortcutAction(
     }
     return
   }
+  // RA: Even on repeat or at a layout edge, pane focus never sends bytes to the shell.
+  if (action.type === 'focusPane' && action.direction !== 'next' && action.direction !== 'previous') {
+    event.preventDefault()
+    event.stopImmediatePropagation()
+  }
   if (event.repeat) {
     return
   }
@@ -165,6 +171,32 @@ export function dispatchTerminalShortcutAction(
     if (currentIdx === -1) {
       return
     }
+    if (action.direction !== 'next' && action.direction !== 'previous') {
+      const current = panes[currentIdx].container.getBoundingClientRect()
+      const horizontal = action.direction === 'left' || action.direction === 'right'
+      const sign = action.direction === 'left' || action.direction === 'up' ? -1 : 1
+      let nearest: ManagedPane | undefined
+      let nearestDistance = Infinity
+      for (const pane of panes) {
+        const rect = pane.container.getBoundingClientRect()
+        const dx = (rect.left + rect.right - current.left - current.right) / 2
+        const dy = (rect.top + rect.bottom - current.top - current.bottom) / 2
+        const distance = dx * dx + dy * dy
+        if (
+          rect.width > 0 &&
+          rect.height > 0 &&
+          (horizontal ? dx : dy) * sign > 0 &&
+          distance < nearestDistance
+        ) {
+          nearest = pane
+          nearestDistance = distance
+        }
+      }
+      if (nearest) {
+        manager.setActivePane(nearest.id, { focus: true, interaction: 'user' })
+      }
+      return
+    }
     const dir = action.direction === 'next' ? 1 : -1
     manager.setActivePane(panes[(currentIdx + dir + panes.length) % panes.length].id, {
       focus: true,
@@ -216,7 +248,17 @@ export function dispatchTerminalShortcutAction(
     event.stopImmediatePropagation()
     const pane = manager.getActivePane() ?? manager.getPanes()[0]
     if (pane) {
-      onRequestClosePane(pane.id)
+      // RA: Closing a split pane is safe, but a shortcut cannot remove a pinned tab.
+      if (
+        manager.getPanes().length > 1 ||
+        !useAppStore
+          .getState()
+          .unifiedTabsByWorktree[worktreeId]?.some(
+            (tab) => tab.contentType === 'terminal' && tab.entityId === tabId && tab.isPinned
+          )
+      ) {
+        onRequestClosePane(pane.id)
+      }
     }
     return
   }

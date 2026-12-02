@@ -35,6 +35,8 @@ export type DecodedClaudeTask = {
   running: boolean
   name?: string
   description?: string
+  // RA: Retain the provider identity without retaining raw shell arguments.
+  commandAgent?: string
   toolUseId?: string
   parentTaskId?: string
   /** Runs `orca orchestration check --wait`: waiting on worker agents, so agent work. */
@@ -80,6 +82,7 @@ export function claudeChildWorkObservation(
           ? 'working'
           : 'monitoring',
     ...(task.name ? { name: task.name, agentType: task.name } : {}),
+    ...(task.commandAgent ? { agentType: task.commandAgent } : {}),
     ...(task.description ? { description: task.description } : {}),
     ...(facts.totalTokens !== undefined ? { totalTokens: facts.totalTokens } : {}),
     ...(operation ? { operation } : {}),

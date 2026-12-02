@@ -82,6 +82,8 @@ export function WorktreeCardSurface({ card }: { card: WorktreeCardController }):
         isLineageDropTarget
           ? 'border-worktree-sidebar-foreground/40 bg-worktree-sidebar-accent text-worktree-sidebar-accent-foreground ring-1 ring-inset ring-worktree-sidebar-ring/60'
           : !isActiveSurface && 'worktree-sidebar-card-hover',
+        // RA: Keep the primary worktree distinguishable in a dense list.
+        worktree.isMainWorktree && !isLineageDropTarget && 'border-worktree-sidebar-foreground/12',
         isActiveSurface && isMultiSelected && 'ring-1 ring-worktree-sidebar-ring/35',
         revealHighlight && [
           'scroll-to-current-workspace-reveal-highlight',

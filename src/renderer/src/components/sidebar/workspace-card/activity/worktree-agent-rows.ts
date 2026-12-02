@@ -154,16 +154,21 @@ export function buildWorktreeAgentRows(args: {
       continue
     }
     const rowEntry = entryWithRuntimeOrchestration(entry, args.runtimeAgentOrchestrationByPaneKey)
+    const representedTab = args.representedTabs?.get(rowEntry.paneKey)
+    const isFresh = isAgentStatusFresh(rowEntry, args.now, AGENT_STATUS_STALE_AFTER_MS)
+    // RA: A stale synthetic row needs a real tab or runtime worker authority.
+    if (!isFresh && !representedTab && !rowEntry.orchestration?.dispatchStatus) {
+      continue
+    }
     const startedAt = effectiveWorktreeAgentRowStartedAt(rowEntry)
     const tab = tabFromWorktreeAttributedStatusEntry(
       rowEntry,
       startedAt,
-      args.representedTabs?.get(rowEntry.paneKey)
+      representedTab
     )
     if (!tab) {
       continue
     }
-    const isFresh = isAgentStatusFresh(rowEntry, args.now, AGENT_STATUS_STALE_AFTER_MS)
     rows.push({
       paneKey: rowEntry.paneKey,
       entry: rowEntry,

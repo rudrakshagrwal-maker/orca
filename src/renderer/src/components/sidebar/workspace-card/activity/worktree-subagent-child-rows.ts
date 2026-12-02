@@ -84,7 +84,25 @@ export function buildSubagentChildRows(args: {
 }): DashboardAgentRow[] {
   const { parentEntry } = args
   const context = agentChildRowContextForParent(parentEntry, args.parentIsFresh)
-  return buildRunningAgentChildRowModels(parentEntry, context).map((row) =>
-    childDashboardRow(row, parentEntry, args.tab)
-  )
+  // RA: Keep background Bash jobs visible beneath their Claude parent.
+  const isClaude = parentEntry.agentType === 'claude'
+  const rows = buildRunningAgentChildRowModels(parentEntry, context, isClaude)
+  if (isClaude && args.parentIsFresh && !rows.some((row) => row.kind === 'command')) {
+    // Older hooks publish a redacted command list without child IDs or stop handles.
+    for (const [index, command] of (parentEntry.backgroundCommands ?? []).entries()) {
+      rows.push({
+        id: 'background-command:' + index,
+        kind: 'command',
+        displayState: 'working',
+        name: command,
+        detail: null,
+        firstObservedAt: parentEntry.stateStartedAt,
+        recencyAt: context.parentObservedAt,
+        canStop: false,
+        settled: false,
+        owned: []
+      })
+    }
+  }
+  return rows.map((row) => childDashboardRow(row, parentEntry, args.tab))
 }

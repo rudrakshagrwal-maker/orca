@@ -121,6 +121,7 @@ export type KeybindingActionId =
   | 'terminal.clear'
   | 'terminal.focusNextPane'
   | 'terminal.focusPreviousPane'
+  | `terminal.focusPane${'Left' | 'Right' | 'Up' | 'Down'}`
   | 'terminal.equalizePaneSizes'
   | 'terminal.expandPane'
   | 'terminal.setTitle'

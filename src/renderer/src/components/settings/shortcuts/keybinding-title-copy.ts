@@ -140,6 +140,11 @@ const STATIC_TITLE_COPY = {
     translate('keybindings.title.terminalFocusNextPane', 'Focus next pane'),
   'terminal.focusPreviousPane': () =>
     translate('keybindings.title.terminalFocusPreviousPane', 'Focus previous pane'),
+  // RA: Descriptions for the directional pane bindings.
+  'terminal.focusPaneLeft': () => 'Focus pane left',
+  'terminal.focusPaneRight': () => 'Focus pane right',
+  'terminal.focusPaneUp': () => 'Focus pane up',
+  'terminal.focusPaneDown': () => 'Focus pane down',
   'terminal.equalizePaneSizes': () =>
     translate('keybindings.title.terminalEqualizePaneSizes', 'Equalize pane sizes'),
   'terminal.expandPane': () =>

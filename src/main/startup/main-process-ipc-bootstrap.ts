@@ -1,4 +1,5 @@
 import { ipcMain } from 'electron'
+import { isTrustedUIRenderer } from '../ipc/ui'
 import { ORCA_LAYOUT_OWNER_IS_MAIN } from '../../shared/workspace-layout/layout-owner-switch'
 import { logStartupMilestone } from './diagnostics/startup-diagnostics'
 import { mainProcessState as state } from './main-process-state'
@@ -13,7 +14,24 @@ import {
 } from '../native-chat/agent-session-wire/host/structured-agent-session-registry'
 import { subscribeAgentSessionUploadRemoval } from '../native-chat/agent-session-attachments/agent-session-attachment-store-registry'
 
+let freshStartClaimed = false
+
 export function registerMainProcessIpcHandlers(): void {
+  // RA: Claim once per desktop launch, including across renderer reloads.
+  ipcMain.handle('app:claimFreshStartOnLaunch', (event) => {
+    if (
+      !isTrustedUIRenderer(event.sender) ||
+      process.platform !== 'win32' ||
+      state.isServeMode ||
+      freshStartClaimed ||
+      !state.store ||
+      state.store.getSettings().freshStartOnLaunch === false
+    ) {
+      return false
+    }
+    freshStartClaimed = true
+    return true
+  })
   ipcMain.handle('app:awaitFirstWindowStartupServices', async () => {
     await Promise.all([
       state.firstWindowStartupServicesReady,

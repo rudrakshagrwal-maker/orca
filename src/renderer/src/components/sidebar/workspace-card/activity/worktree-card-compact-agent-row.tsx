@@ -6,6 +6,9 @@ import {
   agentStateLabel,
   type AgentDotState
 } from '@/components/agent/status/AgentStateDot'
+import { SquareTerminal } from 'lucide-react'
+import { recognizeAgentLaunchCommand } from '../../../../../../shared/agent-launch/startup/agent-command-line-intent'
+import { agentTypeToIconAgent } from '../../../../../../shared/agent-status/presentation/agent-type-icon-agent'
 import { AgentChildRowContent } from '@/components/agent/status/AgentChildRowContent'
 import type { DashboardAgentRow as DashboardAgentRowData } from '@/components/dashboard/rows/dashboard-agent-row'
 import { AgentTypeIcon } from '@/components/agent/icons/agent-type-icon'
@@ -91,8 +94,8 @@ export function getCompactAgentTimestamp(agent: DashboardAgentRowData): number |
 }
 
 function getCompactAgentTime(agent: DashboardAgentRowData, now: number): string | null {
-  const at = getCompactAgentTimestamp(agent)
-  return at === null ? null : formatShortTimeAgo(at, now)
+  // RA: A workspace agent row shows the age of its session.
+  return agent.startedAt > 0 ? formatShortTimeAgo(agent.startedAt, now) : null
 }
 
 type CompactAgentRowProps = {
@@ -229,6 +232,18 @@ export const CompactAgentRow = React.memo(function CompactAgentRow({
     </span>
   )
 
+  // RA: A Bash task may be running an agent. Use its command or the generic terminal glyph.
+  const backgroundCommand = agent.childRow?.kind === 'command' ? agent.childRow : undefined
+  const backgroundAgent = backgroundCommand
+    ? agentTypeToIconAgent(backgroundCommand.agentType) ??
+      recognizeAgentLaunchCommand(
+        backgroundCommand.detail?.kind === 'operation'
+          ? backgroundCommand.detail.input ?? backgroundCommand.name
+          : backgroundCommand.name,
+        { includeHeadlessOneShot: true }
+      )?.agent
+    : undefined
+
   const rowBody = (
     <>
       {agent.childRow ? (
@@ -243,6 +258,13 @@ export const CompactAgentRow = React.memo(function CompactAgentRow({
             dotTitle={sendTargetDisabledReason ? null : undefined}
             tooltipSide="right"
             lineTitle={!sendTargetDisabledReason}
+            icon={
+              backgroundAgent ? (
+                <AgentTypeIcon agentType={backgroundAgent} size={13} />
+              ) : backgroundCommand ? (
+                <SquareTerminal aria-hidden="true" className="size-3.5 shrink-0" />
+              ) : undefined
+            }
             lineClassName={modelChip ? AGENT_ROW_TITLE_BESIDE_MODEL_CHIP : undefined}
           />
           {modelChip}

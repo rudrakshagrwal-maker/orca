@@ -56,6 +56,7 @@ export type AppApi = {
   awaitGitEnvironmentStartupBarrier: () => Promise<void>
   /** Restore durable PTY ownership before renderer adoption. */
   prepareTerminalStartupRestoration: () => Promise<void>
+  claimFreshStartOnLaunch?: () => Promise<boolean>
   /** Whether this machine's runtime holds a structured chat, saved or live. */
   holdsStructuredAgentSessions: () => Promise<boolean>
   onStructuredAgentSessionsHeldChanged: (callback: (held: boolean) => void) => () => void

@@ -111,13 +111,42 @@ export function cancelPendingWebglRefresh(pane: ManagedPaneInternal): void {
   pane.pendingWebglRefreshRafId = null
 }
 
-export function isPaneWebglContextLost(pane: ManagedPaneInternal): boolean {
+function isPaneWebglContextLost(pane: ManagedPaneInternal): boolean {
   try {
     const renderer = (pane.webglAddon as unknown as XtermWebglAddonInternals | null)?._renderer
     return renderer?._gl?.isContextLost?.() === true
   } catch {
     return true
   }
+}
+
+// RA: Reveal, atlas rebuild, and the xterm callback share the same loss accounting.
+function fallBackFromWebglContextLoss(pane: ManagedPaneInternal): void {
+  console.warn(
+    '[terminal] WebGL context lost for pane',
+    pane.id,
+    '— falling back to DOM renderer'
+  )
+  // Context loss proves an atlas wipe rather than missed repaint. Record it with census counts because GPU death affects all panes and crash crumbs coalesce.
+  const census = getLivePaneCensus()
+  const lossesInWindow = recordPaneWebglContextLoss(pane)
+  recordTerminalWebglDiagnostic('webgl-context-loss', {
+    paneId: pane.id,
+    lossesInWindow,
+    livePanes: census.panes,
+    livePaneManagers: census.managers
+  })
+  // Use DOM until resume/settled reveal; the shared loss window bounds unstable retries.
+  pane.webglDisabledAfterContextLoss = true
+  disposeWebgl(pane, { refreshDimensions: true })
+}
+
+export function recoverLostPaneWebglContext(pane: ManagedPaneInternal): boolean {
+  if (!pane.webglAddon || !isPaneWebglContextLost(pane)) {
+    return false
+  }
+  fallBackFromWebglContextLoss(pane)
+  return true
 }
 
 export function disposeWebgl(
@@ -127,20 +156,20 @@ export function disposeWebgl(
   cancelPendingWebglRefresh(pane)
   panesAwaitingWebglAddon.delete(pane)
   untrackTerminalWebglAtlasPane(pane)
-  const hadWebgl = Boolean(pane.webglAddon)
-  if (pane.webglAddon) {
-    releaseXtermWebglContext(pane.webglAddon)
-    try {
-      pane.webglAddon.dispose()
-    } catch {}
+  const addon = pane.webglAddon
+  if (addon) {
     pane.webglAddon = null
+    releaseXtermWebglContext(addon)
+    try {
+      addon.dispose()
+    } catch {}
   }
   if (pane.webglAttachmentDeferred) {
     // Disposing WebGL falls xterm back to DomRenderer (793 CSS rules per hidden pane); detach while hidden.
     detachHiddenDomRenderer(pane.terminal)
     return
   }
-  if (!hadWebgl) {
+  if (!addon) {
     return
   }
   if (options?.refreshDimensions) {
@@ -271,23 +300,9 @@ export function attachWebgl(pane: ManagedPaneInternal): void {
     webglAddon = new WebglAddonConstructor()
     const addon = webglAddon
     addon.onContextLoss(() => {
-      console.warn(
-        '[terminal] WebGL context lost for pane',
-        pane.id,
-        '— falling back to DOM renderer'
-      )
-      // Context loss proves an atlas wipe rather than missed repaint. Record it with census counts because GPU death affects all panes and crash crumbs coalesce.
-      const census = getLivePaneCensus()
-      const lossesInWindow = recordPaneWebglContextLoss(pane)
-      recordTerminalWebglDiagnostic('webgl-context-loss', {
-        paneId: pane.id,
-        lossesInWindow,
-        livePanes: census.panes,
-        livePaneManagers: census.managers
-      })
-      // Use DOM until resume/settled reveal; the shared loss window bounds unstable retries.
-      pane.webglDisabledAfterContextLoss = true
-      disposeWebgl(pane, { refreshDimensions: true })
+      if (pane.webglAddon === addon) {
+        fallBackFromWebglContextLoss(pane)
+      }
     })
     addon.onAddTextureAtlasCanvas((page) => handleTerminalWebglAtlasPage(page, pane))
     addon.onChangeTextureAtlas(() => {
