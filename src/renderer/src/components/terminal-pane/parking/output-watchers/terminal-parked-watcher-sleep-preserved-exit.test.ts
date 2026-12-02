@@ -45,6 +45,7 @@ type MockStoreState = {
   runtimePaneTitlesByTabId: Record<string, Record<number, string>>
   clearTabLaunchAgent: ReturnType<typeof vi.fn>
   clearRuntimePaneTitle: ReturnType<typeof vi.fn>
+  retireAgentPaneAuthority: ReturnType<typeof vi.fn>
   setTabLayout: ReturnType<typeof vi.fn>
   updateTabTitle: ReturnType<typeof vi.fn>
   isPtyShutdownPending: ReturnType<typeof vi.fn>
@@ -95,6 +96,7 @@ describe('sleep-preserved parked exits (sole-owner sidecar)', () => {
       runtimePaneTitlesByTabId: {},
       clearTabLaunchAgent: vi.fn(),
       clearRuntimePaneTitle: vi.fn(),
+      retireAgentPaneAuthority: vi.fn(),
       setTabLayout: vi.fn(),
       updateTabTitle: vi.fn(),
       isPtyShutdownPending: vi.fn(() => false),

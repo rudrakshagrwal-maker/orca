@@ -42,6 +42,7 @@ export function readClaudeBackgroundAgentTasks(hookPayload: Record<string, unkno
   hasRunningNonAgentTask: boolean
   /** Ids of the running shell-like entries; one without an id is counted but not listed. */
   runningNonAgentTaskIds: string[]
+  runningShellTasks: { id: string; command: unknown; description?: string }[]
   /** Running shells blocked on `orca orchestration check --wait`, which recovers them after a listener restart. */
   runningAgentWaitIds: string[]
 } {
@@ -53,6 +54,7 @@ export function readClaudeBackgroundAgentTasks(hookPayload: Record<string, unkno
       truncated: false,
       hasRunningNonAgentTask: false,
       runningNonAgentTaskIds: [],
+      runningShellTasks: [],
       runningAgentWaitIds: []
     }
   }
@@ -60,6 +62,7 @@ export function readClaudeBackgroundAgentTasks(hookPayload: Record<string, unkno
   let truncated = false
   let hasRunningNonAgentTask = false
   const runningNonAgentTaskIds: string[] = []
+  const runningShellTasks: { id: string; command: unknown; description?: string }[] = []
   const runningAgentWaitIds: string[] = []
   for (const item of raw) {
     if (typeof item !== 'object' || item === null) {
@@ -77,13 +80,21 @@ export function readClaudeBackgroundAgentTasks(hookPayload: Record<string, unkno
       hasRunningNonAgentTask ||= !isTerminal
       continue
     }
-    const isAgentTask = isAgentChildWorkKind(classifyClaudeBackgroundTaskKind(taskType))
+    const kind = classifyClaudeBackgroundTaskKind(taskType)
+    const isAgentTask = isAgentChildWorkKind(kind)
     // Why: future non-agent types and nonterminal labels must fail active; only typed agent rows or explicit terminal states can safely retire work.
     if (!isAgentTask && !isTerminal) {
       hasRunningNonAgentTask = true
       const id = typeof obj.id === 'string' ? obj.id.trim() : ''
       if (id.length > 0) {
         runningNonAgentTaskIds.push(id)
+        if (kind === 'command') {
+          runningShellTasks.push({
+            id,
+            command: obj.command,
+            description: typeof obj.description === 'string' ? obj.description : undefined
+          })
+        }
         if (runsOrcaOrchestrationWait(obj.command)) {
           runningAgentWaitIds.push(id)
         }
@@ -110,6 +121,7 @@ export function readClaudeBackgroundAgentTasks(hookPayload: Record<string, unkno
     truncated,
     hasRunningNonAgentTask,
     runningNonAgentTaskIds,
+    runningShellTasks,
     runningAgentWaitIds
   }
 }

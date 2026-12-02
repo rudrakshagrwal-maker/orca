@@ -11,11 +11,14 @@ export type LiveAgentTabRow = {
   tab: TerminalTab
   agentType: string
   state: AgentRowState
-  stateStartedAt: number
+  startedAt: number
   paneKey?: string
+  activationPaneKey?: string
   providerSessionId?: string
   depth: number
   taskTitle?: string
+  runtimePaneId?: number
+  splitPanes?: LiveAgentTabRow[]
 }
 
 // RA: count open agent tabs, never retained sessions, synthetic children or stale ancestors.
@@ -26,12 +29,19 @@ export function liveAgentTabRows(
   foreground: Record<string, PaneForegroundAgentEntry> = {},
   structuredTabIds: ReadonlySet<string> = new Set(),
   parents: ReadonlyMap<string, string> = new Map(),
-  contexts: Readonly<Record<string, AgentStatusOrchestrationContext>> = {}
+  contexts: Readonly<Record<string, AgentStatusOrchestrationContext>> = {},
+  splitTabIds: ReadonlySet<string> = new Set()
 ): LiveAgentTabRow[] {
   const byTab = new Map<string, DashboardAgentRow>()
+  const splitRowsByTab = new Map<string, DashboardAgentRow[]>()
   for (const row of agents) {
     if (row.rowSource === 'retained' || row.rowSource === 'subagent') {
       continue
+    }
+    if (splitTabIds.has(row.tab.id) && !foreground[row.paneKey]?.shellForeground) {
+      const splitRows = splitRowsByTab.get(row.tab.id) ?? []
+      splitRows.push(row)
+      splitRowsByTab.set(row.tab.id, splitRows)
     }
     const previous = byTab.get(row.tab.id)
     if (!previous || agentStateOrder(row.state) < agentStateOrder(previous.state)) {
@@ -40,7 +50,12 @@ export function liveAgentTabRows(
   }
   const rows = tabs
     .flatMap((tab): LiveAgentTabRow[] => {
-      const row = byTab.get(tab.id)
+      const splitRows = splitRowsByTab.get(tab.id) ?? []
+      const row = splitRows.length > 0
+        ? splitRows.reduce((current, candidate) =>
+            agentStateOrder(candidate.state) < agentStateOrder(current.state) ? candidate : current
+          )
+        : byTab.get(tab.id)
       const context =
         Object.entries(contexts).find(
           ([key]) => parseAgentStatusPaneIdentity(key)?.tabId === tab.id
@@ -73,6 +88,7 @@ export function liveAgentTabRows(
         (paneForeground.length === 1 ? paneForeground[0]?.[1] : undefined)
       const agentType =
         (!ownForeground?.shellForeground ? ownForeground?.agent : undefined) ??
+        (splitRows.length > 1 ? row?.entry.agentType ?? row?.agentType : tab.launchAgent) ??
         tab.launchAgent ??
         row?.entry.agentType ??
         row?.agentType
@@ -84,11 +100,27 @@ export function liveAgentTabRows(
           tab,
           agentType,
           state: settled ? 'done' : row?.entry.sessionBoundary ? 'idle' : (row?.state ?? 'idle'),
-          stateStartedAt: row?.entry.stateStartedAt ?? tab.createdAt,
+          startedAt: row?.startedAt ?? tab.createdAt,
           paneKey: row?.paneKey,
+          activationPaneKey: row?.activationPaneKey,
+          runtimePaneId: row?.runtimePaneId,
           providerSessionId: row?.entry.providerSession?.id,
           taskTitle: workerTaskTitle(context),
-          depth: 0
+          depth: 0,
+          splitPanes: splitRows
+            .filter((sibling) => sibling !== row && sibling.agentType !== 'unknown')
+            .map((sibling) => ({
+              tab,
+              agentType: foreground[sibling.paneKey]?.agent ?? sibling.agentType,
+              state: sibling.entry.sessionBoundary ? 'idle' : sibling.state,
+              startedAt: sibling.startedAt,
+              paneKey: sibling.paneKey,
+              activationPaneKey: sibling.activationPaneKey,
+              runtimePaneId: sibling.runtimePaneId,
+              providerSessionId: sibling.entry.providerSession?.id,
+              taskTitle: workerTaskTitle(sibling.entry.orchestration),
+              depth: 0
+            }))
         }
       ]
     })

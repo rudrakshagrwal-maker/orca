@@ -21,6 +21,7 @@ import {
   programStatusFacetsEqual,
   type ProgramStatusFacet
 } from './facet'
+import { isClaudeShellTaskId } from '../claude-background-task-kind'
 import { isTurnScopedProgramStatusKind } from './protocol'
 import { ProgramStatusRecordSet, type ProgramStatusRecord } from './records'
 
@@ -181,13 +182,17 @@ export function createProgramStatusProjector(now: () => number = Date.now): Prog
       if (record.id === null || state === null) {
         continue
       }
+      const agentType = agentTypeForProgramStatusApp(record.app)
+      if (agentType === 'claude' && isClaudeShellTaskId(record.id)) {
+        continue
+      }
       const id = boundedChildId(record.id)
       live.add(id)
       const startedAt = childStartedAt.get(id) ?? at
       childStartedAt.set(id, startedAt)
-      const agentType = agentTypeForProgramStatusApp(record.app)
       const description =
-        programStatusDisplayText(record.title) ?? programStatusDisplayText(record.msg)
+        programStatusDisplayText(record.title) ??
+        (agentType === 'claude' ? undefined : programStatusDisplayText(record.msg))
       children.push({
         id,
         state,

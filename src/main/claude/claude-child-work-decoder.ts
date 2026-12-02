@@ -132,7 +132,7 @@ export class ClaudeChildWorkDecoder {
     }
     const invocation = selection.invocation
     const toolUseId = invocation.toolUseId
-    const awaitsAgents = this.agentWaits.take(toolUseId)
+    const bash = this.agentWaits.take(toolUseId)
     const existing = this.live.get(id)
     const ended = existing ? undefined : this.ended.get(id)
     const restart = ended !== undefined
@@ -156,7 +156,8 @@ export class ClaudeChildWorkDecoder {
         description: taskDescription(message.description) ?? existing?.description,
         toolUseId: toolUseId ?? existing?.toolUseId,
         parentTaskId: invocation.parentTaskId,
-        ...(awaitsAgents || existing?.awaitsAgents ? { awaitsAgents: true as const } : {})
+        commandAgent: bash?.agentType ?? existing?.commandAgent,
+        ...(bash?.awaitsAgents || existing?.awaitsAgents ? { awaitsAgents: true as const } : {})
       },
       {},
       restart,
@@ -224,6 +225,7 @@ export class ClaudeChildWorkDecoder {
         description: description ?? existing?.description,
         toolUseId: existing?.toolUseId,
         parentTaskId: existing?.parentTaskId,
+        commandAgent: existing?.commandAgent,
         ...(existing?.awaitsAgents ? { awaitsAgents: true as const } : {})
       },
       {},

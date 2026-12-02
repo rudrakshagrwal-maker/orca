@@ -16,7 +16,10 @@ const pendingViews = new Map<string, AbortController>()
 export function opensClaudeParentConversation(
   agent: Pick<DashboardAgentRow, 'rowSource' | 'childRow'>
 ): boolean {
-  return agent.rowSource === 'subagent' && agent.childRow?.agentType === 'workflow-subagent'
+  return (
+    agent.rowSource === 'subagent' &&
+    (agent.childRow?.kind === 'command' || agent.childRow?.agentType === 'workflow-subagent')
+  )
 }
 
 function viewFailure(parent: boolean): string {

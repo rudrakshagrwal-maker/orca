@@ -244,7 +244,9 @@ export abstract class AgentHookServerIngestTerminal extends AgentHookServerInges
         previous?.payload.agentType === 'claude' &&
         payload.agentType === 'claude' &&
         isAgentStatusHeldOpenByChildWork(previous.payload) &&
-        previous.payload.subagents?.some((subagent) => subagent.state === 'working') === true)
+        previous.payload.subagents?.some(
+          (subagent) => subagent.state === 'working' && subagent.kind !== 'command'
+        ) === true)
     ) {
       if (previous && mutationBefore !== undefined) {
         this.commitStatusRowMutation(mutationBefore, previous)

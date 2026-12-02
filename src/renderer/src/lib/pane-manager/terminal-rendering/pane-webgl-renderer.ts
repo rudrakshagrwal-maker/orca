@@ -126,7 +126,7 @@ export function cancelPendingWebglRefresh(pane: ManagedPaneInternal): void {
   pane.pendingWebglRefreshRafId = null
 }
 
-export function isPaneWebglContextLost(pane: ManagedPaneInternal): boolean {
+function isPaneWebglContextLost(pane: ManagedPaneInternal): boolean {
   try {
     const renderer = (pane.webglAddon as unknown as XtermWebglAddonInternals | null)?._renderer
     return renderer?._gl?.isContextLost?.() === true
@@ -135,29 +135,50 @@ export function isPaneWebglContextLost(pane: ManagedPaneInternal): boolean {
   }
 }
 
+function fallbackFromWebglContextLoss(pane: ManagedPaneInternal): void {
+  console.warn('[terminal] WebGL context lost for pane', pane.id, 'falling back to DOM renderer')
+  const census = getLivePaneCensus()
+  const lossesInWindow = recordPaneWebglContextLoss(pane)
+  recordTerminalWebglDiagnostic('webgl-context-loss', {
+    paneId: pane.id,
+    lossesInWindow,
+    livePanes: census.panes,
+    livePaneManagers: census.managers
+  })
+  pane.webglDisabledAfterContextLoss = true
+  disposeWebgl(pane, { refreshDimensions: true })
+}
+
+export function recoverLostPaneWebglContext(pane: ManagedPaneInternal): boolean {
+  if (!pane.webglAddon || !isPaneWebglContextLost(pane)) {
+    return false
+  }
+  fallbackFromWebglContextLoss(pane)
+  return true
+}
+
 export function disposeWebgl(
   pane: ManagedPaneInternal,
   options?: { refreshDimensions?: boolean }
 ): void {
   cancelPendingWebglRefresh(pane)
   panesAwaitingWebglAddon.delete(pane)
-  if (!pane.webglAddon) {
+  const addon = pane.webglAddon
+  if (!addon) {
     return
   }
-  releaseXtermWebglContext(pane.webglAddon)
-  try {
-    pane.webglAddon.dispose()
-  } catch {}
   pane.webglAddon = null
+  releaseXtermWebglContext(addon)
+  try {
+    addon.dispose()
+  } catch {}
   if (options?.refreshDimensions) {
     // Refit after teardown because DOM/WebGL cell metrics differ; otherwise Linux scrollbars desync and reflow jitters.
     pane.pendingWebglRefreshRafId = requestAnimationFrame(() => {
       pane.pendingWebglRefreshRafId = null
       try {
         // Context loss can overlap snapshot parsing; refresh after replay-aware fit makes dimensions authoritative.
-        safeFitAndThen(pane, 'webgl-fallback-refresh', () => {
-          pane.terminal.refresh(0, pane.terminal.rows - 1)
-        })
+        safeFitAndThen(pane, 'webgl-fallback-refresh', () => presentPaneViewport(pane))
       } catch {}
     })
   }
@@ -281,25 +302,17 @@ export function attachWebgl(pane: ManagedPaneInternal): void {
     webglAddon = new WebglAddonConstructor()
     const addon = webglAddon
     // RA: late attachment/DPR changes acquire their atlas after construction; cap before the next paint.
-    addon.onChangeTextureAtlas?.(() => queueMicrotask(() => capWebglTextureAtlas(addon)))
-    addon.onContextLoss(() => {
-      console.warn(
-        '[terminal] WebGL context lost for pane',
-        pane.id,
-        '— falling back to DOM renderer'
-      )
-      // Context loss proves an atlas wipe rather than missed repaint. Record it with census counts because GPU death affects all panes and crash crumbs coalesce.
-      const census = getLivePaneCensus()
-      const lossesInWindow = recordPaneWebglContextLoss(pane)
-      recordTerminalWebglDiagnostic('webgl-context-loss', {
-        paneId: pane.id,
-        lossesInWindow,
-        livePanes: census.panes,
-        livePaneManagers: census.managers
+    addon.onChangeTextureAtlas?.(() =>
+      queueMicrotask(() => {
+        if (pane.webglAddon === addon) {
+          capWebglTextureAtlas(addon)
+        }
       })
-      // Use DOM until resume/settled reveal; the shared loss window bounds unstable retries.
-      pane.webglDisabledAfterContextLoss = true
-      disposeWebgl(pane, { refreshDimensions: true })
+    )
+    addon.onContextLoss(() => {
+      if (pane.webglAddon === addon) {
+        fallbackFromWebglContextLoss(pane)
+      }
     })
     pane.terminal.loadAddon(addon)
     capWebglTextureAtlas(addon)

@@ -52,15 +52,28 @@ it('has exactly one row per live agent tab, including more than six and agents w
   expect(rows[0]?.state).toBe('waiting')
 })
 
-it('orders attention before working, done and idle, using each state clock', () => {
+it('orders attention first and keeps each row clock anchored to session start', () => {
   const rows = liveAgentTabRows(
     ['idle', 'done', 'working', 'waiting'].map((id) => tab(id)),
     [row('done', 'done'), row('working', 'working'), row('waiting', 'waiting')],
     {}
   )
   expect(rows.map((item) => item.tab.id)).toEqual(['waiting', 'working', 'done', 'idle'])
-  expect(rows[0]?.stateStartedAt).toBe(200)
-  expect(rows[3]?.stateStartedAt).toBe(100)
+  expect(rows[0]?.startedAt).toBe(100)
+  expect(rows[3]?.startedAt).toBe(100)
+})
+
+it('keeps two agent panes in the same split tab', () => {
+  const first = row('split', 'waiting')
+  const second = { ...row('split', 'working'), paneKey: 'split:second', agentType: 'codex' as const }
+  const [result] = liveAgentTabRows(
+    [tab('split')], [first, second], {}, {}, new Set(), new Map(), {}, new Set(['split'])
+  )
+  expect(result).toMatchObject({
+    paneKey: 'split:pane',
+    state: 'waiting',
+    splitPanes: [{ paneKey: 'split:second', agentType: 'codex', state: 'working' }]
+  })
 })
 
 it('drops a tab proven back at its shell and keeps a live structured session', () => {

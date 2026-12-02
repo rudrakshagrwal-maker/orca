@@ -264,7 +264,7 @@ export async function verifyMirroredTerminalLineage(
     expect(getRows().find((row) => row.paneKey === worker)?.lineage?.depth).toBe(0)
     patch({ unifiedTabsByWorktree: { 'folder-a': [native, terminal] } })
     assertNested()
-    // Retained snapshot proves the runtime after the current terminal tab/PTY/unified row disappears.
+    // The retained snapshot proves the runtime while the terminal tab has no live PTY.
     act(() =>
       useAppStore.getState().retainAgents([
         {
@@ -280,7 +280,7 @@ export async function verifyMirroredTerminalLineage(
       agentStatusByPaneKey: {
         [actualParent]: useAppStore.getState().agentStatusByPaneKey[actualParent]
       },
-      tabsByWorktree: {},
+      tabsByWorktree: { 'folder-a': [{ ...tab, ptyId: null }] },
       unifiedTabsByWorktree: { 'folder-a': [native] },
       ptyIdsByTabId: {}
     })

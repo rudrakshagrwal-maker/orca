@@ -4,6 +4,7 @@ import {
   type TerminalLaunchContext
 } from '../startup/terminal-launch-result-policy'
 import { isRemoteRuntimePtyId } from '../../../../../../shared/remote-runtime/remote-runtime-pty-id'
+import { presentPaneViewport } from '@/lib/pane-manager/terminal-rendering/pane-viewport-present'
 import { scheduleRuntimeGraphSync } from '@/runtime/sync-runtime-graph/graph-sync-scheduler'
 import type { PtyBufferSnapshot, PtyConnectResult } from '../../pty-transport/pty-transport-types'
 import { warnTerminalLifecycleAnomaly } from '../../layout/reconciliation/terminal-lifecycle-diagnostics'
@@ -98,7 +99,7 @@ export function bindHandleReattachResult(sessionBag: ConnectPanePtySession): voi
     }
     // Bump generation only after ownership admission so superseded results cannot cancel current snapshot prepaint.
     session.authoritativeReattachGeneration += 1
-    const connectResult =
+    let connectResult =
       result && typeof result === 'object' && 'id' in result ? (result as PtyConnectResult) : null
     if (connectResult?.incarnationId) {
       session.remotePtyIncarnationId = connectResult.incarnationId
@@ -300,6 +301,10 @@ export function bindHandleReattachResult(sessionBag: ConnectPanePtySession): voi
       reattachPayloadApplied: !shouldApplyStructuralPayload,
       skippedAltFrameCaptureCols: null
     }
+    // Replay owns these bytes until parsing ends; a hidden fit may wait for reveal.
+    result = undefined
+    connectResult = null
+    prefetchedParkModelSnapshot = null
     const { applyReattachPayload, fitAfterReattachRestore } = createReattachPayloadHandlers(
       session,
       reattachPayload
@@ -315,6 +320,9 @@ export function bindHandleReattachResult(sessionBag: ConnectPanePtySession): voi
     }
     if (!isCurrentReattachPayload() || !reattachPayload.reattachPayloadApplied) {
       return false
+    }
+    if (revealFollowsTerminalPark && session.deps.isVisibleRef.current) {
+      presentPaneViewport(session.pane)
     }
     if (unverifiableParkRevealLedger !== undefined) {
       // After the payload, so the retry's own structural repaint queues behind this attempt instead of nesting in it.

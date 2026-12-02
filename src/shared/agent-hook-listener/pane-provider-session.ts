@@ -20,6 +20,24 @@ export function hasSeparateHookSessionAdmission(
   return source === 'hermes' || source === 'antigravity'
 }
 
+export type AntigravityTranscriptOrigin = 'root' | 'child' | 'unknown'
+
+function readAntigravityTranscriptOrigin(
+  payload: Record<string, unknown>
+): AntigravityTranscriptOrigin {
+  const path = readPathFromKeys(payload, ['transcriptPath', 'transcript_path'])
+  const record = path ? readFirstTranscriptRecord(path) : undefined
+  if (typeof record !== 'object' || record === null) {
+    return 'unknown'
+  }
+  const source = 'source' in record ? record.source : undefined
+  const type = 'type' in record ? record.type : undefined
+  if (source === 'USER_EXPLICIT' && type === 'USER_INPUT') {
+    return 'root'
+  }
+  return source === 'SYSTEM' && type === 'SYSTEM_MESSAGE' ? 'child' : 'unknown'
+}
+
 export function readPaneSessionContext(
   state: HookListenerState,
   source: AgentHookSource,
@@ -27,8 +45,13 @@ export function readPaneSessionContext(
   eventName: unknown
 ) {
   const { paneKey, hookPayloadRecord } = envelope
+  const antigravityTranscriptOrigin =
+    source === 'antigravity' ? readAntigravityTranscriptOrigin(hookPayloadRecord) : undefined
   return {
-    providerSession: readPaneProviderSession(state, source, paneKey, hookPayloadRecord, eventName),
+    antigravityTranscriptOrigin,
+    providerSession: readPaneProviderSession(
+      state, source, paneKey, hookPayloadRecord, eventName, antigravityTranscriptOrigin
+    ),
     statusAdmissionSession: hasSeparateHookSessionAdmission(source)
       ? extractAgentProviderSession(
           source,
@@ -46,7 +69,8 @@ function readPaneProviderSession(
   source: AgentHookSource,
   paneKey: string,
   hookPayload: Record<string, unknown>,
-  eventName: unknown
+  eventName: unknown,
+  antigravityTranscriptOrigin?: AntigravityTranscriptOrigin
 ): AgentProviderSessionMetadata | null {
   if (
     source === 'copilot' &&
@@ -82,19 +106,8 @@ function readPaneProviderSession(
       return owner ?? null
     }
   }
-  if (source === 'antigravity') {
-    const transcriptPath = readPathFromKeys(hookPayload, ['transcriptPath', 'transcript_path'])
-    const origin = transcriptPath ? readFirstTranscriptRecord(transcriptPath) : undefined
-    if (
-      typeof origin !== 'object' ||
-      origin === null ||
-      !('source' in origin) ||
-      origin.source !== 'USER_EXPLICIT' ||
-      !('type' in origin) ||
-      origin.type !== 'USER_INPUT'
-    ) {
-      return null
-    }
+  if (source === 'antigravity' && antigravityTranscriptOrigin !== 'root') {
+    return null
   }
   const continued = continuedProviderSession(
     state,

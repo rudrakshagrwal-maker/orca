@@ -1,6 +1,6 @@
 import { getTerminalNoticeLifetime } from '../../provider-notices/terminal-notice-lifetime'
 import { prepareAcceptedTerminalNoticeExit } from '../../pty-transport/delivery/pty-notice-exit'
-import { isTerminalLeafId } from '../../../../../../shared/workspace-layout/stable-pane-id'
+import { isTerminalLeafId, makePaneKey } from '../../../../../../shared/workspace-layout/stable-pane-id'
 import { isProvenProcessExit } from '../../../../../../shared/terminal/pty/lifecycle/terminal-exit-cause'
 import { isRemoteRuntimePtyId } from '../../../../../../shared/remote-runtime/remote-runtime-pty-id'
 import { useAppStore } from '@/store/index'
@@ -185,6 +185,11 @@ export function collapseParkedTerminalLeaf(tabId: string, leafId: string, ptyId?
   const detached = detachTerminalLayoutLeaf(layout, leafId)
   if (!detached) {
     return false
+  }
+  if (isTerminalLeafId(leafId)) {
+    state.retireAgentPaneAuthority(makePaneKey(tabId, leafId), {
+      preserveSleepingAgentSession: ptyId !== undefined
+    })
   }
   const worktreeId = getTerminalTabOwnerWorktreeId(state.tabsByWorktree, tabId)
   const terminalTab = worktreeId

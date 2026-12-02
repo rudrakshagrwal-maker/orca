@@ -1,12 +1,17 @@
 import { useState } from 'react'
 
 import { migrationUnsupportedToAgentStatusEntry } from '../../../../shared/migration-unsupported-agent-entry'
+import { getStructuredAgentSessionTabsByPaneKey } from '@/components/native-chat/session/status/structured-agent-session-tabs'
 import { useAppStore } from '@/store'
 import { createAgentStatusEpochSelector } from '@/lib/agent-status/evidence/agent-status-epoch-selector'
 import type { AppState } from '@/store/types'
 import type { AgentStatusEntry } from '../../../../shared/agent-status/contracts/agent-status-types'
 
-import { freshActivityLiveAgentState, isHistoricalActivityState } from './activity-event-state'
+import {
+  freshActivityLiveAgentState,
+  isClosedFinishedChatInActivity,
+  isHistoricalActivityState
+} from './activity-event-state'
 
 type ActivityUnreadCountSource = Pick<
   AppState,
@@ -17,12 +22,16 @@ type ActivityUnreadCountSource = Pick<
 > & {
   /** Per-pane "Clear completed" cutoffs; hidden events must not count as unread. */
   activityClearedAtByPaneKey?: Record<string, number>
+  unifiedTabsByWorktree?: AppState['unifiedTabsByWorktree']
 }
 
 /** Counts unread historical activity and fresh current turns. */
 export function countActivityUnread(source: ActivityUnreadCountSource, now = Date.now()): number {
   let count = 0
   const seenPaneKeys = new Set<string>()
+  const structuredTabs = source.unifiedTabsByWorktree
+    ? getStructuredAgentSessionTabsByPaneKey(source.unifiedTabsByWorktree)
+    : undefined
 
   // Workspace unread flags have no Activity row to clear and must not light this badge.
   const countEntry = (entry: AgentStatusEntry, ackAt: number, live = false): void => {
@@ -48,11 +57,13 @@ export function countActivityUnread(source: ActivityUnreadCountSource, now = Dat
 
   for (const [paneKey, entry] of Object.entries(source.agentStatusByPaneKey)) {
     seenPaneKeys.add(paneKey)
-    countEntry(entry, source.acknowledgedAgentsByPaneKey[paneKey] ?? 0, true)
+    if (!isClosedFinishedChatInActivity(entry, structuredTabs)) {
+      countEntry(entry, source.acknowledgedAgentsByPaneKey[paneKey] ?? 0, true)
+    }
   }
   for (const [paneKey, retained] of Object.entries(source.retainedAgentsByPaneKey)) {
     // Live status is the primary source; retained is a handoff cache and may briefly overlap it.
-    if (seenPaneKeys.has(paneKey)) {
+    if (seenPaneKeys.has(paneKey) || isClosedFinishedChatInActivity(retained.entry, structuredTabs)) {
       continue
     }
     seenPaneKeys.add(paneKey)
@@ -77,14 +88,16 @@ const createActivityUnreadCountSelector = () =>
       migrationUnsupportedByPtyId: AppState['migrationUnsupportedByPtyId'],
       retainedAgentsByPaneKey: AppState['retainedAgentsByPaneKey'],
       acknowledgedAgentsByPaneKey: AppState['acknowledgedAgentsByPaneKey'],
-      activityClearedAtByPaneKey: AppState['activityClearedAtByPaneKey']
+      activityClearedAtByPaneKey: AppState['activityClearedAtByPaneKey'],
+      unifiedTabsByWorktree: AppState['unifiedTabsByWorktree']
     ) =>
       countActivityUnread({
         agentStatusByPaneKey: state.agentStatusByPaneKey,
         migrationUnsupportedByPtyId,
         retainedAgentsByPaneKey,
         acknowledgedAgentsByPaneKey,
-        activityClearedAtByPaneKey
+        activityClearedAtByPaneKey,
+        unifiedTabsByWorktree
       })
   )
 
@@ -96,7 +109,8 @@ export function useActivityUnreadCount(): number {
       state.migrationUnsupportedByPtyId,
       state.retainedAgentsByPaneKey,
       state.acknowledgedAgentsByPaneKey,
-      state.activityClearedAtByPaneKey
+      state.activityClearedAtByPaneKey,
+      state.unifiedTabsByWorktree
     )
   )
 }

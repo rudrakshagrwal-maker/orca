@@ -1,7 +1,7 @@
 import { getStructuredAgentSessionTabsByPaneKey } from '@/components/native-chat/session/status/structured-agent-session-tabs'
 import { parseAgentStatusPaneIdentity } from '../../../../shared/agent-status/identity/agent-status-worktree-attribution'
 import { tabHasLivePty } from '../../../../shared/tab-has-live-pty'
-import { activityLiveAgentState } from './activity-event-state'
+import { activityLiveAgentState, isClosedFinishedChatInActivity } from './activity-event-state'
 import type { RetainedAgentEntry } from '@/store/slices/agent-status/agent-status-contract'
 import type {
   AgentStatusEntry,
@@ -78,13 +78,14 @@ export function buildActivityEvents(
     }
   }
 
+  const structuredTabs = args.unifiedTabsByWorktree
+    ? getStructuredAgentSessionTabsByPaneKey(args.unifiedTabsByWorktree)
+    : undefined
   for (const [paneKey, entry] of Object.entries(args.agentStatusByPaneKey)) {
-    const parsed = parseAgentStatusPaneIdentity(
-      paneKey,
-      args.unifiedTabsByWorktree
-        ? getStructuredAgentSessionTabsByPaneKey(args.unifiedTabsByWorktree).get(paneKey)
-        : undefined
-    )
+    if (isClosedFinishedChatInActivity(entry, structuredTabs)) {
+      continue
+    }
+    const parsed = parseAgentStatusPaneIdentity(paneKey, structuredTabs?.get(paneKey))
     if (!parsed) {
       continue
     }

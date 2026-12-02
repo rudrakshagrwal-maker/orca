@@ -20,9 +20,16 @@ export function noteReattachAltFrameSkip(
 /** Fits a reattached pane and pushes the resulting grid to its PTY. */
 export async function fitReattachedPaneToGrid(
   session: ReattachPayloadSession,
-  ctx: ReattachPayloadContext
+  {
+    attemptGeneration,
+    isCurrentReattachPayload,
+    skippedAltFrameCaptureCols
+  }: Pick<
+    ReattachPayloadContext,
+    'attemptGeneration' | 'isCurrentReattachPayload' | 'skippedAltFrameCaptureCols'
+  >
 ): Promise<void> {
-  if (!ctx.isCurrentReattachPayload()) {
+  if (!isCurrentReattachPayload()) {
     return
   }
   const reattachPtyId = session.transport.getPtyId()
@@ -30,18 +37,18 @@ export async function fitReattachedPaneToGrid(
     return
   }
   if (getFitOverrideForPty(reattachPtyId)) {
-    if (ctx.isCurrentReattachPayload() && !isRemoteRuntimePtyId(reattachPtyId)) {
+    if (isCurrentReattachPayload() && !isRemoteRuntimePtyId(reattachPtyId)) {
       window.api.pty.signal(reattachPtyId, 'SIGWINCH')
     }
     return
   }
-  const gridPush = session.createReattachGridPush(ctx.attemptGeneration, reattachPtyId)
+  const gridPush = session.createReattachGridPush(attemptGeneration, reattachPtyId)
   const continuation = (): void => {
     gridPush.continuation()
     // Why: a fit that lands back on the capture grid sends only a same-size SIGWINCH, which apps like OpenTUI ignore; the model still holds the omitted frame.
     if (
       gridPush.shouldContinue() &&
-      ctx.skippedAltFrameCaptureCols === session.pane.terminal.cols
+      skippedAltFrameCaptureCols === session.pane.terminal.cols
     ) {
       session.markHiddenOutputRestoreNeeded()
     }

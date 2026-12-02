@@ -4,6 +4,7 @@ import {
   type AgentWorkingMode,
   type ParsedAgentStatusPayload
 } from '../../agent-status/contracts/agent-status-types'
+import { claudeBackgroundCommandSnapshots } from './claude-owed-task-notifications'
 import { claudeRosterToSnapshots } from '../../claude-subagent-roster'
 import { resolvePrompt, resolveToolState } from '../prompt-fields'
 import { extractToolFields, isNewTurnEvent } from '../provider-event-routing'
@@ -52,7 +53,10 @@ export function buildClaudeStatusPayload(
     interrupted: mainAgentTurnInterrupted(mainAgentRecord),
     sessionBoundary: options.sessionBoundary,
     turnCompletedAt: mainAgentRecord?.turnCompletedAt,
-    subagents: claudeRosterToSnapshots(state.claudeSubagentRosterByPaneKey.get(paneKey)),
+    subagents: [
+      ...(claudeRosterToSnapshots(state.claudeSubagentRosterByPaneKey.get(paneKey)) ?? []),
+      ...claudeBackgroundCommandSnapshots(state.claudeLaunchedBackgroundTasksByPaneKey.get(paneKey))
+    ],
     mainAgent: mainAgentRecord ? claudeMainAgentStatusForPayload(mainAgentRecord) : undefined
   })
 }

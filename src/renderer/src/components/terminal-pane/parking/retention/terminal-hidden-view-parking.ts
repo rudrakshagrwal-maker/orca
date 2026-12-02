@@ -6,13 +6,13 @@ import { PTY_SESSION_ID_SEPARATOR } from '../../../../../../shared/terminal/pty/
 import { parseAppSshPtyId } from '../../../../../../shared/ssh-pty-id'
 import type { TerminalTab } from '../../../../../../shared/workspace-layout/terminal-tab-types'
 
-// RA: retain live PTYs, but release snapshot-backed hidden renderer trees after five seconds.
+// Leave time for quick tab and worktree switches before discarding renderer state.
 const retainWarmTerminals = !backgroundJobsDisabled()
-export const TERMINAL_WORKTREE_COLD_PARK_DELAY_MS = retainWarmTerminals ? 30_000 : 5_000
+export const TERMINAL_WORKTREE_COLD_PARK_DELAY_MS = 30_000
 export const TERMINAL_WORKTREE_HOT_RETAIN_MS = 5 * 60_000
 export const TERMINAL_WORKTREE_HOT_RETAIN_LIMIT = retainWarmTerminals ? 4 : 0
 export const TERMINAL_WORKTREE_PARK_DELAY_MS = TERMINAL_WORKTREE_COLD_PARK_DELAY_MS
-export const TERMINAL_TAB_COLD_PARK_DELAY_MS = retainWarmTerminals ? 30_000 : 5_000
+export const TERMINAL_TAB_COLD_PARK_DELAY_MS = 30_000
 export const TERMINAL_TAB_HOT_RETAIN_MS = 5 * 60_000
 export const TERMINAL_TAB_HOT_RETAIN_LIMIT = retainWarmTerminals ? 6 : 0
 

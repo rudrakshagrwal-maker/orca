@@ -40,8 +40,9 @@ export function SidebarAgentTreeRow({
   })
   const title = agentTerminalTitle(agent.rowSource === 'subagent' ? displayLabel :
     agent.tab.customTitle?.trim() || livePaneTitle || agent.tab.title || displayLabel)
-  const elapsed = Math.max(0, now - agent.entry.stateStartedAt)
-  const elapsedLabel = elapsed < 60_000 ? '<1m' : formatCompactDuration(elapsed)
+  const elapsed = now - agent.startedAt
+  const elapsedLabel =
+    agent.startedAt <= 0 ? null : elapsed < 60_000 ? '<1m' : formatCompactDuration(elapsed)
   const needsYou = dotState === 'blocked' || dotState === 'waiting' || dotState === 'permission'
   const hasChildren = (childAgentCount ?? 0) > 0
   const canFold = hasChildren && onToggleChildAgents !== undefined
@@ -82,7 +83,11 @@ export function SidebarAgentTreeRow({
         <AgentTypeIcon agentType={agent.agentType} size={14} />
         <span className="min-w-0 flex-1 truncate">{title}</span>
         {canFold && !childAgentsExpanded ? <span className="text-xs text-muted-foreground">+{childAgentCount}</span> : null}
-        <span className="shrink-0 text-xs font-normal tabular-nums text-muted-foreground">{elapsedLabel}</span>
+        {elapsedLabel !== null ? (
+          <span className="shrink-0 text-xs font-normal tabular-nums text-muted-foreground">
+            {elapsedLabel}
+          </span>
+        ) : null}
       </button>
     </div>
   )

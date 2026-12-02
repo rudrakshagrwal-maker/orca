@@ -47,6 +47,7 @@ export function useWorktreeAgentRows(worktreeId: string, active = true): Dashboa
     const readInputs = (state: AppState) =>
       [
         active ? state.tabsByWorktree[worktreeId] : EMPTY_TABS,
+        active ? state.unifiedTabsByWorktree : undefined,
         active ? selectLiveAgentStatusEntriesForWorktree(state, worktreeId) : EMPTY_LIVE_ENTRIES,
         active
           ? selectMigrationUnsupportedEntriesForWorktree(state, worktreeId)
@@ -80,6 +81,7 @@ export function useWorktreeAgentRows(worktreeId: string, active = true): Dashboa
   const getInputs = useCallback(() => selectInputs(store.getState()), [selectInputs, store])
   const [
     tabs,
+    unifiedTabsByWorktree,
     liveEntries,
     migrationUnsupported,
     retained,
@@ -110,9 +112,9 @@ export function useWorktreeAgentRows(worktreeId: string, active = true): Dashboa
     return applyAgentRowLineage(
       buildWorktreeAgentRows({
         tabs: tabs ?? EMPTY_TABS,
-        representedTabs: getStructuredAgentSessionTabsByPaneKey(
-          store.getState().unifiedTabsByWorktree
-        ),
+        representedTabs: unifiedTabsByWorktree
+          ? getStructuredAgentSessionTabsByPaneKey(unifiedTabsByWorktree)
+          : undefined,
         entries,
         retained,
         runtimePaneTitlesByTabId,
@@ -123,11 +125,12 @@ export function useWorktreeAgentRows(worktreeId: string, active = true): Dashboa
         now
       })
     )
+    // A change in freshness invalidates this row memo even when its inputs are otherwise stable.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     active,
-    store,
     tabs,
+    unifiedTabsByWorktree,
     liveEntries,
     migrationUnsupported,
     retained,

@@ -61,7 +61,7 @@ function run(
   args: string[],
   env: NodeJS.ProcessEnv,
   // `abandon` holds stdin open unwritten, the shape a caller outside an Orca pane produces.
-  stdin: 'payload' | 'abandon' = 'payload'
+  stdin: 'payload' | 'payload-open' | 'abandon' = 'payload'
 ): Promise<HookRun> {
   return new Promise((resolve, reject) => {
     const started = Date.now()
@@ -82,6 +82,8 @@ function run(
     })
     if (stdin === 'payload') {
       child.stdin.end(PAYLOAD)
+    } else if (stdin === 'payload-open') {
+      child.stdin.write(PAYLOAD)
     }
   })
 }
@@ -158,6 +160,21 @@ describe.skipIf(process.platform !== 'win32' || !tempIsCmdSafe)('native agent ho
       expect(result.stdout.trim()).toBe('{}')
     }
     expect(listener.posts).toHaveLength(0)
+  })
+
+  it('posts an agy event without waiting for stdin to close', async () => {
+    const listener = await listen()
+    const env = paneEnv(listener, { ORCA_ANTIGRAVITY_EVENT: 'PreToolUse' })
+    const result = await run(exePath, ['antigravity'], env, 'payload-open')
+    expect(result.code).toBe(17)
+    expect(result.stdout).toBe('')
+    expect(listener.posts.map((post) => post.path)).toEqual(['/hook/antigravity'])
+    expect(JSON.parse(listener.posts[0].form)).toEqual(
+      expect.arrayContaining([
+        ['hook_event_name', 'PreToolUse'],
+        ['payload', PAYLOAD]
+      ])
+    )
   })
 
   it('re-reads the endpoint file for a listener that restarted after the pane', async () => {

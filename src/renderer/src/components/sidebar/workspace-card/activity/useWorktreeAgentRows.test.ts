@@ -89,6 +89,39 @@ function makeSplitPaneLayout(firstLeafId: string, secondLeafId: string): Termina
 }
 
 describe('buildWorktreeAgentRows', () => {
+  it('drops retained sessions when their tabs are gone', () => {
+    expect(
+      buildWorktreeAgentRows({
+        tabs: [],
+        entries: [],
+        retained: [makeRetained(PANE_KEY_1, 'wt-1', 1000)],
+        now: 2000
+      })
+    ).toEqual([])
+  })
+
+  it('shows Claude background launches with their command identity', () => {
+    const entry = makeEntry(PANE_KEY_1, 1_000, {
+      state: 'working',
+      model: 'Opus',
+      subagents: [
+        { id: 'b12345678', kind: 'command', agentType: 'antigravity', state: 'working', startedAt: 1100 },
+        { id: 'b87654321', kind: 'command', state: 'working', startedAt: 1200 },
+        { id: 'b00000000', state: 'working', startedAt: 1300 }
+      ]
+    })
+    const rows = buildWorktreeAgentRows({
+      tabs: [makeTab('tab-1')],
+      entries: [entry],
+      retained: [],
+      now: 2_000
+    }).filter((row) => row.rowSource === 'subagent')
+    expect(rows.map((row) => [row.agentType, row.entry.model, row.activationPaneKey])).toEqual([
+      ['antigravity', undefined, PANE_KEY_1],
+      ['shell', undefined, PANE_KEY_1]
+    ])
+  })
+
   it('prefers a live row over a retained snapshot with the same paneKey', () => {
     const liveEntry = makeEntry(PANE_KEY_1, 2000)
     const rows = buildWorktreeAgentRows({

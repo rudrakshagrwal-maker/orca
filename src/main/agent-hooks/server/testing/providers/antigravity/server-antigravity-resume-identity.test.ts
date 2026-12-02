@@ -36,8 +36,12 @@ function jsonl(...records: unknown[]): string {
   return `${records.map((record) => JSON.stringify(record)).join('\n')}\n`
 }
 
+function normalize(payload: Record<string, unknown>, state = createHookListenerState()) {
+  return normalizeHookPayload(state, 'antigravity', buildBody(payload), 'production')
+}
+
 function normalized(payload: Record<string, unknown>, state = createHookListenerState()) {
-  const event = normalizeHookPayload(state, 'antigravity', buildBody(payload), 'production')
+  const event = normalize(payload, state)
   if (!event) {
     throw new Error('Missing Antigravity event')
   }
@@ -78,11 +82,12 @@ function expectResume(server: AgentHookServer, id = ROOT) {
 }
 
 it.each(CHILD_HOOKS.map((_, index) => index))(
-  'keeps persisted root across cold child suffix %s',
+  'drops known cold children and keeps the persisted root across unproven child suffix %s',
   async (start) => {
     const dir = mkdtempSync(join(tmpdir(), 'agy-resume-'))
     const rootPath = join(dir, 'root.jsonl')
     const childPath = join(dir, 'child.jsonl')
+    const missingChildPath = join(dir, 'missing-child.jsonl')
     writeFileSync(rootPath, jsonl(ROOT_ORIGIN))
     writeFileSync(childPath, jsonl(CHILD_ORIGIN, ROOT_ORIGIN))
     let server = new AgentHookServer()
@@ -93,7 +98,9 @@ it.each(CHILD_HOOKS.map((_, index) => index))(
       server = new AgentHookServer()
       await server.start({ env: 'production', userDataPath: dir })
       for (const suffix of CHILD_HOOKS.slice(start)) {
-        const event = normalized(hook(childPath, CHILD, { lastUserInput: '', ...suffix }))
+        const fields = { lastUserInput: '', ...suffix }
+        expect(normalize(hook(childPath, CHILD, fields))).toBeNull()
+        const event = normalized(hook(missingChildPath, CHILD, fields))
         expect(event.providerSession).toBeUndefined()
         server.ingestRemote(event, 'host-1')
         expectResume(server)
@@ -105,13 +112,13 @@ it.each(CHILD_HOOKS.map((_, index) => index))(
       server.ingestRemote(normalized(hook(rootPath, 'later-root')), 'host-1')
       expectResume(server, 'later-root')
       server.ingestRemote(
-        { ...normalized(hook(childPath, CHILD)), worktreeId: 'other-worktree' },
+        { ...normalized(hook(missingChildPath, CHILD)), worktreeId: 'other-worktree' },
         'host-1'
       )
       expect(server.getStatusSnapshot()[0]?.providerSession).toBeUndefined()
-      server.ingestRemote(normalized(hook(childPath, CHILD)), 'host-2')
+      server.ingestRemote(normalized(hook(missingChildPath, CHILD)), 'host-2')
       expect(server.getStatusSnapshot()[0]?.providerSession).toBeUndefined()
-      server.ingestRemote(normalized(hook(childPath, CHILD)), 'host-1')
+      server.ingestRemote(normalized(hook(missingChildPath, CHILD)), 'host-1')
       expect(server.getStatusSnapshot()[0]?.providerSession).toBeUndefined()
     } finally {
       server.stop()
@@ -129,7 +136,9 @@ it('derives root identity from bounded first-record provenance, independently of
       writeFileSync(transcriptPath, jsonl(first, ROOT_ORIGIN))
       return normalized(hook(transcriptPath, ROOT, { lastUserInput }))
     }
-    for (const first of [CHILD_ORIGIN, { source: 'USER', type: 'REQUEST' }, {}, null]) {
+    writeFileSync(transcriptPath, jsonl(CHILD_ORIGIN, ROOT_ORIGIN))
+    expect(normalize(hook(transcriptPath))).toBeNull()
+    for (const first of [{ source: 'USER', type: 'REQUEST' }, {}, null]) {
       const event = accepts(first, 'nonempty input grants no authority')
       expect(event.providerSession).toBeUndefined()
       server.ingestRemote(event, null)

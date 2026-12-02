@@ -14,7 +14,6 @@ import { getAgentRowPrimaryText } from '../../../../../../shared/agent-status/pr
 import { formatAgentToolPreview } from '@/lib/agent-status/presentation/agent-row-tool-preview'
 import { agentNoUpdateLabel } from '../../../../../../shared/agent-status/presentation/agent-row-decay-state'
 import { useAgentRowConversationName } from '@/components/dashboard/use-agent-row-conversation-name'
-import { lastEnteredDoneAt } from '@/components/dashboard/agent-finished-timestamp'
 import CacheTimer, { usePromptCacheCountdownForPane } from './CacheTimer'
 import { formatShortTimeAgo } from '@/lib/time-format/short-time-ago'
 import { agentVerdictStatusLine } from '@/lib/agent-status/presentation/agent-verdict-status-line'
@@ -79,15 +78,6 @@ export function getCompactAgentSecondary(
     return ''
   }
   return formatAgentTypeLabel(agent.agentType)
-}
-
-function getCompactAgentTime(agent: DashboardAgentRowData, now: number): string | null {
-  const doneAt = lastEnteredDoneAt(agent)
-  if (doneAt !== null) {
-    return formatShortTimeAgo(doneAt, now)
-  }
-  const startedAt = agent.startedAt > 0 ? agent.startedAt : agent.entry.stateStartedAt
-  return startedAt > 0 ? formatShortTimeAgo(startedAt, now) : null
 }
 
 type CompactAgentRowProps = {
@@ -170,7 +160,7 @@ export const CompactAgentRow = React.memo(function CompactAgentRow({
   )
   const rowTitle = `${leadingText}${trailingText ? ` - ${trailingText}` : ''}`
   const model = agent.entry.model?.trim() ?? ''
-  const shortTime = getCompactAgentTime(agent, now)
+  const shortTime = agent.startedAt > 0 ? formatShortTimeAgo(agent.startedAt, now) : null
   const cacheTimer = usePromptCacheCountdownForPane(agent.paneKey, cacheTimerActive)
 
   const handleActivate = useCallback(
@@ -233,6 +223,11 @@ export const CompactAgentRow = React.memo(function CompactAgentRow({
           dotTitle={sendTargetDisabledReason ? null : undefined}
           tooltipSide="right"
           lineTitle={!sendTargetDisabledReason}
+          identityIcon={
+            agent.childRow.kind === 'command' ? (
+              <AgentTypeIcon agentType={agent.agentType} size={13} />
+            ) : undefined
+          }
         />
       ) : (
         <>

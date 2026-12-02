@@ -34,6 +34,7 @@ export type DecodedClaudeTask = {
   /** Monitors stay monitoring until the provider reports them running. */
   running: boolean
   name?: string
+  commandAgent?: string
   description?: string
   toolUseId?: string
   parentTaskId?: string
@@ -68,7 +69,12 @@ export function claudeChildWorkObservation(
     kind: task.kind,
     residency: task.backgrounded ? 'background' : 'foreground',
     state: waiting ? 'waiting' : task.running || task.kind !== 'monitor' ? 'working' : 'monitoring',
-    ...(task.name ? { name: task.name, agentType: task.name } : {}),
+    ...(task.name ? { name: task.name } : {}),
+    ...(task.kind === 'command'
+      ? { agentType: task.commandAgent ?? 'shell' }
+      : task.name
+        ? { agentType: task.name }
+        : {}),
     ...(task.description ? { description: task.description } : {}),
     ...(facts.totalTokens !== undefined ? { totalTokens: facts.totalTokens } : {}),
     ...(operation ? { operation } : {}),

@@ -25,6 +25,20 @@ function replay(events: [string, Record<string, unknown>][]) {
 }
 
 describe('Antigravity background commands', () => {
+  it('keeps the coordinator working through a swarm wait until a new invocation completes', () => {
+    const wait = { ...turn, toolCall: { name: 'swarm_wait', args: {} } }
+    const idle = { ...turn, fullyIdle: true, terminationReason: 'NO_TOOL_CALL' }
+    const events = replay([
+      ['PreInvocation', turn],
+      ['PreToolUse', wait],
+      ['Stop', idle],
+      ['PreInvocation', turn],
+      ['Stop', idle]
+    ])
+    expect(events[2]).toMatchObject({ state: 'working', mainAgent: { state: 'done' } })
+    expect(events[4]?.state).toBe('done')
+  })
+
   it('hold the turn as monitoring until the command ends and agy stops fully idle', () => {
     const events = replay([
       ['PreInvocation', turn],

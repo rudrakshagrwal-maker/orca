@@ -9,10 +9,11 @@ import {
 
 export type AgentSubagentState = 'working' | 'blocked' | 'waiting' | 'idle' | 'unverifiable'
 
-/** Live in-process provider child shown as an indented row without its own PTY. */
+/** Live provider child shown as an indented row without its own PTY. */
 export type AgentSubagentSnapshot = {
   /** Provider-assigned lifecycle id. */
   id: string
+  kind?: 'command'
   agentType?: string
   /** Provider model used by this child, when exposed by its lifecycle event. */
   model?: string
@@ -46,6 +47,7 @@ function normalizeSubagentSnapshot(
   }
   return {
     id,
+    ...(obj.kind === 'command' ? { kind: 'command' as const } : {}),
     state: knownState ?? 'unverifiable',
     startedAt:
       typeof obj.startedAt === 'number' && Number.isFinite(obj.startedAt) ? obj.startedAt : 0,
@@ -97,6 +99,7 @@ export function agentSubagentsEqual(
     const y = b[i]
     if (
       x.id !== y.id ||
+      x.kind !== y.kind ||
       x.state !== y.state ||
       x.startedAt !== y.startedAt ||
       x.agentType !== y.agentType ||

@@ -1,4 +1,5 @@
 import type React from 'react'
+import { Terminal } from 'lucide-react'
 import type { AgentType } from '../../../../../shared/agent-status/contracts/agent-status-types'
 import { AgentIcon } from './AgentIcon'
 import { AgentLetterIcon } from './agent-icon-glyphs'
@@ -14,6 +15,9 @@ export function AgentTypeIcon({
   size?: number
   className?: string
 }): React.JSX.Element {
+  if (agentType === 'shell') {
+    return <Terminal size={size} className={className} aria-hidden />
+  }
   const iconAgent = agentTypeToIconAgent(agentType)
   if (iconAgent) {
     return <AgentIcon agent={iconAgent} size={size} className={className} />

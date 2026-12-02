@@ -1,7 +1,7 @@
 // Shared renderer IPC/install contract; keep one protocol version for server and per-agent services.
 
 // Only agents with registered installers are managed; Hermes and dsh use terminal signals.
-export const AGENT_HOOK_TARGETS = ['claude', 'codex'] as const
+export const AGENT_HOOK_TARGETS = ['claude', 'codex', 'antigravity'] as const
 export type AgentHookTarget = (typeof AGENT_HOOK_TARGETS)[number]
 
 export type AgentHookInstallState = 'installed' | 'not_installed' | 'partial' | 'error' | 'skipped'

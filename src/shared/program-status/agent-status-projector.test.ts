@@ -13,6 +13,20 @@ function lastRootStates(data: string[]) {
 }
 
 describe('createProgramStatusProjector', () => {
+  it('keeps Claude shell tasks out of the OSC subagent roster', () => {
+    const projector = createProgramStatusProjector(() => 1000)
+    projector.process(osc('state=working:app=claude-code'))
+    const title = Buffer.from('Find v2 prompts').toString('base64')
+    const message = Buffer.from('rg prompts').toString('base64')
+    const result = projector.process(
+      osc(`state=working:id=buqctsuiy:msg=${message}`) +
+        osc(`state=working:id=a12345:title=${title}:msg=${message}`)
+    )
+    expect(result.payloads.at(-1)?.payload.subagents).toMatchObject([
+      { id: 'a12345', description: 'Find v2 prompts' }
+    ])
+  })
+
   it('ends an OpenCode turn on idle but not its startup', () => {
     // Captured from OpenCode 2.2.5, which never reports done.
     const session = 'ses_e57cc6093ffeU9dbfhOFmwKNgt'

@@ -1,5 +1,6 @@
 import type { readClaudeBackgroundAgentTasks } from '../../claude-background-task-inventory'
 import {
+  claudeBackgroundCommandRow,
   forgetStoppedClaudeShellTask,
   oweClaudeShellTaskNotifications,
   readClaudeBackgroundTaskLaunch,
@@ -47,7 +48,10 @@ export function trackClaudeTaskNotificationDelivery(
       state.claudeLaunchedBackgroundTasksByPaneKey.set(paneKey, tasks)
     }
     const task = notification ? tasks?.get(notification.taskId) : undefined
-    const knownTask = task !== undefined && task.notificationDelivered !== true
+    const knownTask =
+      task !== undefined &&
+      task.notificationDelivered !== true &&
+      (!task.listedOnly || task.awaitsAgents === true)
     const lead = state.claudeLeadStateByPaneKey.get(paneKey)
     const own = lead?.waitingAgentId !== undefined ? lead.stateBeforeWait : lead
     // Why: a repeated notification cannot end its still-unfinished foreground cycle.
@@ -58,9 +62,18 @@ export function trackClaudeTaskNotificationDelivery(
     }
     return knownTask || continuesWakeupTurn
   } else if ((eventName === 'Stop' || eventName === 'StopFailure') && inventory.present) {
-    if (inventory.runningAgentWaitIds.length > 0) {
+    if (inventory.runningShellTasks.length > 0 || inventory.runningAgentWaitIds.length > 0) {
       tasks ??= new Map()
       state.claudeLaunchedBackgroundTasksByPaneKey.set(paneKey, tasks)
+      const now = Date.now()
+      for (const shell of inventory.runningShellTasks) {
+        recordClaudeBackgroundTaskLaunch(tasks, {
+          id: shell.id,
+          kind: 'shell',
+          listedOnly: true,
+          commandRow: claudeBackgroundCommandRow(shell.command, shell.description, now)
+        })
+      }
       for (const id of inventory.runningAgentWaitIds) {
         recordClaudeBackgroundTaskLaunch(tasks, {
           id,

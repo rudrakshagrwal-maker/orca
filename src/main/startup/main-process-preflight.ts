@@ -2,6 +2,8 @@ import { app, ipcMain, powerMonitor, session } from 'electron'
 import { installElectronBrowserCommands } from '../host/electron-browser-commands' // RA: agents drive the embedded browser.
 import os from 'node:os'
 import { join } from 'node:path'
+import { antigravityHookService } from '../antigravity/hook-service'
+import { getRelocatedDaemonHost } from '../daemon/executable-host/windows/daemon-host-relocation'
 import { maybeRedirectCliLaunch } from './cli-launch-redirect'
 import { runProfileStateRecoveryPreflight } from './profile-state-recovery-preflight'
 import { argvRequestsServeMode, normalizeServeModeArgv } from './serve-mode-argv'
@@ -195,6 +197,9 @@ function initializeMainProcessPreflight(options: MainProcessPreflightOptions): b
   setAppEnvironment(new ElectronAppEnvironment())
   // Capture after overrides, before ready-time app naming can change userData on case-sensitive filesystems.
   initDataPath()
+  antigravityHookService.setWindowsRuntimePathProvider(
+    () => getRelocatedDaemonHost()?.execPath ?? process.execPath
+  )
   startEventLoopDelayProbe('main', getCanonicalUserDataPath())
   // RA: no Antigravity hook/runtime registration in the Claude/Codex terminal fork.
 

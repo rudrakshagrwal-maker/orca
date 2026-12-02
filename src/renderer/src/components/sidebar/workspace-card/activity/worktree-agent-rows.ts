@@ -81,31 +81,11 @@ function isRetainedLegacyAliasOfSeenStablePane(args: {
 function markSeenPaneKeyForCurrentTab(args: {
   paneKey: string | undefined
   currentTabsById: ReadonlyMap<string, TerminalTab>
-  terminalLayoutsByTabId?: Record<string, TerminalLayoutSnapshot | undefined>
   seenPaneKeys: Set<string>
 }): void {
-  if (!args.paneKey) {
-    return
-  }
-  const parsed = parsePaneKey(args.paneKey)
-  if (parsed) {
-    if (args.currentTabsById.has(parsed.tabId)) {
-      args.seenPaneKeys.add(args.paneKey)
-    }
-    return
-  }
-
-  const legacy = parseLegacyNumericPaneKey(args.paneKey)
-  if (!legacy || !args.currentTabsById.has(legacy.tabId)) {
-    return
-  }
-  args.seenPaneKeys.add(args.paneKey)
-  const leafId = resolveRuntimePaneTitleLeafId(
-    args.terminalLayoutsByTabId?.[legacy.tabId],
-    legacy.numericPaneId
-  )
-  if (leafId) {
-    args.seenPaneKeys.add(makePaneKey(legacy.tabId, leafId))
+  const parsed = parseAgentStatusPaneIdentity(args.paneKey)
+  if (args.paneKey && parsed && args.currentTabsById.has(parsed.tabId)) {
+    args.seenPaneKeys.add(args.paneKey)
   }
 }
 
@@ -113,7 +93,6 @@ function markCompletedWorkerParentPaneKeysSeen(args: {
   entries: AgentStatusEntry[]
   retained: RetainedAgentEntry[]
   runtimeAgentOrchestrationByPaneKey?: Record<string, AgentStatusOrchestrationContext>
-  terminalLayoutsByTabId?: Record<string, TerminalLayoutSnapshot | undefined>
   currentTabsById: ReadonlyMap<string, TerminalTab>
   seenPaneKeys: Set<string>
 }): void {
@@ -126,7 +105,6 @@ function markCompletedWorkerParentPaneKeysSeen(args: {
     markSeenPaneKeyForCurrentTab({
       paneKey: rowEntry.orchestration?.parentPaneKey,
       currentTabsById: args.currentTabsById,
-      terminalLayoutsByTabId: args.terminalLayoutsByTabId,
       seenPaneKeys: args.seenPaneKeys
     })
   }
@@ -150,10 +128,14 @@ export function buildWorktreeAgentRows(args: {
   runtimeAgentOrchestrationByPaneKey?: Record<string, AgentStatusOrchestrationContext>
   paneForegroundAgentByPaneKey?: Record<string, TitleDerivedPaneForeground>
   now: number
+  keepWorkingTitleEvidence?: boolean
 }): DashboardAgentRow[] {
   const rows: DashboardAgentRow[] = []
   const seenPaneKeys = new Set<string>()
   const currentTabsById = new Map(args.tabs.map((tab) => [tab.id, tab] as const))
+  const retained = args.retained.filter(
+    (row) => currentTabsById.has(row.tab.id) || args.representedTabs?.has(row.entry.paneKey)
+  )
 
   const entriesByTabId = new Map<string, AgentStatusEntry[]>()
   for (const entry of args.entries) {
@@ -195,16 +177,59 @@ export function buildWorktreeAgentRows(args: {
     }
   }
 
+  const completedWorkerParentKeys = new Set<string>()
   markCompletedWorkerParentPaneKeysSeen({
     entries: args.entries,
-    retained: args.retained,
+    retained,
     runtimeAgentOrchestrationByPaneKey: args.runtimeAgentOrchestrationByPaneKey,
-    terminalLayoutsByTabId: args.terminalLayoutsByTabId,
     currentTabsById,
-    seenPaneKeys
+    seenPaneKeys: completedWorkerParentKeys
   })
+  for (const paneKey of completedWorkerParentKeys) {
+    seenPaneKeys.add(paneKey)
+  }
 
-  rows.push(...buildTitleDerivedAgentRows({ ...args, seenPaneKeys }))
+  const titleRows = buildTitleDerivedAgentRows({ ...args, seenPaneKeys })
+  const suppressedTitleKeys = new Set<string>()
+  for (const paneKey of seenPaneKeys) {
+    const legacy = parseLegacyNumericPaneKey(paneKey)
+    if (!legacy) {
+      continue
+    }
+    const slot = Number(legacy.numericPaneId)
+    const slotRow = titleRows.find(
+      (row) => row.tab.id === legacy.tabId && row.runtimePaneId === slot
+    )
+    const leafId = slotRow
+      ? null
+      : resolveRuntimePaneTitleLeafId(
+          args.terminalLayoutsByTabId?.[legacy.tabId],
+          legacy.numericPaneId
+        )
+    const row =
+      slotRow ??
+      (leafId
+        ? titleRows.find(
+            (candidate) =>
+              candidate.runtimePaneId === undefined &&
+              candidate.paneKey === makePaneKey(legacy.tabId, leafId)
+          )
+        : undefined)
+    const liveRow = rows.find((candidate) => candidate.paneKey === paneKey)
+    if (row && liveRow) {
+      liveRow.runtimePaneId = row.runtimePaneId
+      liveRow.activationPaneKey = row.paneKey
+    }
+    if (
+      row &&
+      (!args.keepWorkingTitleEvidence ||
+        completedWorkerParentKeys.has(paneKey) ||
+        (row.state !== 'working' && row.state !== 'waiting'))
+    ) {
+      suppressedTitleKeys.add(row.paneKey)
+    }
+  }
+  rows.push(...titleRows.filter((row) => !suppressedTitleKeys.has(row.paneKey)))
 
   // Main can attribute workers before tabs hydrate; keep them visible without waiting for local membership.
   for (const entry of args.entries) {
@@ -236,7 +261,7 @@ export function buildWorktreeAgentRows(args: {
     seenPaneKeys.add(rowEntry.paneKey)
   }
 
-  for (const ra of args.retained) {
+  for (const ra of retained) {
     if (seenPaneKeys.has(ra.entry.paneKey)) {
       continue
     }

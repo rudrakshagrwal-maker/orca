@@ -39,15 +39,26 @@ export function buildAgentStatusTabPrefixDropPatch(
   opts?: DropAgentStatusByTabPrefixOptions & { paneKeys?: ReadonlySet<string> }
 ): { patch: Partial<AgentStatusTabPrefixDropState>; hadLive: boolean; removedPaneKeys: string[] } {
   const prefix = `${tabIdPrefix}:`
+  const retirementKeys = closedAgentStatusRetirementKeys(
+    s.recentlyRetiredAgentStatusPaneKeys,
+    prefix,
+    retiredAliasPaneKeys
+  )
+  const retiredKeys = new Set(retirementKeys)
   const matchesPane = (key: string): boolean =>
-    key.startsWith(prefix) && (!opts?.paneKeys || opts.paneKeys.has(key))
+    opts?.paneKeys
+      ? opts.paneKeys.has(key) && key.startsWith(prefix)
+      : key.startsWith(prefix) || retiredKeys.has(key)
   let hadLive = false
   const removedPaneKeys: string[] = []
   const buildPatch = (): Partial<AgentStatusTabPrefixDropState> => {
     const completedOrphanKeys = opts?.paneKeys
       ? []
-      : findCompletedOrphanPaneKeysForTabClose(s, opts?.worktreeId, prefix)
+      : findCompletedOrphanPaneKeysForTabClose(s, opts?.worktreeId, prefix).filter(
+          (key) => !matchesPane(key)
+        )
     const completedOrphanKeySet = new Set(completedOrphanKeys)
+    const extraRemovedKeys = new Set([...completedOrphanKeys, ...retirementKeys])
     const liveKeys = [
       ...Object.keys(s.agentStatusByPaneKey).filter((k) => matchesPane(k)),
       ...completedOrphanKeys
@@ -83,15 +94,11 @@ export function buildAgentStatusTabPrefixDropPatch(
         : removePaneKeysByTabPrefix(
             s.agentConversationsByPaneKey,
             tabIdPrefix,
-            new Set([...completedOrphanKeys, ...retiredAliasPaneKeys])
+            extraRemovedKeys
           )
     const nextRetiredPaneKeys = boundRecentlyRetiredAgentStatusPaneKeys(
       s.recentlyRetiredAgentStatusPaneKeys,
-      closedAgentStatusRetirementKeys(
-        s.recentlyRetiredAgentStatusPaneKeys,
-        prefix,
-        retiredAliasPaneKeys
-      )
+      retirementKeys
     )
     const nextClearedAt = opts?.preserveActivityClearedState
       ? s.activityClearedAtByPaneKey
@@ -100,7 +107,7 @@ export function buildAgentStatusTabPrefixDropPatch(
         : removePaneKeysByTabPrefix(
             s.activityClearedAtByPaneKey,
             tabIdPrefix,
-            completedOrphanKeySet
+            extraRemovedKeys
           )
     const nextManualUnread = opts?.preserveActivityClearedState
       ? s.manuallyUnreadTurnsByPaneKey
@@ -109,7 +116,7 @@ export function buildAgentStatusTabPrefixDropPatch(
         : removePaneKeysByTabPrefix(
             s.manuallyUnreadTurnsByPaneKey,
             tabIdPrefix,
-            completedOrphanKeySet
+            extraRemovedKeys
           )
 
     if (

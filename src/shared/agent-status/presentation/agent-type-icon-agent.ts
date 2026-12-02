@@ -58,8 +58,8 @@ export function agentTypeToIconAgent(
   if (!agentType || agentType === 'unknown') {
     return null
   }
-  if (agentType === 'dsb') {
-    return 'dsb'
+  if (agentType === 'dsb' || agentType === 'gemini') {
+    return agentType
   }
   return isTuiAgent(agentType) && Object.hasOwn(ICONABLE_AGENT_TYPES, agentType) ? agentType : null
 }

@@ -28,6 +28,29 @@ function claudeEvent(state: HookListenerState, paneKey: string, payload: Record<
 }
 
 describe('Claude background task status', () => {
+  it('publishes Bash identity and retires command rows when inventory drops them', () => {
+    const state = createHookListenerState()
+    claudeEvent(state, SOURCE_PANE, { hook_event_name: 'UserPromptSubmit', prompt: 'Run tasks' })
+    const launch = (id: string, command: string) => claudeEvent(state, SOURCE_PANE, {
+      hook_event_name: 'PostToolUse',
+      tool_name: 'Bash',
+      tool_input: { command, description: 'Check the build' },
+      tool_response: { backgroundTaskId: id }
+    })
+    launch('b12345678', 'agy --help')
+    const running = launch('b87654321', 'sleep 15')
+    expect(running?.subagents).toMatchObject([
+      { id: 'b12345678', kind: 'command', agentType: 'antigravity', description: 'Check the build' },
+      { id: 'b87654321', kind: 'command', description: 'Check the build' }
+    ])
+    expect(running?.subagents?.[1]?.agentType).toBeUndefined()
+    const stopped = claudeEvent(state, SOURCE_PANE, {
+      hook_event_name: 'Stop',
+      background_tasks: []
+    })
+    expect(stopped?.subagents).toBeUndefined()
+  })
+
   // SDK local_* names share inventory classification; teammate tasks stay running permanently, so lifecycle events own their pane state (#8825).
 
   it('drains the Claude 2.1.229 background-task completion sequence', () => {

@@ -8,14 +8,15 @@ import { agentRowDisplayDotState } from '@/lib/agent-status/presentation/agent-r
 import { useNow } from '@/hooks/use-now'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import type { DashboardAgentRow } from '@/components/dashboard/useDashboardData'
-import { resolveAgentSessionTitle } from '../../../../../../shared/tab-title-resolution'
+import { meaningfulAgentSessionTitle, resolveAgentSessionTitle } from '../../../../../../shared/tab-title-resolution'
 import { formatAgentTypeLabel } from '../../../../../../shared/agent-status/presentation/agent-type-label'
 import { formatCompactDuration } from '../../../../../../shared/agent-status/presentation/agent-row-decay-state'
 import { parsePaneKey } from '../../../../../../shared/workspace-layout/stable-pane-id'
 import { resolveRuntimePaneTitleForLeaf } from '../../../../../../shared/runtime-pane-title-leaf-id'
 import { activateAndRevealWorktree } from '@/lib/workspace/activation/worktree-activation'
 import { useWorktreeAgentActivation } from './use-worktree-agent-activation'
-import { liveAgentTabRows } from './live-agent-tab-rows'
+import { liveAgentTabRows, type LiveAgentTabRow } from './live-agent-tab-rows'
+import { resolveAgentRowPaneLiveTitle } from '@/components/dashboard/agent-row-pane-live-title'
 import { EMPTY_TABS } from './worktree-card-empty-inputs'
 import {
   selectLivePtyIdsForWorktree,
@@ -32,14 +33,16 @@ function LiveAgentRow({
   title,
   agentType,
   state,
-  elapsed,
+  startedAt,
+  now,
   onActivate
 }: {
   tabId?: string
   title: string
   agentType: string
   state: AgentDotState
-  elapsed: number
+  startedAt: number
+  now: number
   onActivate: () => void
 }): React.JSX.Element {
   return (
@@ -57,14 +60,15 @@ function LiveAgentRow({
         <TooltipContent side="right">{title}</TooltipContent>
       </Tooltip>
       <AgentStateDot state={state} />
-      <span className="shrink-0 tabular-nums text-muted-foreground">
-        {formatCompactDuration(elapsed)}
-      </span>
+      {startedAt > 0 && (
+        <span className="shrink-0 tabular-nums text-muted-foreground">
+          {formatCompactDuration(now - startedAt)}
+        </span>
+      )}
     </button>
   )
 }
 
-// Count agent tabs, including launch-only agents; subagents share their parent's tab.
 export function WorktreeLiveAgentRows({
   worktreeId,
   agents,
@@ -76,12 +80,12 @@ export function WorktreeLiveAgentRows({
 }): React.JSX.Element | null {
   const t = useTranslate()
   const [expanded, setExpanded] = useState(false)
-  const [expandedSubagentTabs, setExpandedSubagentTabs] = useState<Set<string>>(() => new Set())
-  const subagentsByTab = useMemo(
+  const [expandedSubagentPanes, setExpandedSubagentPanes] = useState<Set<string>>(() => new Set())
+  const subagentsByPane = useMemo(
     () =>
       Map.groupBy(
         agents.filter((row) => row.rowSource === 'subagent'),
-        (row) => row.tab.id
+        (row) => row.activationPaneKey
       ),
     [agents]
   )
@@ -106,21 +110,16 @@ export function WorktreeLiveAgentRows({
   )
   const foreground = useAppStore((s) => selectPaneForegroundAgentsForWorktree(s, worktreeId))
   const ptys = useAppStore((s) => selectLivePtyIdsForWorktree(s, worktreeId))
-  const titles = useAppStore(
-    useShallow((s) =>
-      tabs.map((tab) => {
-        const layout = s.terminalLayoutsByTabId?.[tab.id]
-        return layout?.activeLeafId
-          ? resolveRuntimePaneTitleForLeaf(
-              layout,
-              s.runtimePaneTitlesByTabId?.[tab.id],
-              layout.activeLeafId
-            )
-          : null
-      })
-    )
+  const paneTitleSources = useAppStore(
+    useShallow((s) => tabs.map((tab) => s.runtimePaneTitlesByTabId?.[tab.id]))
   )
-  const liveTitles = new Map(tabs.map((tab, i) => [tab.id, titles[i]]))
+  const paneLayouts = useAppStore(
+    useShallow((s) => tabs.map((tab) => s.terminalLayoutsByTabId?.[tab.id]))
+  )
+  const splitTabIds = useMemo(
+    () => new Set(tabs.filter((_, index) => paneLayouts[index]?.root?.type === 'split').map((tab) => tab.id)),
+    [tabs, paneLayouts]
+  )
   const parentSignature = useAppStore((s) =>
     JSON.stringify([...selectTabAgentParents(s, worktreeId)])
   )
@@ -134,9 +133,10 @@ export function WorktreeLiveAgentRows({
         foreground,
         new Set(structuredIds),
         new Map(JSON.parse(parentSignature)),
-        contexts
+        contexts,
+        splitTabIds
       ),
-    [allTabs, agents, ptys, foreground, structuredIds, parentSignature, contexts]
+    [allTabs, agents, ptys, foreground, structuredIds, parentSignature, contexts, splitTabIds]
   )
   const now = useNow(30_000)
   const activate = useWorktreeAgentActivation(worktreeId)
@@ -152,17 +152,52 @@ export function WorktreeLiveAgentRows({
       useAppStore.getState().setActiveTab(tabId)
     }
   }
-  const toggleSubagents = (tabId: string) => {
-    setExpandedSubagentTabs((current) => {
+  const toggleSubagents = (paneKey: string) => {
+    setExpandedSubagentPanes((current) => {
       const next = new Set(current)
-      if (!next.delete(tabId)) {
-        next.add(tabId)
+      if (!next.delete(paneKey)) {
+        next.add(paneKey)
       }
       return next
     })
   }
   if (!rows.length) {
     return null
+  }
+  const agentCount = rows.reduce((count, row) => {
+    const paneRows = [row, ...(row.splitPanes ?? [])]
+    return count + paneRows.reduce(
+      (total, pane) =>
+        total +
+        1 +
+        (subagentsByPane.get(pane.paneKey)?.filter((child) => child.agentType !== 'shell').length ??
+          0),
+      0
+    )
+  }, 0)
+  const visibleRows = (expanded ? rows : rows.slice(0, 6)).flatMap((row) => [
+    row,
+    ...(row.splitPanes ?? []).map((pane) => ({ ...pane, depth: row.depth }))
+  ])
+  const titleForRow = (row: LiveAgentTabRow) => {
+    const tabIndex = tabs.findIndex((tab) => tab.id === row.tab.id)
+    const layout = paneLayouts[tabIndex]
+    const titles = paneTitleSources[tabIndex]
+    const paneKey = row.activationPaneKey ?? row.paneKey
+    const paneTitle = resolveAgentRowPaneLiveTitle(
+      layout,
+      titles,
+      paneKey ? parsePaneKey(paneKey)?.leafId : undefined,
+      row.runtimePaneId
+    )
+    const agentLabel = formatAgentTypeLabel(row.agentType)
+    if (paneTitle !== undefined) {
+      return row.taskTitle ?? (meaningfulAgentSessionTitle(paneTitle ?? '') || agentLabel)
+    }
+    const liveTitle = layout?.activeLeafId
+      ? resolveRuntimePaneTitleForLeaf(layout, titles, layout.activeLeafId)
+      : null
+    return row.taskTitle ?? resolveAgentSessionTitle(row.tab, liveTitle, agentLabel, row.providerSessionId)
   }
   return (
     <div
@@ -174,32 +209,26 @@ export function WorktreeLiveAgentRows({
     >
       <div className="px-1 text-2xs text-muted-foreground">
         {t('sidebar.agentSummary.agentCount', '{{count}} agents', {
-          count: rows.length,
+          count: agentCount,
           defaultValue_one: '{{count}} agent'
         })}
       </div>
-      {(expanded ? rows : rows.slice(0, 6)).map((row) => {
+      {visibleRows.map((row) => {
         const tabId = row.tab.id
-        const title =
-          row.taskTitle ??
-          resolveAgentSessionTitle(
-            row.tab,
-            liveTitles.get(tabId),
-            formatAgentTypeLabel(row.agentType),
-            row.providerSessionId
-          )
-        const subagents = subagentsByTab.get(tabId)
-        const subagentsExpanded = expandedSubagentTabs.has(tabId)
+        const paneKey = row.paneKey ?? tabId
+        const subagents = subagentsByPane.get(row.paneKey)
+        const subagentsExpanded = expandedSubagentPanes.has(paneKey)
         return (
-          <div key={tabId} style={{ marginLeft: `${row.depth * 1.25}rem` }}>
+          <div key={paneKey} style={{ marginLeft: `${row.depth * 1.25}rem` }}>
             <div className="flex min-w-0">
               <LiveAgentRow
                 tabId={tabId}
-                title={title}
+                title={titleForRow(row)}
                 agentType={row.agentType}
                 state={row.state}
-                elapsed={now - row.stateStartedAt}
-                onActivate={() => activateRow(tabId, row.paneKey)}
+                startedAt={row.startedAt}
+                now={now}
+                onActivate={() => activateRow(tabId, row.activationPaneKey ?? row.paneKey)}
               />
               {subagents && (
                 <button
@@ -226,7 +255,7 @@ export function WorktreeLiveAgentRows({
                         )
                   }
                   aria-expanded={subagentsExpanded}
-                  onClick={() => toggleSubagents(tabId)}
+                  onClick={() => toggleSubagents(paneKey)}
                   onKeyDown={(event) => {
                     if (event.key === 'Enter' || event.key === ' ') {
                       event.stopPropagation()
@@ -245,8 +274,9 @@ export function WorktreeLiveAgentRows({
                     title={child.entry.prompt || formatAgentTypeLabel(child.agentType)}
                     agentType={child.agentType}
                     state={agentRowDisplayDotState(child)}
-                    elapsed={now - child.entry.stateStartedAt}
-                    onActivate={() => activateRow(tabId, child.activationPaneKey)}
+                    startedAt={child.startedAt}
+                    now={now}
+                    onActivate={() => activateRow(tabId, row.activationPaneKey ?? child.activationPaneKey)}
                   />
                 ))}
               </div>

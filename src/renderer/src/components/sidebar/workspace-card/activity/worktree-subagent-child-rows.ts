@@ -10,6 +10,12 @@ import {
   type AgentChildDisplayState
 } from '../../../../../../shared/agent-status/child-work/agent-status-child-work-display'
 import { buildRunningAgentChildRowModels } from '../../../../../../shared/running-agent-child-rows'
+import {
+  claudeBackgroundCommandRowAgentType,
+  isClaudeShellTaskId
+} from '../../../../../../shared/claude-background-task-kind'
+import { formatAgentTypeLabel } from '../../../../../../shared/agent-status/presentation/agent-type-label'
+import { agentEntrySessionStartedAt } from '../../../../../../shared/agent-session/lifecycle/agent-session-start-time'
 import { agentChildRowName } from '@/components/agent-child-row-text'
 import type { TerminalTab } from '../../../../../../shared/workspace-layout/terminal-tab-types'
 
@@ -30,20 +36,30 @@ function childDashboardRow(
   tab: TerminalTab
 ): DashboardAgentRow {
   const state = agentRowStateFor(row.displayState)
-  const startedAt = row.firstObservedAt > 0 ? row.firstObservedAt : parentEntry.stateStartedAt
+  const startedAt = Math.max(row.firstObservedAt, agentEntrySessionStartedAt(parentEntry))
   const paneKey = subagentRowKey(parentEntry.paneKey, row.id)
   const detail = row.detail
+  const isCommand = row.kind === 'command'
+  const agentType = isCommand ? claudeBackgroundCommandRowAgentType(row.agentType) : row.agentType
+  const agentLabel = isCommand ? formatAgentTypeLabel(agentType) : ''
+  const name = isCommand
+    ? row.name && row.name !== row.agentType
+      ? agentLabel + ' \u00b7 ' + row.name
+      : agentLabel
+    : row.name || row.idSuffix
+      ? agentChildRowName(row)
+      : ''
   const entry: AgentStatusEntry = {
     state: state === 'idle' || state === 'unverifiable' ? 'done' : state,
     ...(row.displayState === 'monitoring' ? { workingMode: 'monitoring' as const } : {}),
     // An unnamed child still needs its id tail, so it reads as the compact row does.
-    prompt: row.name || row.idSuffix ? agentChildRowName(row) : '',
+    prompt: name,
     // The parent's delivery clock; the child's own evidence clock rides `evidenceObservedAt`.
     updatedAt: parentEntry.updatedAt,
     ...(row.observedAt !== undefined ? { evidenceObservedAt: row.observedAt } : {}),
     stateStartedAt: startedAt,
-    agentType: row.agentType,
-    model: row.model,
+    agentType,
+    model: isCommand ? undefined : row.model,
     ...(detail?.kind === 'operation'
       ? {
           toolName: detail.toolName,
@@ -58,7 +74,7 @@ function childDashboardRow(
     orchestration: {
       taskId: `subagent:${row.id}`,
       dispatchId: `subagent:${row.id}`,
-      displayName: row.name || row.idSuffix ? agentChildRowName(row) : undefined,
+      displayName: name || undefined,
       parentPaneKey: parentEntry.paneKey
     }
   }
@@ -66,12 +82,12 @@ function childDashboardRow(
     paneKey,
     entry,
     tab,
-    agentType: row.agentType ?? 'unknown',
+    agentType: agentType ?? 'unknown',
     rowSource: 'subagent',
     state,
     activationPaneKey: parentEntry.paneKey,
     startedAt,
-    childRow: row
+    childRow: isCommand ? { ...row, name, agentType, model: undefined } : row
   }
 }
 
@@ -84,7 +100,16 @@ export function buildSubagentChildRows(args: {
 }): DashboardAgentRow[] {
   const { parentEntry } = args
   const context = agentChildRowContextForParent(parentEntry, args.parentIsFresh)
-  return buildRunningAgentChildRowModels(parentEntry, context).map((row) =>
-    childDashboardRow(row, parentEntry, args.tab)
-  )
+  return buildRunningAgentChildRowModels(parentEntry, context, parentEntry.agentType === 'claude')
+    .filter((row) => {
+      if (row.kind === 'command') {
+        return parentEntry.children === undefined || row.canStop
+      }
+      return (
+        parentEntry.children !== undefined ||
+        parentEntry.agentType !== 'claude' ||
+        !isClaudeShellTaskId(row.id)
+      )
+    })
+    .map((row) => childDashboardRow(row, parentEntry, args.tab))
 }

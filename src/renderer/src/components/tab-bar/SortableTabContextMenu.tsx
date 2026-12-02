@@ -1,4 +1,13 @@
-import { Pencil, Pin, PinOff, SquareTerminal, Timer, X } from 'lucide-react'
+import {
+  PanelBottomClose,
+  PanelRightClose,
+  Pencil,
+  Pin,
+  PinOff,
+  SquareTerminal,
+  Timer,
+  X
+} from 'lucide-react'
 import {
   ContextMenuItem,
   ContextMenuSeparator,
@@ -9,6 +18,10 @@ import type { TerminalTab } from '../../../../shared/workspace-layout/terminal-t
 import { useAppStore } from '../../store'
 import { formatShortcutLabel, useOptionalShortcutLabel } from '@/hooks/useShortcutLabel'
 import { translate } from '@/i18n/i18n'
+import {
+  canRunNativeChatSplitTarget,
+  runNativeChatSplitTarget
+} from '@/components/native-chat/pane/routing/native-chat-layout-actions'
 import { useTranslate } from '@/i18n/use-translate'
 import { TerminalTabSplitMenuSection } from './TerminalTabSplitMenuSection'
 import { TabSessionSurfaceSwitchMenuItems } from './TabSessionSurfaceSwitchMenuItems'
@@ -138,6 +151,10 @@ export function SortableTabContextMenu({
   const splitRightShortcut = formatShortcutLabel('terminal.splitRight', keybindings)
   const splitDownShortcut = formatShortcutLabel('terminal.splitDown', keybindings)
 
+  const chatSplitTarget = { kind: 'workspace-tab' as const, unifiedTabId, groupId }
+  const canSplitChat =
+    nativeChat !== undefined && canRunNativeChatSplitTarget(useAppStore.getState(), chatSplitTarget)
+
   const closeShortcut = useOptionalShortcutLabel('tab.close')
   const renameShortcut = useOptionalShortcutLabel('tab.rename')
   // Keep the route back from chat even while switching terminals into chat is disabled.
@@ -166,6 +183,20 @@ export function SortableTabContextMenu({
         splitDownShortcut={splitDownShortcut}
         showTerminalSplit={canSplitTerminal}
       />
+      {canSplitChat ? (
+        <>
+          <ContextMenuItem onSelect={() => runNativeChatSplitTarget(chatSplitTarget, 'right')}>
+            <PanelRightClose className="size-3.5 shrink-0" />
+            {t('auto.components.cmd.j.quick.actions.splitChatRight', 'Split Chat Right')}
+            <ContextMenuShortcut>{splitRightShortcut}</ContextMenuShortcut>
+          </ContextMenuItem>
+          <ContextMenuItem onSelect={() => runNativeChatSplitTarget(chatSplitTarget, 'down')}>
+            <PanelBottomClose className="size-3.5 shrink-0" />
+            {t('auto.components.cmd.j.quick.actions.splitChatDown', 'Split Chat Down')}
+            <ContextMenuShortcut>{splitDownShortcut}</ContextMenuShortcut>
+          </ContextMenuItem>
+        </>
+      ) : null}
       {showTerminalViewSwitch ? (
         <>
           <ContextMenuSeparator />

@@ -4,6 +4,6 @@ export function backgroundJobsDisabled(): boolean {
 }
 
 export function preserveGlobalAgentConfiguration(): boolean {
-  // RA: the source registry limits configuration writes to Claude Code and Codex.
+  // The managed hook registry limits configuration writes to supported agents.
   return false
 }

@@ -252,18 +252,19 @@ export function buildLegacyAgentChildRowModels(
       deriveAgentChildDisplayState({ state: subagent.state, membership: 'live' }, null),
       context
     )
-    const named = childName({ ...subagent, kind: 'agent' })
+    const kind = subagent.kind ?? 'agent'
+    const named = childName({ ...subagent, kind })
     const name = named.name
     return {
       id: subagent.id,
       providerId: subagent.id,
-      kind: 'agent',
+      kind,
       displayState,
       ...named,
       ...(subagent.agentType !== undefined ? { agentType: subagent.agentType } : {}),
       ...(subagent.model !== undefined ? { model: subagent.model } : {}),
       detail: agentChildRowDetail(
-        { evidence: 'child', kind: 'agent', name, agentType: subagent.agentType, settled: false },
+        { evidence: 'child', kind, name, agentType: subagent.agentType, settled: false },
         displayState
       ),
       firstObservedAt: subagent.startedAt,

@@ -5,10 +5,14 @@ import type { TerminalLayoutSnapshot } from '../../../../shared/workspace-layout
 export function resolveAgentRowPaneLiveTitle(
   layout: TerminalLayoutSnapshot | undefined,
   paneTitles: Record<number, string> | undefined,
-  leafId: string | null | undefined
+  leafId: string | null | undefined,
+  runtimePaneId?: number
 ): string | null | undefined {
   if (layout?.root?.type !== 'split') {
     return undefined
+  }
+  if (runtimePaneId !== undefined) {
+    return paneTitles?.[runtimePaneId] ?? null
   }
   if (!leafId) {
     return null

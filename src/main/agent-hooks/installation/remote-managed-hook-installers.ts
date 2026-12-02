@@ -6,6 +6,7 @@ import type {
   AgentHookTarget
 } from '../../../shared/agent-hook-listener/configuration/agent-hook-types'
 
+import { antigravityHookService } from '../../antigravity/hook-service'
 import { claudeHookService } from '../../claude/hook-service'
 import { codexHookService } from '../../codex/hooks/installation/hook-service'
 
@@ -49,7 +50,8 @@ const REMOTE_MANAGED_HOOK_INSTALLERS: readonly RemoteManagedHookInstaller[] = [
         codexHomeDir: options?.codexHomeDir,
         deferTrustUntilConfigToml: options?.deferTrustUntilConfigToml
       })
-  ]
+  ],
+  ['antigravity', (sftp, remoteHome) => antigravityHookService.installRemote(sftp, remoteHome)]
 ]
 
 export const REMOTE_MANAGED_HOOK_INSTALLER_AGENTS: readonly AgentHookInstallStatus['agent'][] =

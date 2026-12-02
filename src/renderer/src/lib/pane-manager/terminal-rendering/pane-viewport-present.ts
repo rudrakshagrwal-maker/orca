@@ -78,9 +78,6 @@ export function presentPaneViewport(pane: ManagedPane): void {
     return
   }
   const internal = pane as ManagedPaneInternal
-  if (internal.webglDisabledAfterContextLoss) {
-    return
-  }
   try {
     // Visible reveal can beat IntersectionObserver unpause; force a full present (refresh fallback if internals are absent). No-box panes must remain paused with full-refresh/resize latches intact: the observer may never re-pause, and clearing them loses reveal’s owed repaint.
     if (isManagedPaneDisplayNone(pane)) {

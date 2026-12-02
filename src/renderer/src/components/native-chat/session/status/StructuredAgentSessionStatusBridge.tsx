@@ -168,7 +168,9 @@ function installStatusProjection(): () => void {
       useAppStore.getState().transactAgentStatuses((transaction) => {
         for (const old of removed) {
           if (!members.has(old.paneKey)) {
-            transaction.getState().removeAgentStatus(old.paneKey)
+            transaction.getState().removeAgentStatus(old.paneKey, {
+              preserveActivityReceipts: true
+            })
           }
         }
         for (const input of dirty) {
