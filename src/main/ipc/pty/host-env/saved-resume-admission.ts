@@ -103,9 +103,9 @@ export async function admitColdRestoreReattach(
           row.paneKey === paneKey &&
           !row.structuredHost &&
           !row.connectionId &&
-          shouldUseStatusForColdRestore({ ...row, updatedAt: row.receivedAt }, saved)
+          shouldUseStatusForColdRestore({ ...row, updatedAt: row.evidenceObservedAt ?? row.receivedAt }, saved)
       )
-      .sort((a, b) => b.receivedAt - a.receivedAt)
+      .sort((a, b) => (b.evidenceObservedAt ?? b.receivedAt) - (a.evidenceObservedAt ?? a.receivedAt))
       .flatMap((row) =>
         row.agentType && row.providerSession
           ? [{ agent: row.agentType, providerSession: row.providerSession }]

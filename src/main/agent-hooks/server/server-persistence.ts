@@ -216,6 +216,10 @@ export abstract class AgentHookServerPersistence extends AgentHookServerHydratio
       if (launchToken) {
         fingerprint += `\n${paneKey}\t${launchToken}`
       }
+      // RA: a crash must not reopen the Claude chat this pane just moved away from.
+      if (payload.payload.agentType === 'claude' && payload.providerSession?.id) {
+        fingerprint += `\n${paneKey}\tclaude:${payload.providerSession.id}`
+      }
     }
     return fingerprint
   }

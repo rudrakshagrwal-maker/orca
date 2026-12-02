@@ -205,7 +205,7 @@ export function AppWorkspaceShell(props: { layout: AppChromeLayout }): React.JSX
             </div>
             {/* RA 2 Dec: shared Tasks live in a fixed right column, out of the left sidebar. */}
             {layout.activeView !== 'settings' ? (
-              <aside className="flex w-[300px] shrink-0 min-h-0 flex-col overflow-y-auto border-l border-border bg-sidebar">
+              <aside className="hidden min-[1100px]:flex w-[300px] shrink-0 min-h-0 flex-col overflow-y-auto border-l border-border bg-sidebar">
                 <Suspense fallback={null}>
                   <SidebarTasks />
                 </Suspense>

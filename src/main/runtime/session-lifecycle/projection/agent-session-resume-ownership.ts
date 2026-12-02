@@ -220,7 +220,7 @@ export abstract class OrcaRuntimeWithAgentSessionResumeOwnership extends OrcaRun
         row.providerSession !== undefined &&
         (record.agent !== 'claude' ||
           row.agentType !== 'claude' ||
-          row.receivedAt >= record.updatedAt) &&
+          (row.evidenceObservedAt ?? row.receivedAt) >= record.updatedAt) &&
         // Judge a hook-read record by the rows it was read from.
         (!fromHookRows || isPaneLocalHookRow(row, record.worktreeId)) &&
         !agentProviderSessionsEqual(record.agent, row.providerSession, record.providerSession)
