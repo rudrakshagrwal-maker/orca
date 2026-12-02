@@ -21,6 +21,8 @@ const Settings = lazy(() => import('../components/settings/Settings'))
 
 const Terminal = lazy(() => import('../components/Terminal'))
 
+const SidebarTasks = lazy(() => import('../components/sidebar/tasks/SidebarTasks'))
+
 type WorktreeSidebarScrollRefs = {
   scrollOffsetRef: React.MutableRefObject<number>
   scrollAnchorRef: React.MutableRefObject<VirtualizedScrollAnchor>
@@ -196,6 +198,14 @@ export function AppWorkspaceShell(props: { layout: AppChromeLayout }): React.JSX
                 </div>
               </div>
             </div>
+            {/* RA 2 Dec: shared Tasks live in a fixed right column, out of the left sidebar. */}
+            {layout.activeView !== 'settings' ? (
+              <aside className="flex w-[300px] shrink-0 min-h-0 flex-col overflow-y-auto border-l border-border bg-sidebar">
+                <Suspense fallback={null}>
+                  <SidebarTasks />
+                </Suspense>
+              </aside>
+            ) : null}
           </div>
         </div>
         {/* Retain the shell for stable layout while heavy panels disconnect; tasks can unmount it. */}

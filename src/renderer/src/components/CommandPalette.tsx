@@ -30,19 +30,6 @@ export default function CommandPalette(): React.JSX.Element {
         >
           {t('keybindings.title.sessionSearch', 'Search agent chats')}
         </CommandItem>
-        <CommandItem
-          onSelect={() => {
-            const store = useAppStore.getState()
-            store.setSidebarView('tasks')
-            store.setSidebarOpen(true)
-            close()
-            if (store.activeView === 'settings') {
-              store.closeSettingsPage()
-            }
-          }}
-        >
-          {t('ra.sidebar.tasks', 'Tasks')}
-        </CommandItem>
       </CommandList>
     </CommandDialog>
   )

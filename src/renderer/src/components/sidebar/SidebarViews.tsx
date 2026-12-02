@@ -6,7 +6,6 @@ import { useTranslate } from '@/i18n/use-translate'
 import { SidebarFilesSection } from './SidebarFilesSection'
 
 const SessionSearchPanel = lazyWithRetry(() => import('../session-search/SessionSearchPanel'))
-const SidebarTasks = lazyWithRetry(() => import('./tasks/SidebarTasks'))
 
 export function SidebarViews({ children }: { children: ReactNode }): React.JSX.Element {
   const view = useAppStore((s) => s.sidebarView)
@@ -21,9 +20,9 @@ export function SidebarViews({ children }: { children: ReactNode }): React.JSX.E
             size="xs"
             type="single"
             spacing={1}
-            value={view === 'search' ? '' : view}
+            value={view === 'search' || view === 'tasks' ? '' : view}
             onValueChange={(value) => {
-              if (value === 'projects' || value === 'files' || value === 'tasks') {
+              if (value === 'projects' || value === 'files') {
                 setView(value)
               }
             }}
@@ -36,19 +35,12 @@ export function SidebarViews({ children }: { children: ReactNode }): React.JSX.E
             <ToggleGroupItem value="files" className="min-w-0 flex-1">
               {t('sidebar.files', 'Files')}
             </ToggleGroupItem>
-            <ToggleGroupItem value="tasks" className="min-w-0 flex-1">
-              {t('ra.sidebar.tasks', 'Tasks')}
-            </ToggleGroupItem>
           </ToggleGroup>
         </div>
       </div>
-      {view === 'projects' ? children : null}
+      {/* RA 2 Dec: Tasks moved to the right column; an old saved 'tasks' view shows Projects. */}
+      {view === 'projects' || view === 'tasks' ? children : null}
       {view === 'files' ? <SidebarFilesSection /> : null}
-      {view === 'tasks' ? (
-        <Suspense fallback={null}>
-          <SidebarTasks />
-        </Suspense>
-      ) : null}
       {view === 'search' ? (
         <Suspense fallback={null}>
           <SessionSearchPanel />

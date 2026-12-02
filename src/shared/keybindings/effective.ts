@@ -233,7 +233,6 @@ export function keybindingIsActiveInContext(
 // RA: Terminal input keeps these Control chords; their shifted forms belong to Orca.
 const TERMINAL_SHIFTED_ACTIONS: Readonly<Record<string, KeybindingActionId>> = {
   B: 'sidebar.left.toggle',
-  T: 'tab.newTerminal',
   O: 'tab.openMarkdown',
   R: 'app.forceReload'
 }

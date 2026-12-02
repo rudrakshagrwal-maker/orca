@@ -28,7 +28,9 @@ function Set-OrcaInstallShortcut {
     $shortcut = $Shell.CreateShortcut($shortcutPath)
     $shortcut.TargetPath = $AppPath
     $shortcut.WorkingDirectory = Split-Path -Parent $AppPath
-    $shortcut.IconLocation = "$AppPath,0"
+    # RA: a fixed .ico outside the install folder; an exe icon goes blank in the shell cache after each install.
+    $icon = Join-Path $env:LOCALAPPDATA 'orca-ra-builds\orca.ico'
+    $shortcut.IconLocation = if (Test-Path -LiteralPath $icon -PathType Leaf) { "$icon,0" } else { "$AppPath,0" }
     $shortcut.Save()
     if (-not (Test-Path -LiteralPath $shortcutPath -PathType Leaf)) {
         throw "Could not create shortcut $shortcutPath."

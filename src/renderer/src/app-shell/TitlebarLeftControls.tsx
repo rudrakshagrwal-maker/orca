@@ -1,5 +1,4 @@
 import { MoreHorizontal, PanelLeft, RefreshCw } from 'lucide-react'
-import logo from '../../../../resources/logo.svg'
 import { useTranslate } from '@/i18n/use-translate'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import {
@@ -32,9 +31,8 @@ export function TitlebarLeftControls({ layout }: { layout: AppChromeLayout }): R
         {hasMacTrafficLights && !layout.isFullScreen ? (
           <div className="titlebar-traffic-light-pad" />
         ) : hasCustomTitleBar ? (
-          /* Replace native Windows/Linux chrome with logo and application-menu access. */
+          /* RA 2 Dec: no logo in the titlebar; application-menu access only. */
           <>
-            <img src={logo} alt="" aria-hidden className="titlebar-logo" />
             <Tooltip>
               <TooltipTrigger asChild>
                 <button

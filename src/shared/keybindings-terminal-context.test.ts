@@ -32,24 +32,26 @@ describe('terminal Control shortcuts', () => {
       'worktree.quickOpen': ['Ctrl+O'],
       'terminal.clear': ['Ctrl+R']
     }
-    for (const key of ['b', 't', 'o', 'r']) {
+    for (const key of ['b', 'o', 'r']) {
       expect(owners(key, false, terminal, 'win32', overrides)).toEqual([])
       expect(owners(key, false, terminal, 'linux', overrides)).toEqual([])
       expect(owners(key, false, terminal, 'darwin', overrides)).toEqual([])
     }
   })
 
+  it('gives Ctrl+T to Orca inside terminals (RA 2 Dec)', () => {
+    expect(owners('t', false, { context: 'terminal' })).toEqual(['tab.newTerminal'])
+    expect(owners('t', false, { context: 'terminal' }, 'linux')).toEqual(['tab.newTerminal'])
+  })
+
   it('routes shifted terminal chords to one owner under either priority policy', () => {
     for (const terminalShortcutPolicy of ['orca-first', 'terminal-first'] as const) {
       const terminal = { context: 'terminal', terminalShortcutPolicy } as const
       expect(owners('b', true, terminal)).toEqual(['sidebar.left.toggle'])
-      expect(owners('t', true, terminal)).toEqual(['tab.newTerminal'])
       expect(owners('o', true, terminal)).toEqual(['tab.openMarkdown'])
       expect(owners('r', true, terminal)).toEqual(['app.forceReload'])
       expect(owners('b', true, terminal, 'linux')).toEqual(['sidebar.left.toggle'])
-      expect(owners('t', true, terminal, 'linux')).toEqual(['tab.newTerminal'])
       expect(owners('b', true, terminal, 'darwin')).toEqual(['sidebar.left.toggle'])
-      expect(owners('t', true, terminal, 'darwin')).toEqual(['tab.newTerminal'])
       expect(owners('o', true, terminal, 'darwin')).toEqual(['tab.openMarkdown'])
       expect(owners('r', true, terminal, 'darwin')).toEqual(['app.forceReload'])
     }
@@ -76,7 +78,7 @@ describe('terminal Control shortcuts', () => {
 
   it('keeps disabled actions disabled and honors unrelated remaps', () => {
     const terminal = { context: 'terminal' } as const
-    expect(owners('t', true, terminal, 'win32', { 'tab.newTerminal': [] })).toEqual([])
+    expect(owners('t', false, terminal, 'win32', { 'tab.newTerminal': [] })).toEqual([])
     expect(
       keybindingMatchesAction(
         'tab.newTerminal',
