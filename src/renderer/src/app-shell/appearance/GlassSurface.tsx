@@ -6,10 +6,7 @@ const BORDER_RADIUS = 16
 const DISPLACE = 2.5
 const DISTORTION_SCALE = -160
 const SATURATION = 1.15
-const FRAME_STYLE = {
-  borderRadius: BORDER_RADIUS,
-  '--glass-frost': 0.27
-} as CSSProperties
+const FRAME_STYLE = { borderRadius: BORDER_RADIUS } as CSSProperties
 
 export function GlassSurface(): React.JSX.Element | null {
   const backdrop = useContext(PaintedBackdropContext)

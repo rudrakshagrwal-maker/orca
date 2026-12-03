@@ -63,6 +63,15 @@
   border-radius: inherit;
 }
 
+/* RA: terminal glass sits a step darker than the sidebar so text reads first. */
+.glass-surface {
+  --glass-frost: 0.27;
+}
+
+.workspace-main-panel > .glass-surface {
+  --glass-frost: 0.4;
+}
+
 .glass-surface-outgoing {
   opacity: 0;
 }
