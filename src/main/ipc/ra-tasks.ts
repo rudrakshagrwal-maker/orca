@@ -1,9 +1,9 @@
 import { app, ipcMain, type IpcMainInvokeEvent } from 'electron'
-import { existsSync } from 'node:fs'
 import { access, readFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { runProcess } from '@orca/process-host'
+import { resolvePython } from './ra-python'
 import { z } from 'zod'
 import { TASK_COMPANIES, TASK_OWNERS, taskDay, type TaskSnapshot } from '../../shared/ra-tasks'
 import { isTrustedUIRenderer, sendToTrustedUIRenderer } from './ui'
@@ -65,16 +65,13 @@ async function runTaskCli<T>(args: string[], schema: z.ZodType<T>): Promise<T> {
   await access(taskScript).catch(() => {
     throw new Error('Could not find the shared task CLI.')
   })
-  const localAppData = process.env.LOCALAPPDATA ?? join(homedir(), 'AppData', 'Local')
-  const userLauncher = join(localAppData, 'Microsoft', 'WindowsApps', 'py.exe')
-  const systemLauncher = join(process.env.SystemRoot ?? 'C:\\Windows', 'py.exe')
   const result = await runProcess({
-    program: existsSync(userLauncher) ? userLauncher : systemLauncher,
+    program: resolvePython(),
     args: ['-X', 'utf8', taskScript, '--json', '--store', taskStore, ...args],
     env: { ...process.env, PYTHONIOENCODING: 'utf-8' },
     timeoutMs: 20_000
   }).catch(() => {
-    throw new Error('Could not launch the shared task CLI with py.exe.')
+    throw new Error('Could not launch the shared task CLI with Python.')
   })
   if (result.timedOut) {
     throw new Error('The shared task CLI timed out. Refresh to check the current state.')

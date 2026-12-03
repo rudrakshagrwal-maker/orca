@@ -1,9 +1,9 @@
 import { ipcMain, type IpcMainInvokeEvent } from 'electron'
-import { existsSync } from 'node:fs'
 import { access } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { runProcess } from '@orca/process-host'
+import { resolvePython } from './ra-python'
 import { z } from 'zod'
 import { isTrustedUIRenderer } from './ui'
 
@@ -31,11 +31,8 @@ function requireRoutineWindow(event: IpcMainInvokeEvent): void {
 
 async function runRoutineCli(args: string[]): Promise<string> {
   await access(routineScript).catch(() => { throw new Error('Could not find the routines CLI.') })
-  const localAppData = process.env.LOCALAPPDATA ?? join(homedir(), 'AppData', 'Local')
-  const userLauncher = join(localAppData, 'Microsoft', 'WindowsApps', 'py.exe')
-  const systemLauncher = join(process.env.SystemRoot ?? 'C:\\Windows', 'py.exe')
   const result = await runProcess({
-    program: existsSync(userLauncher) ? userLauncher : systemLauncher,
+    program: resolvePython(),
     args: ['-B', '-X', 'utf8', routineScript, 'routine', ...args],
     env: { ...process.env, PYTHONIOENCODING: 'utf-8' },
     timeoutMs: 20_000
