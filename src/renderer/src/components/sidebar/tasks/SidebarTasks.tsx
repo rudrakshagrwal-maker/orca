@@ -7,6 +7,44 @@ import { useNowSnapshot } from '@/hooks/use-now'
 import { readIpcErrorDetail } from '@/runtime/errors/ipc-error'
 import { isWaitingOnRa, taskDay, type OpenTask, type RaTasksApi, type TaskSnapshot } from '../../../../../shared/ra-tasks'
 import { ProjectTile } from '../RaProjectCards'
+import { AgentTypeIcon } from '@/components/agent/icons/agent-type-icon'
+import { useSidebarAgentRows } from '../use-sidebar-agent-rows'
+import { activateWorktreeAgentPane } from '../workspace-card/activity/use-worktree-agent-activation'
+import { resolveAgentSessionTitle } from '../../../../../shared/tab-title-resolution'
+
+const WAITING_STATES = new Set(['waiting', 'blocked', 'permission'])
+
+/** RA: Waiting on you lists only live agent sessions that are asking him something right now. */
+function WaitingAgents(): React.JSX.Element | null {
+  const { rows } = useSidebarAgentRows()
+  const waiting = rows.filter((row) => row.rowSource === 'live' && WAITING_STATES.has(row.state))
+  if (!waiting.length) return null
+  return <>
+    <section className="ra-task-section" data-open="true" data-waiting="true">
+      <div className="ra-section-heading">
+        <AgentQuestionIcon className="ra-icon ra-question" />
+        <span className="ra-label">Waiting on you</span>
+        <span className="ra-count">{waiting.length}</span>
+      </div>
+      <div className="ra-task-body">
+        {waiting.map((row) => {
+          const title = resolveAgentSessionTitle(row.tab, row.entry.terminalTitle, 'Untitled session')
+          return <button
+            type="button"
+            className="ra-task-row"
+            key={row.paneKey}
+            title={title}
+            onClick={() => activateWorktreeAgentPane(row.tab.worktreeId, row.tab.id, row.activationPaneKey ?? row.paneKey)}
+          >
+            <AgentTypeIcon agentType={row.agentType} size={14} />
+            <span className="ra-label">{title}</span>
+          </button>
+        })}
+      </div>
+    </section>
+    <div className="ra-divider" />
+  </>
+}
 
 const PROJECT_NAMES = { EV: 'EcoValley', SAFURE: 'SAFURE', A2Z: 'A2Z Livestock', SIDE: 'Side projects', SETUP: 'Workspace' }
 
@@ -108,17 +146,7 @@ function TaskList({ api, active, expanded }: { api: RaTasksApi; active: boolean;
       <button type="button" onClick={() => setRevision((value) => value + 1)}>Retry</button>
     </div> : null}
     {!snapshot ? (error ? null : <p className="ra-empty">Loading tasks…</p>) : <>
-      {/* RA: Waiting on you shows only when something is actually waiting. */}
-      {tasks.some(isWaitingOnRa) ? <>
-        <TaskSection
-          name="Waiting on you"
-          tasks={tasks.filter(isWaitingOnRa)}
-          icon={<AgentQuestionIcon className="ra-icon ra-question" />}
-          expanded={expanded}
-          waiting
-        />
-        <div className="ra-divider" />
-      </> : null}
+      <WaitingAgents />
       {(['SETUP', 'SAFURE', 'EV', 'A2Z', 'SIDE'] as const).map((project) => <TaskSection
         key={project}
         name={PROJECT_NAMES[project]}

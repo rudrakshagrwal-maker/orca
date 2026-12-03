@@ -114,7 +114,7 @@
 .ra-task-who { color: var(--ra-faint); font-size: 11.5px; white-space: nowrap; max-width: 90px; overflow: hidden; text-overflow: ellipsis; }
 .ra-status { width: 14px; height: 14px; flex: none; }
 .ra-chrome .ra-question { color: #ea580c; }
-.ra-running { color: var(--ra-muted); }
+.ra-running { color: #eab308; } /* RA: in progress = amber, same as a working agent */
 .ra-next { color: #555; }
 .ra-task-section[data-waiting='true'] > .ra-section-heading { color: #f08a4b; }
 .ra-task-section[data-waiting='true'] > .ra-section-heading .ra-count { color: inherit; }
