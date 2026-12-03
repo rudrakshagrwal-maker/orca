@@ -1,7 +1,6 @@
-import { useContext, useEffect } from 'react'
+import { useEffect } from 'react'
 import { applyTerminalAppearance } from './terminal-appearance'
 import { useThemeBackgroundStore } from '@/store/appearance/theme-background'
-import { isPaintedTerminal, PaintedBackdropContext } from '@/app-shell/appearance/painted-background'
 
 import type { UseTerminalPaneLifecycleDeps } from '../mounting/terminal-pane-lifecycle-types'
 import type { TerminalPaneLifecycleRefs } from '../mounting/use-terminal-pane-lifecycle-refs'
@@ -10,7 +9,6 @@ export function useMountedTerminalAppearance(
   deps: Pick<
     UseTerminalPaneLifecycleDeps,
     | 'managerRef'
-    | 'containerRef'
     | 'settingsRef'
     | 'settings'
     | 'paneTransportsRef'
@@ -24,7 +22,6 @@ export function useMountedTerminalAppearance(
 ): void {
   // Why: a theme image arrives after plugin themes load, so the single-paint switch must re-run then.
   const themeBackgroundActive = useThemeBackgroundStore((state) => state.active)
-  const paintedBackgroundActive = useContext(PaintedBackdropContext) !== null
   // Why: a plugin terminal font joins the font list only once it loads, so cells re-measure then.
   // RA: installed terminal fonts need no plugin loading subscription.
   useEffect(() => {
@@ -40,17 +37,14 @@ export function useMountedTerminalAppearance(
       deps.paneTransportsRef.current,
       deps.effectiveMacOptionAsAltRef.current,
       deps.paneMode2031Ref.current,
-      deps.paneLastThemeModeRef.current,
-      paintedBackgroundActive && isPaintedTerminal(deps.containerRef.current)
+      deps.paneLastThemeModeRef.current
     )
   }, [
     deps.settings,
     themeBackgroundActive,
-    paintedBackgroundActive,
     deps.systemPrefersDark,
     deps.effectiveMacOptionAsAlt,
     deps.managerRef,
-    deps.containerRef,
     deps.settingsRef,
     deps.paneTransportsRef,
     deps.effectiveMacOptionAsAltRef,

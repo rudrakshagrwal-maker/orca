@@ -50,8 +50,6 @@ const ORCA_CLI_MARKDOWN = [
   "ORCA repo set-name id:<repoId> \"Company project\" --json",
   "ORCA repo set-color id:<repoId> \"#14b8a6\" --json",
   "ORCA settings get --json",
-  "ORCA settings get paintedBackground --json",
-  "ORCA settings set paintedBackground false --json",
   "ORCA settings set terminalGpuAcceleration auto --json",
   "ORCA settings open appearance --json",
   "ORCA settings open repo --repo id:<repoId> --json",

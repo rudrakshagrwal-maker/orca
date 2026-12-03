@@ -14,8 +14,6 @@
   letter-spacing: normal;
   -webkit-font-smoothing: antialiased;
 }
-.app-layout[data-painted-background] .ra-chrome { text-shadow: 0 1px 1px rgb(0 0 0 / .28); }
-.app-layout[data-painted-background] .ra-chrome button { text-shadow: inherit; }
 .ra-chrome button { cursor: default; }
 .ra-chrome button:focus-visible { outline: 1px solid var(--ra-muted); outline-offset: -1px; }
 .ra-sidebar { padding: 10px 8px 6px; transition: width .42s var(--ra-ease), padding .42s var(--ra-ease); }

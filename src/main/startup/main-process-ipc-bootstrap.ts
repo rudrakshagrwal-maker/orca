@@ -17,12 +17,10 @@ import {
 import { subscribeAgentSessionUploadRemoval } from '../native-chat/agent-session-attachments/agent-session-attachment-store-registry'
 import { registerRaTaskHandlers } from '../ipc/ra-tasks'
 import { registerRaRoutineHandlers } from '../ipc/ra-routines'
-import { registerPaintedBackgroundHandlers } from '../ipc/painted-backgrounds'
 
 export function registerMainProcessIpcHandlers(): void {
   registerRaTaskHandlers()
   registerRaRoutineHandlers()
-  registerPaintedBackgroundHandlers()
   ipcMain.handle('app:awaitFirstWindowStartupServices', async () => {
     await Promise.all([
       state.firstWindowStartupServicesReady,

@@ -9,7 +9,6 @@ import { TerminalWorkbenchContainer } from '../components/TerminalWorkbenchConta
 import { TitlebarLeftControls } from './TitlebarLeftControls'
 import { TitlebarMainStrip } from './TitlebarMainStrip'
 import type { AppChromeLayout } from './use-app-chrome-layout'
-import { GlassSurface } from './appearance/GlassSurface'
 
 // Skips the shell render each workspace switch causes; its props only change on toggle.
 
@@ -105,7 +104,6 @@ export function AppWorkspaceShell(props: { layout: AppChromeLayout }): React.JSX
                   className={`workspace-sidebar-column flex min-h-0 flex-col shrink-0${layout.sidebarOpen ? '' : ' relative overflow-visible'}`}
                   data-open={layout.sidebarOpen}
                 >
-                  <GlassSurface />
                   <div
                     // The floating header covers the center border; restore the seam and size to its own controls.
                     className={`titlebar-left${
@@ -132,7 +130,6 @@ export function AppWorkspaceShell(props: { layout: AppChromeLayout }): React.JSX
                   className="workspace-sidebar-column flex min-h-0 shrink-0"
                   data-open={layout.sidebarOpen}
                 >
-                  <GlassSurface />
                   <WorktreeSidebar layout={layout} />
                 </div>
               )
@@ -141,7 +138,6 @@ export function AppWorkspaceShell(props: { layout: AppChromeLayout }): React.JSX
               className="workspace-main-panel flex flex-col flex-1 min-w-0 min-h-0 overflow-hidden"
               data-workspace-chrome={layout.workspaceChromeActive}
             >
-              {layout.activeView === 'terminal' ? <GlassSurface /> : null}
               {/* Automations/artifacts own their headers; another titlebar would leave an empty stripe. */}
               {layout.stackedSidebarOpen &&
               layout.activeView !== 'automations' &&

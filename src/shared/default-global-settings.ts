@@ -50,7 +50,6 @@ export function buildDefaultSettings(args: {
     jiraIssueKeyCasing: 'lowercase',
     // RA: Start dark regardless of the system appearance.
     theme: 'dark',
-    paintedBackground: false,
     pluginAppTheme: null,
     pluginAppThemeLight: null,
     pluginAppThemeDark: null,

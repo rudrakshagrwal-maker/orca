@@ -16,10 +16,7 @@ export const SETTINGS_COMMAND_SPECS: CommandSpec[] = [
     allowedFlags: [...LOCAL_COMMAND_FLAGS, 'key', 'value'],
     positionalArgs: ['key', 'value'],
     notes: ['Pass a string or enum as text, and arrays or objects as JSON.'],
-    examples: [
-      'orca settings set paintedBackground false --json',
-      'orca settings set terminalGpuAcceleration auto'
-    ]
+    examples: ['orca settings set terminalGpuAcceleration auto']
   },
   {
     path: ['settings', 'open'],

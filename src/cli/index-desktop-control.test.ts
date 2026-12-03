@@ -74,16 +74,6 @@ it('reads and changes typed desktop settings and rejects a wrong enum or key', a
   })
   expect(log).toHaveBeenLastCalledWith('auto')
 
-  await main(['settings', 'set', 'paintedBackground', 'false', '--json'])
-  expect(callMock).toHaveBeenLastCalledWith('settings.desktopSet', {
-    key: 'paintedBackground',
-    value: false
-  })
-  expect(JSON.parse(String(log.mock.lastCall?.[0])).result).toEqual({
-    key: 'paintedBackground',
-    value: false
-  })
-
   await main(['settings', 'set', 'sleepIdleAgentsAfter', '10'])
   expect(callMock).toHaveBeenLastCalledWith('settings.desktopSet', {
     key: 'sleepIdleAgentsAfter',
@@ -98,7 +88,7 @@ it('reads and changes typed desktop settings and rejects a wrong enum or key', a
   expect(JSON.parse(String(log.mock.lastCall?.[0])).error.code).toBe('invalid_argument')
   await main(['settings', 'get', 'madeUpKey', '--json'])
   expect(JSON.parse(String(log.mock.lastCall?.[0])).error.code).toBe('invalid_argument')
-  expect(callMock).toHaveBeenCalledTimes(3)
+  expect(callMock).toHaveBeenCalledTimes(2)
 })
 
 it('routes sidebar and settings navigation through desktop actions', async () => {
