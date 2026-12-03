@@ -296,7 +296,9 @@ export abstract class AgentHookServerListeners extends AgentHookServerState {
           state: enriched.payload.state,
           receivedAt: enriched.receivedAt,
           observedInCurrentRuntime:
-            Boolean(enriched.structuredHost) || this.runtimeObservedStatusPaneKeys.has(paneKey)
+            enriched.structuredHost === undefined
+              ? this.runtimeObservedStatusPaneKeys.has(paneKey)
+              : enriched.structuredHost === 'owned'
         })
       }
     }

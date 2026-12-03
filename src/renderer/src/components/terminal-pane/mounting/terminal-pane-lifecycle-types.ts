@@ -48,6 +48,7 @@ export type UseTerminalPaneLifecycleDeps = {
   effectiveMacOptionAsAlt: EffectiveMacOptionAsAlt
   effectiveMacOptionAsAltRef: React.RefObject<EffectiveMacOptionAsAlt>
   initialLayoutRef: React.RefObject<TerminalLayoutSnapshot>
+  scrollbackByRef?: ReadonlyMap<string, string>
   managerRef: React.RefObject<PaneManager | null>
   getTabWideAgentHintLeafId: () => string | null
   containerRef: React.RefObject<HTMLDivElement | null>

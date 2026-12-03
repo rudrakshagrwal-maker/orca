@@ -1,6 +1,7 @@
 import type { AgentStatusState } from '../../shared/agent-status/contracts/agent-status-types'
 
 export const AGENT_AWAKE_STATUS_STALE_AFTER_MS = 2 * 60 * 60 * 1000
+const VERIFIED_TURN_RECHECK_MS = 60_000
 
 export type AgentAwakeStatus = {
   paneKey: string
@@ -9,37 +10,59 @@ export type AgentAwakeStatus = {
   observedInCurrentRuntime: boolean
 }
 
+type LeasedStatus = {
+  status: AgentAwakeStatus
+  expiresAt: number | null
+}
+
 export class AgentAwakeStatusLease {
-  private statuses = new Map<string, AgentAwakeStatus>()
+  private statuses = new Map<string, LeasedStatus>()
   private timer: ReturnType<typeof setTimeout> | null = null
   private timerExpiresAt: number | null = null
 
   constructor(
     private readonly now: () => number,
-    private readonly onExpiry: () => void
+    private readonly onExpiry: () => void,
+    private readonly isLiveTurnWorking: (status: AgentAwakeStatus) => boolean = () => false
   ) {}
 
   replace(statuses: AgentAwakeStatus[]): void {
-    this.statuses = new Map(statuses.map((status) => [status.paneKey, status]))
+    const next = new Map<string, LeasedStatus>()
+    for (const status of statuses) {
+      const prior = this.statuses.get(status.paneKey)
+      const expiresAt = this.initialExpiry(status)
+      next.set(status.paneKey, {
+        status,
+        expiresAt:
+          expiresAt !== null &&
+          prior?.status.receivedAt === status.receivedAt &&
+          prior.status.state === 'working' &&
+          prior.status.observedInCurrentRuntime
+            ? prior.expiresAt
+            : expiresAt
+      })
+    }
+    this.statuses = next
     this.scheduleNextExpiry()
   }
 
   /** Returns whether the renewed row is currently wake-eligible. */
   renew(status: AgentAwakeStatus): boolean {
-    this.statuses.set(status.paneKey, status)
     const now = this.now()
-    if (!this.isEligible(status, now)) {
+    const expiresAt = this.initialExpiry(status)
+    this.statuses.set(status.paneKey, { status, expiresAt })
+    if (expiresAt === null) {
       return false
     }
-    this.scheduleAt(status.receivedAt + AGENT_AWAKE_STATUS_STALE_AFTER_MS, now)
-    return true
+    this.scheduleAt(Math.max(expiresAt, now + 1), now)
+    return expiresAt > now
   }
 
   countEligible(): number {
     const now = this.now()
     let count = 0
-    for (const status of this.statuses.values()) {
-      if (this.isEligible(status, now)) {
+    for (const { expiresAt } of this.statuses.values()) {
+      if (expiresAt !== null && expiresAt > now) {
         count += 1
       }
     }
@@ -50,25 +73,34 @@ export class AgentAwakeStatusLease {
     this.clearTimer()
   }
 
-  private isEligible(status: AgentAwakeStatus, now: number): boolean {
-    return (
-      status.observedInCurrentRuntime &&
+  private initialExpiry(status: AgentAwakeStatus): number | null {
+    return status.observedInCurrentRuntime &&
       status.state === 'working' &&
-      Number.isFinite(status.receivedAt) &&
-      now - status.receivedAt <= AGENT_AWAKE_STATUS_STALE_AFTER_MS
-    )
+      Number.isFinite(status.receivedAt)
+      ? status.receivedAt + AGENT_AWAKE_STATUS_STALE_AFTER_MS + 1
+      : null
+  }
+
+  private verifyExpiredTurns(): void {
+    const now = this.now()
+    for (const lease of this.statuses.values()) {
+      if (lease.expiresAt !== null && lease.expiresAt <= now) {
+        lease.expiresAt = this.isLiveTurnWorking(lease.status)
+          ? now + VERIFIED_TURN_RECHECK_MS
+          : null
+      }
+    }
   }
 
   private scheduleNextExpiry(): void {
     this.clearTimer()
     const now = this.now()
     let earliestExpiry: number | null = null
-    for (const status of this.statuses.values()) {
-      if (!this.isEligible(status, now)) {
+    for (const { expiresAt } of this.statuses.values()) {
+      if (expiresAt === null) {
         continue
       }
-      const expiry = status.receivedAt + AGENT_AWAKE_STATUS_STALE_AFTER_MS
-      const nextCheckAt = expiry === now ? now + 1 : expiry
+      const nextCheckAt = Math.max(expiresAt, now + 1)
       earliestExpiry = earliestExpiry === null ? nextCheckAt : Math.min(earliestExpiry, nextCheckAt)
     }
     if (earliestExpiry !== null) {
@@ -88,6 +120,7 @@ export class AgentAwakeStatusLease {
     this.timer = setTimeout(() => {
       this.timer = null
       this.timerExpiresAt = null
+      this.verifyExpiredTurns()
       this.scheduleNextExpiry()
       this.onExpiry()
     }, expiry - now)

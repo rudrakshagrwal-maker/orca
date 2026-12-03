@@ -2,6 +2,8 @@ import { preserveGlobalAgentConfiguration } from '../../shared/fork-background-p
 import { app } from 'electron'
 import { join } from 'node:path'
 import { AgentAwakeService } from '../power/agent-awake-service'
+import { structuredSessionIdFromNotificationPane } from '../../shared/structured-session-notification-pane'
+import { getStructuredAgentSessionHost } from '../native-chat/agent-session-wire/host/structured-agent-session-registry'
 import { normalizeComputerAwakeMode } from '../../shared/computer-awake-mode'
 import { registerSystemResumeBroadcast } from '../power/system-resume-broadcast'
 import { agentHookServer } from '../agent-hooks/server/agent-hook-server'
@@ -25,14 +27,27 @@ export function initializeMainProcessObservers(): void {
   }
   state.unsubscribeSystemResumeBroadcast = registerSystemResumeBroadcast()
   // RA: desktop presence is never reported.
-  state.agentAwakeService = new AgentAwakeService()
+  state.agentAwakeService = new AgentAwakeService({
+    isLiveTurnWorking: ({ paneKey, receivedAt }) => {
+      const sessionId = structuredSessionIdFromNotificationPane(paneKey)
+      if (sessionId) {
+        const summary = getStructuredAgentSessionHost()?.readStatusSummary(sessionId)
+        return (
+          summary?.hostExecutionOwned === true &&
+          summary.hostExecutionPhase === 'ready' &&
+          summary.status === 'working'
+        )
+      }
+      return state.runtime?.isTerminalTurnWorkingForAwake(paneKey, receivedAt) ?? false
+    }
+  })
   state.agentAwakeService.setMode(
     normalizeComputerAwakeMode(
       store.getSettings().computerAwakeMode,
       store.getSettings().keepComputerAwakeWhileAgentsRun
     )
   )
-  // Hydrated rows preserve UI only; only this runtime's live hook events may keep the machine awake.
+  // Only live observations from this runtime may keep the machine awake.
   state.agentAwakeService.setStatuses([])
   state.uninstallRepoMaintenanceIdleGate = installRepoMaintenanceIdleGate({
     isQuitting: () => state.isQuitting,

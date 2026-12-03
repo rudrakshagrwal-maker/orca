@@ -1,4 +1,6 @@
 # RA: Install the manual Windows release without touching agent configurations.
+param([switch]$Rollback)
+
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
@@ -47,9 +49,10 @@ if (-not (Get-Command gh -ErrorAction SilentlyContinue)) {
 $tempDir = Join-Path ([System.IO.Path]::GetTempPath()) ('orca-ra-' + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $tempDir | Out-Null
 # RA: Download only this fork's versioned installer.
-gh release download ra-latest -R rudrakshagrwal-maker/orca -p 'Orca-RA-Setup-*.exe' -D $tempDir --clobber
+$releaseTag = if ($Rollback) { 'ra-prev' } else { 'ra-latest' }
+gh release download $releaseTag -R rudrakshagrwal-maker/orca -p 'Orca-RA-Setup-*.exe' -D $tempDir --clobber
 if ($LASTEXITCODE -ne 0) {
-    throw "Installer download failed with exit code $LASTEXITCODE."
+    throw "Installer download from '$releaseTag' failed with exit code $LASTEXITCODE."
 }
 $installers = @(Get-ChildItem -LiteralPath $tempDir -Filter 'Orca-RA-Setup-*.exe' -File)
 if ($installers.Count -ne 1 -or $installers[0].Length -eq 0) {

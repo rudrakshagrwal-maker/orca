@@ -33,7 +33,7 @@ import { applyTerminalAppearance } from '../appearance/terminal-appearance'
 import { terminalLinkClickBehaviorFor } from '../links/gestures/terminal-link-click-behavior'
 import { createTerminalPanePtyDeps } from './terminal-pane-pty-deps'
 import type { DeferredSplitPaneHandoffHandle } from '../layout/split/deferred-split-pane-handoff'
-import { hydrateTerminalScrollbackRefs } from '../snapshots/terminal-scrollback-ref-hydration'
+import { applyTerminalScrollbackRefs } from '../snapshots/terminal-scrollback-ref-hydration'
 import { resolvePaneLinkCwd } from '../links/pane-link-cwd'
 import { resolveQueuedInitialCwd } from './queued-initial-cwd'
 import { resolveTerminalHomePathFromEnv } from './terminal-home-path'
@@ -218,10 +218,10 @@ export function prepareTerminalPaneMount(
     useAppStore.getState().setTabLayout(deps.tabId, normalizedInitialLayout.snapshot)
   }
   const initialLayoutHadBuffers = Boolean(deps.initialLayoutRef.current.buffersByLeafId)
-  const hydratedInitialScrollback = hydrateTerminalScrollbackRefs(deps.initialLayoutRef.current)
-  if (hydratedInitialScrollback.hydrated) {
-    deps.initialLayoutRef.current = hydratedInitialScrollback.layout
-  }
+  deps.initialLayoutRef.current = applyTerminalScrollbackRefs(
+    deps.initialLayoutRef.current,
+    deps.scrollbackByRef
+  )
   // Numeric IDs die with the mount; durable tab/leaf keys let remounts reclaim deferred handles.
   const deferredSplitHandoffs = new Map<number, DeferredSplitPaneHandoffHandle>()
   const ptyDeps = createTerminalPanePtyDeps({

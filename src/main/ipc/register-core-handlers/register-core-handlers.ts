@@ -1,6 +1,6 @@
 import { registerBrowserHandlers, setAgentBrowserBridgeRef } from '../browser/browser'
 import { setTrustedBrowserRendererWebContentsId } from '../browser/browser-renderer-trust'
-import { app } from 'electron'
+import { app, ipcMain } from 'electron'
 import { ORCA_LAYOUT_OWNER_IS_MAIN } from '../../../shared/layout-owner-switch'
 import { registerAppHandlers } from '../app'
 import { registerWslMoveWiring } from '../wsl/wsl-move-driver-wiring'
@@ -152,6 +152,9 @@ export function registerCoreHandlers(
   })
   registerShellHandlers(store)
   registerSessionHandlers(store, runtime)
+  ipcMain.handle('session:read-terminal-scrollback', (_event, args?: { ref?: unknown }) =>
+    typeof args?.ref === 'string' ? store.readTerminalScrollbackSnapshotAsync(args.ref) : null
+  )
   registerUIHandlers(store)
   registerFilesystemHandlers(store, commitMessageAgentEnv)
   registerFilesystemWatcherHandlers()

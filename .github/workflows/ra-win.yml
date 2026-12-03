@@ -74,7 +74,7 @@ jobs:
         timeout-minutes: 8
         run: node config/scripts/desktop-distribution/runtime-verification/smoke-packaged-app-boot.mjs dist/win-unpacked
 
-      - name: Replace manual installer release
+      - name: Keep the previous installer and publish the new one
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -83,5 +83,26 @@ jobs:
           installers=(dist/Orca-RA-Setup-*.exe)
           test "${#installers[@]}" -eq 1
           test -s "${installers[0]}"
-          gh release delete ra-latest --yes --cleanup-tag || true
-          gh release create ra-latest "${installers[0]}" --title "Orca RA ${GITHUB_SHA::7}" --notes ok --target "$GITHUB_SHA"
+          releases="$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+            --jq '.[] | select(.tag_name == "ra-latest" or .tag_name == "ra-prev") | [.tag_name, .draft] | @tsv')"
+          if grep -Fxq $'ra-latest\tfalse' <<<"$releases"; then
+            prior_sha="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/ra-latest" --jq .object.sha)"
+            if [[ "$prior_sha" == "$GITHUB_SHA" ]]; then
+              exit 0
+            fi
+            backup_dir="$(mktemp -d)"
+            gh release download ra-latest --pattern 'Orca-RA-Setup-*.exe' --dir "$backup_dir"
+            previous=("$backup_dir"/Orca-RA-Setup-*.exe)
+            test "${#previous[@]}" -eq 1
+            test -s "${previous[0]}"
+            if grep -q $'^ra-prev\t' <<<"$releases"; then
+              gh release delete ra-prev --yes --cleanup-tag
+            fi
+            gh release create ra-prev "${previous[0]}" --title "Orca RA ${prior_sha::7} (rollback)" \
+              --notes "Previous boot-tested installer" --latest=false --target "$prior_sha"
+          fi
+          if grep -q $'^ra-latest\t' <<<"$releases"; then
+            gh release delete ra-latest --yes --cleanup-tag
+          fi
+          gh release create ra-latest "${installers[0]}" --title "Orca RA ${GITHUB_SHA::7}" \
+            --notes ok --latest --target "$GITHUB_SHA"

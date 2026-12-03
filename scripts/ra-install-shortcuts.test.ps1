@@ -11,6 +11,37 @@ $definition = $ast.Find({ param($node)
 }, $true)
 . ([scriptblock]::Create($definition.Extent.Text))
 
+$releaseTag = $ast.EndBlock.Statements | Where-Object {
+    $_ -is [System.Management.Automation.Language.AssignmentStatementAst] -and
+        $_.Left.Extent.Text -eq '$releaseTag'
+}
+$releaseDownload = $ast.EndBlock.Statements | Where-Object {
+    $_.Extent.Text.StartsWith('gh release download ')
+}
+if (-not $ast.ParamBlock -or -not $releaseTag -or -not $releaseDownload) {
+    throw 'Installer release command or parameters are missing.'
+}
+$downloadInstaller = [scriptblock]::Create(
+    "$($ast.ParamBlock.Extent.Text)`n$($releaseTag.Extent.Text)`n$($releaseDownload.Extent.Text)"
+)
+
+function Assert-OrcaInstallerRelease([string]$ExpectedTag, [switch]$Rollback) {
+    function gh {
+        param($Command, $Action, $Tag)
+        throw "Fake gh: $Command $Action $Tag"
+    }
+    try {
+        & $downloadInstaller -Rollback:$Rollback
+    } catch {
+        if ($_.Exception.Message -eq "Fake gh: release download $ExpectedTag") { return }
+        throw
+    }
+    throw 'Installer did not request a release.'
+}
+
+Assert-OrcaInstallerRelease 'ra-latest'
+Assert-OrcaInstallerRelease 'ra-prev' -Rollback
+
 $testRoot = Join-Path ([IO.Path]::GetTempPath()) ('orca-shortcut-test-' + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $testRoot | Out-Null
 $shell = New-Object -ComObject WScript.Shell

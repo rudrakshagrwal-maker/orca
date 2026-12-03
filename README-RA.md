@@ -32,6 +32,9 @@ On Windows, with GitHub CLI installed and authenticated, run from the checkout:
 The script downloads the versioned installer, closes only this fork's app process,
 installs it for the current user, and creates Start menu and desktop shortcuts.
 
+Run `.\scripts\ra-install.ps1 -Rollback` to install the previous boot-tested build
+from `ra-prev` over the current one using the same profile.
+
 ## Upstream maintenance — every two weeks
 
 On branch `ra`, with a clean working tree and `upstream` pointing at

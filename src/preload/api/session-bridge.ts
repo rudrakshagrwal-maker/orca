@@ -10,7 +10,7 @@ export const sessionApi = {
   closeTerminalSurface: (args) => ipcRenderer.invoke('session:close-terminal-surface', args),
   flush: () => ipcRenderer.invoke('session:flush'),
   readTerminalScrollback: (args) =>
-    ipcRenderer.sendSync('session:read-terminal-scrollback-sync', args),
+    ipcRenderer.invoke('session:read-terminal-scrollback', args),
   hasTerminalScrollback: (args) =>
     ipcRenderer.sendSync('session:has-terminal-scrollback-sync', args)
 } satisfies PreloadApi['session']

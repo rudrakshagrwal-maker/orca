@@ -25,11 +25,14 @@ const useLayoutOwnerPaneTreeWhenMain = ORCA_LAYOUT_OWNER_IS_MAIN
   ? useLayoutOwnerPaneTree
   : (): void => {}
 
-export function useTerminalPaneController(props: TerminalPaneProps) {
+export function useTerminalPaneController(
+  props: TerminalPaneProps,
+  scrollbackByRef?: ReadonlyMap<string, string>
+) {
   const foundation = useTerminalPaneFoundation(props)
   const title = Object.assign(foundation, useTerminalPaneTitleState(foundation))
   const chat = Object.assign(title, useTerminalPaneChatState(title))
-  const store = Object.assign(chat, useTerminalPaneStoreBindings(chat))
+  const store = Object.assign(chat, useTerminalPaneStoreBindings(chat), { scrollbackByRef })
   const startup = Object.assign(store, useTerminalPaneStartupActions(store))
   const layout = Object.assign(startup, useTerminalPaneLayoutPersistence(startup))
   useHostPaneTitleSync(layout)

@@ -1,7 +1,10 @@
 import { afterEach, expect, it, vi } from 'vitest'
 import type { WebContents } from 'electron'
 
-vi.mock('electron', () => ({ app: { getPath: () => '/test-profile' } }))
+vi.mock('electron', () => ({
+  app: { getPath: () => '/test-profile' },
+  ipcMain: { handle: vi.fn() }
+}))
 vi.mock('../browser/browser', () => ({
   registerBrowserHandlers: vi.fn(),
   setAgentBrowserBridgeRef: vi.fn()

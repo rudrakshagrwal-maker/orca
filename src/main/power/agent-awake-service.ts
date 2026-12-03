@@ -31,6 +31,7 @@ type AgentAwakeServiceOptions = {
   blocker?: PowerSaveBlocker
   linuxAssertion?: PlatformAwakeAssertion
   logger?: Logger
+  isLiveTurnWorking?: (status: AgentAwakeStatus) => boolean
   macosAssertion?: PlatformAwakeAssertion
   now?: () => number
   platform?: NodeJS.Platform
@@ -55,7 +56,11 @@ export class AgentAwakeService {
     this.blocker = options.blocker ?? powerSaveBlocker
     this.logger = options.logger ?? console
     this.now = options.now ?? Date.now
-    this.statusLease = new AgentAwakeStatusLease(this.now, () => this.refresh('stale-expiry'))
+    this.statusLease = new AgentAwakeStatusLease(
+      this.now,
+      () => this.refresh('stale-expiry'),
+      options.isLiveTurnWorking
+    )
     // Preventing Windows lid sleep requires changing the user’s global power plan.
     this.linuxAssertion =
       options.linuxAssertion ??
@@ -103,6 +108,9 @@ export class AgentAwakeService {
   /** Renew one accepted observation without rescanning every active agent. */
   observeStatusFreshness(status: AgentAwakeStatus): void {
     if (!this.statusLease.renew(status)) {
+      if (this.mode === 'auto' && this.lastPublishedStatus?.active === true) {
+        this.refresh('status-freshness')
+      }
       return
     }
     if (this.mode === 'auto' && this.lastPublishedStatus?.active !== true) {

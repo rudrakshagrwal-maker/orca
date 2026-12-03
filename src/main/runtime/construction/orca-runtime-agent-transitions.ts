@@ -21,6 +21,7 @@ import {
 import { getStructuredAgentSessionHost } from '../../native-chat/agent-session-wire/host/structured-agent-session-registry'
 import { ORCA_SIDEBAR_INPUTS_IS_MAIN } from '../../../shared/sidebar-inputs-switch'
 import { WorktreeRowsChanges } from '../client/events/worktree-rows-change-events'
+import { readScreenBusy, readScreenInputVeto } from '../terminal/wait/screen-input-veto'
 
 // RA: worker approval holds still need this timer after phone push removal.
 function unrefTimer(run: () => void, delayMs: number): { cancel: () => void } {
@@ -137,6 +138,25 @@ export abstract class OrcaRuntimeWithAgentTransitions extends OrcaRuntimeWithWin
     return (
       resource.pane_key !== null &&
       terminalPhaseInTurn(this.agentTransitions.phaseOf(resource.pane_key))
+    )
+  }
+
+  isTerminalTurnWorkingForAwake(paneKey: string, receivedAt: number): boolean {
+    const pty = this.getPtyRecordForPaneKey(paneKey)
+    if (
+      !pty?.connected ||
+      this.paneOfPty(pty).paneKey !== paneKey ||
+      (pty.providerGenerationResetAtEpochMs ?? -1) > receivedAt ||
+      pty.lastAgentStatus === 'permission'
+    ) {
+      return false
+    }
+    const agent = this.getPaneAgentForTuiIdle(pty.ptyId)
+    const screen = this.readCaughtUpRuledScreen(pty.ptyId)
+    return (
+      readScreenBusy(agent, () => screen) === true &&
+      readScreenInputVeto(agent, () => screen) !== true &&
+      !this.isPtyAwaitingUserInput(pty.ptyId)
     )
   }
 

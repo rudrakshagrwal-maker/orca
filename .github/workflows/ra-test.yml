@@ -27,8 +27,12 @@ jobs:
     steps:
       - uses: actions/checkout@v6
         with:
-          fetch-depth: 1
+          fetch-depth: 0
           persist-credentials: false
+      - name: Fetch cross-version fixtures from upstream
+        run: |
+          git fetch --no-tags https://github.com/stablyai/orca \
+            refs/heads/main:refs/remotes/upstream/main 'refs/tags/v*:refs/tags/v*'
       - uses: pnpm/setup@v2
         with:
           install: false
