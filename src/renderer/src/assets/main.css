@@ -264,7 +264,7 @@
   /* Use one question hue across surfaces, distinct from working-yellow. */
   --agent-question: var(--color-orange-600);
   /* The working-state yellow every agent working/monitoring glyph paints. */
-  --agent-working: var(--color-yellow-500);
+  --agent-working: #3fb950; /* RA: working is green, like the done tick */
   /* Legible weight for text/glyphs on a tinted --agent-question surface. */
   --agent-question-text: var(--color-orange-700);
   /* Keep PR-state hues stable across theme changes. */

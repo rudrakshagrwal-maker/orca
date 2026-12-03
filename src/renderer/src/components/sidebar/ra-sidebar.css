@@ -135,3 +135,5 @@
 @media (prefers-reduced-motion: reduce) {
   .ra-chrome *, .ra-chrome *::after, .ra-drawer { transition: none !important; animation: none !important; }
 }
+/* RA: the done tick uses the same green as working. */
+.ra-chrome .text-emerald-500 { color: #3fb950; }
