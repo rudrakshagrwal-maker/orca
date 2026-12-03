@@ -53,8 +53,8 @@ export const getCodeEditorThemeEntries = createLocalizedCatalog((): SettingsSear
 
 export function getPaintedBackgroundEntry(t: Translate = translate): SettingsSearchEntry {
   return {
-    title: t('settings.appearance.paintedBackground', 'Painted background'),
-    keywords: ['wallpaper', 'glass']
+    title: t('settings.appearance.paintedBackground', 'Painted background and glass'),
+    keywords: ['wallpaper', 'glass', 'classic', 'black', 'revert']
   }
 }
 

@@ -168,6 +168,7 @@ export function AppearanceInterfaceSection({
         >
           <SettingsSwitchRow
             label={paintedBackgroundEntry.title}
+            description="Off brings back the classic all-black look with no painting and no glass."
             checked={settings.paintedBackground !== false}
             onChange={() =>
               updateSettings({ paintedBackground: settings.paintedBackground === false })
