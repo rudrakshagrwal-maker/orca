@@ -26,8 +26,25 @@ it('rejects misleading success output and surfaces the CLI error on failure', ()
     'did not return JSON'
   )
   expect(() =>
-    parseTaskCliOutput('{"error":"Unblock T104 before starting it."}', 1, taskListOutput)
+    parseTaskCliOutput(
+      '{"error":"Unblock T104 before starting it."}',
+      1,
+      taskListOutput,
+      'Generic Python diagnostic'
+    )
   ).toThrow('Unblock T104 before starting it.')
+})
+
+it('shows the final traceback line with terminal controls and private paths removed', () => {
+  const stderr = [
+    'Traceback (most recent call last):',
+    '  File "C:\\Users\\test\\tasks.py", line 12',
+    '\x1b[31mPermissionError: could not open "C:\\Users\\test\\Tasks.md"\x1b[0m',
+    ''
+  ].join('\r\n')
+  expect(() => parseTaskCliOutput('', 1, taskListOutput, stderr)).toThrow(
+    /^PermissionError: could not open "\[path\]"$/
+  )
 })
 
 it('reads the CLI ledger in reverse completion order', () => {

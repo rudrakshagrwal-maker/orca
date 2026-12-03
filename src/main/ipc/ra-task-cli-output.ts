@@ -1,4 +1,7 @@
+import { stripVTControlCharacters } from 'node:util'
 import { z } from 'zod'
+import { sanitizeAgentFailureDetail } from '../../shared/source-control/ai/generation/commit-message-agent-output'
+import { redactString } from '../observability/redactor'
 import { TASK_COMPANIES, TASK_OWNERS, type CompletedTask } from '../../shared/ra-tasks'
 
 const identity = z.object({
@@ -21,12 +24,22 @@ const cliError = z.object({ error: z.string().min(1) })
 export function parseTaskCliOutput<T>(
   stdout: string,
   code: number | null,
-  schema: z.ZodType<T>
+  schema: z.ZodType<T>,
+  stderr = ''
 ): T {
   let data: unknown
   try {
     data = JSON.parse(stdout)
   } catch {
+    if (code !== 0) {
+      const lines = stripVTControlCharacters(stderr).split(/\r\n?|\n|[\u2028\u2029]/u)
+      for (const line of lines.reverse()) {
+        const detail = sanitizeAgentFailureDetail(redactString(line))
+        if (detail) {
+          throw new Error(detail)
+        }
+      }
+    }
     throw new Error('The task CLI did not return JSON.')
   }
   if (code !== 0) {

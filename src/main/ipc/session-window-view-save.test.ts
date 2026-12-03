@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
-import { tmpdir } from 'node:os'
+import { homedir, tmpdir } from 'node:os'
+import { folderWorkspaceKey } from '../../shared/workspace-scope'
 import { closeTestStores, createStore, testState } from '../persistence/persistence-test-harness'
 import {
   addWorkspace,
@@ -11,8 +12,27 @@ import {
 } from '../../shared/workspace-layout/workspace-layout-session.test-fixture'
 import type { WorkspaceSessionState } from '../../shared/workspace-session/workspace-session-state-types'
 
-const { handlers } = vi.hoisted(() => ({
-  handlers: new Map<string, (event: unknown, ...args: unknown[]) => unknown>()
+const { handlers, getHost, closeChat } = vi.hoisted(() => ({
+  handlers: new Map<string, (event: unknown, ...args: unknown[]) => unknown>(),
+  getHost: vi.fn(),
+  closeChat: vi.fn()
+}))
+
+vi.mock('./pty/pty-management', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  shutdownAllDaemonSessions: async () => ({ remainingCount: 0, listingIncomplete: false })
+}))
+vi.mock(
+  '../native-chat/agent-session-wire/host/structured-agent-session-registry',
+  async (importOriginal) => ({
+    ...(await importOriginal<object>()),
+    getStructuredAgentSessionHost: getHost
+  })
+)
+vi.mock('../runtime/agent-session/structured-agent-session-close', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  captureStructuredSessionSurface: vi.fn(),
+  closeCapturedStructuredSession: closeChat
 }))
 
 vi.mock('../../shared/layout-owner-switch', () => ({ ORCA_LAYOUT_OWNER_IS_MAIN: true }))
@@ -92,18 +112,57 @@ describe('a window save in a layout-owner build', () => {
     store = createStore()
     // Reconnect facts are covered separately in window-save-reconnect-facts.test.ts.
     const runtime = {
+      prepareStructuredAgentSessionStartupRestoration: async () => {},
       shutdownReconnectFactsFor: (session: WorkspaceSessionState) => ({
         activeWorktreeIdsOnShutdown: session.activeWorktreeIdsOnShutdown,
         remoteSessionIdsByTabId: session.remoteSessionIdsByTabId,
         activeConnectionIdsAtShutdown: session.activeConnectionIdsAtShutdown
       })
     }
-    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the save handlers reach only this runtime method.
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the fixture implements the runtime methods exercised here.
     registerSessionHandlers(store, runtime as never)
   })
   afterEach(async () => {
+    getHost.mockReset()
+    closeChat.mockReset()
     await closeTestStores()
     rmSync(testState.dir, { recursive: true, force: true })
+  })
+
+  it('preserves the renamed Donna chat by its folder workspace during fresh start', async () => {
+    const group = store.createProjectGroup({
+      name: 'Agents',
+      parentPath: testState.dir,
+      createdFrom: 'folder-scan'
+    })
+    const donna = store.createFolderWorkspace({
+      projectGroupId: group.id,
+      name: 'Dispatch desk',
+      folderPath: join(homedir(), 'Documents', 'Workspace', 'Projects', 'Agents', 'donna')
+    })
+    const other = store.createFolderWorkspace({
+      projectGroupId: group.id,
+      name: 'Donna',
+      folderPath: join(testState.dir, 'other')
+    })
+    const tabs = [
+      { sessionId: 'dispatch-chat', workspaceId: folderWorkspaceKey(donna.id) },
+      { sessionId: 'other-chat', workspaceId: folderWorkspaceKey(other.id) }
+    ]
+    const host = {
+      getPersistedVisibleSessionTabIndex: () => ({ present: true }),
+      listSessionTabs: () => [...tabs]
+    }
+    getHost.mockReturnValue(host)
+    closeChat.mockImplementation(async (_host, sessionId: string) => {
+      const index = tabs.findIndex((tab) => tab.sessionId === sessionId)
+      if (index !== -1) tabs.splice(index, 1)
+      return true
+    })
+
+    await call('session:get')
+
+    expect(tabs.map((tab) => tab.sessionId)).toEqual(['dispatch-chat'])
   })
 
   it('persists fresh start without the stale-save fence restoring old tabs and split panes', async () => {

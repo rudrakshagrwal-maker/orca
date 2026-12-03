@@ -74,7 +74,7 @@ async function runTaskCli<T>(args: string[], schema: z.ZodType<T>): Promise<T> {
   if (result.timedOut) {
     throw new Error('The shared task CLI timed out. Refresh to check the current state.')
   }
-  return parseTaskCliOutput(result.stdout, result.code, schema)
+  return parseTaskCliOutput(result.stdout, result.code, schema, result.stderr)
 }
 
 async function readTasks(): Promise<TaskSnapshot> {

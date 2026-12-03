@@ -1,4 +1,9 @@
 import { ipcMain } from 'electron'
+import { homedir } from 'node:os'
+import { join, relative } from 'node:path'
+import { folderWorkspaceKey } from '../../shared/workspace-scope'
+import { getFolderWorkspaceHostId } from '../../shared/folder-workspaces/folder-workspace-host-id'
+import { LOCAL_EXECUTION_HOST_ID } from '../../shared/execution-host'
 import { createFreshStartOnLaunchGate } from '../persistence/fresh-start-on-launch'
 import { shutdownAllDaemonSessions } from './pty/pty-management'
 import { mainProcessState } from '../startup/main-process-state'
@@ -35,7 +40,18 @@ export function registerSessionHandlers(store: Store, runtime: OrcaRuntimeServic
       if (!host.getPersistedVisibleSessionTabIndex().present) {
         await host.deps.store.initializeSessionTabs()
       }
-      for (const { sessionId } of host.listSessionTabs()) {
+      const donnaPath = join(homedir(), 'Documents', 'Workspace', 'Projects', 'Agents', 'donna')
+      const groups = store.getProjectGroups()
+      const donnaWorkspace = store.getFolderWorkspaces().find(
+        (folder) =>
+          getFolderWorkspaceHostId(folder, groups) === LOCAL_EXECUTION_HOST_ID &&
+          relative(donnaPath, folder.folderPath) === ''
+      )
+      const donnaWorkspaceId = donnaWorkspace ? folderWorkspaceKey(donnaWorkspace.id) : null
+      for (const { sessionId, workspaceId } of host.listSessionTabs()) {
+        if (workspaceId === donnaWorkspaceId) {
+          continue
+        }
         const closed = await closeCapturedStructuredSession(
           host,
           sessionId,

@@ -8,7 +8,10 @@ import {
   repairPaneWebglCanvasDprMismatch,
   restoreReleasedPaneWebglCanvas
 } from './terminal-canvas-dpr-repair'
-import { recordPaneWebglContextLoss } from './pane-webgl-context-loss-policy'
+import {
+  paneWebglContextLossRetryDelay,
+  recordPaneWebglContextLoss
+} from './pane-webgl-context-loss-policy'
 import { presentPaneViewport } from './pane-viewport-present'
 import { presentEmptiedCanvas } from './terminal-render-pause-release'
 import {
@@ -45,6 +48,7 @@ type XtermWebglAddonInternals = {
 }
 
 const panesAwaitingWebglAddon = new Set<ManagedPaneInternal>()
+const contextLossRetries = new WeakMap<ManagedPaneInternal, ReturnType<typeof setTimeout>>()
 // RA: xterm needs four pages for merging; cap each at 1024px (16 MiB of RGBA pages).
 const MAX_WEBGL_ATLAS_PAGES = 4
 const MAX_WEBGL_TEXTURE_SIZE = 1024
@@ -135,6 +139,42 @@ function isPaneWebglContextLost(pane: ManagedPaneInternal): boolean {
   }
 }
 
+export function cancelPaneWebglContextLossRetry(pane: ManagedPaneInternal): void {
+  clearTimeout(contextLossRetries.get(pane))
+  contextLossRetries.delete(pane)
+}
+
+function schedulePaneWebglContextLossRetry(pane: ManagedPaneInternal): void {
+  if (!pane.gpuRenderingEnabled || pane.webglAttachmentDeferred || contextLossRetries.has(pane)) {
+    return
+  }
+  const retry = setTimeout(() => {
+    contextLossRetries.delete(pane)
+    retryPaneWebglAfterContextLoss(pane)
+  }, paneWebglContextLossRetryDelay(pane))
+  contextLossRetries.set(pane, retry)
+}
+
+export function retryPaneWebglAfterContextLoss(pane: ManagedPaneInternal): void {
+  if (
+    !pane.webglDisabledAfterContextLoss ||
+    !pane.gpuRenderingEnabled ||
+    pane.webglAttachmentDeferred
+  ) {
+    return
+  }
+  if (paneWebglContextLossRetryDelay(pane) > 0) {
+    schedulePaneWebglContextLossRetry(pane)
+    return
+  }
+  pane.webglDisabledAfterContextLoss = false
+  const fallbackRefitPending = pane.pendingWebglRefreshRafId != null
+  attachWebglAndRefit(pane, 'webgl-context-loss-reattach')
+  if (!pane.webglAddon && fallbackRefitPending) {
+    refitAfterWebglFallback(pane)
+  }
+}
+
 function fallbackFromWebglContextLoss(pane: ManagedPaneInternal): void {
   console.warn('[terminal] WebGL context lost for pane', pane.id, 'falling back to DOM renderer')
   const census = getLivePaneCensus()
@@ -147,6 +187,7 @@ function fallbackFromWebglContextLoss(pane: ManagedPaneInternal): void {
   })
   pane.webglDisabledAfterContextLoss = true
   disposeWebgl(pane, { refreshDimensions: true })
+  schedulePaneWebglContextLossRetry(pane)
 }
 
 export function recoverLostPaneWebglContext(pane: ManagedPaneInternal): boolean {
@@ -162,6 +203,7 @@ export function disposeWebgl(
   options?: { refreshDimensions?: boolean }
 ): void {
   cancelPendingWebglRefresh(pane)
+  cancelPaneWebglContextLossRetry(pane)
   panesAwaitingWebglAddon.delete(pane)
   const addon = pane.webglAddon
   if (!addon) {
@@ -173,15 +215,18 @@ export function disposeWebgl(
     addon.dispose()
   } catch {}
   if (options?.refreshDimensions) {
-    // Refit after teardown because DOM/WebGL cell metrics differ; otherwise Linux scrollbars desync and reflow jitters.
-    pane.pendingWebglRefreshRafId = requestAnimationFrame(() => {
-      pane.pendingWebglRefreshRafId = null
-      try {
-        // Context loss can overlap snapshot parsing; refresh after replay-aware fit makes dimensions authoritative.
-        safeFitAndThen(pane, 'webgl-fallback-refresh', () => presentPaneViewport(pane))
-      } catch {}
-    })
+    refitAfterWebglFallback(pane)
   }
+}
+
+function refitAfterWebglFallback(pane: ManagedPaneInternal): void {
+  // DOM and WebGL cell metrics differ. Refit before presenting, including during snapshot replay.
+  pane.pendingWebglRefreshRafId = requestAnimationFrame(() => {
+    pane.pendingWebglRefreshRafId = null
+    try {
+      safeFitAndThen(pane, 'webgl-fallback-refresh', () => presentPaneViewport(pane))
+    } catch {}
+  })
 }
 
 function getXtermWebglCanvas(webglAddon: WebglAddon): HTMLCanvasElement | undefined {

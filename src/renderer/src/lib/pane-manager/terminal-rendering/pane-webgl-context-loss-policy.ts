@@ -26,11 +26,12 @@ export function recordPaneWebglContextLoss(pane: ManagedPaneInternal, now = Date
   return losses.length
 }
 
-export function canRetryPaneWebglAfterContextLoss(
-  pane: ManagedPaneInternal,
-  now = Date.now()
-): boolean {
-  return prunePaneWebglContextLosses(pane, now) < WEBGL_CONTEXT_LOSS_RETRY_LIMIT
+export function paneWebglContextLossRetryDelay(pane: ManagedPaneInternal, now = Date.now()): number {
+  prunePaneWebglContextLosses(pane, now)
+  const oldestBlockingLoss = pane.webglContextLossTimestamps?.at(-WEBGL_CONTEXT_LOSS_RETRY_LIMIT)
+  return oldestBlockingLoss === undefined
+    ? 0
+    : oldestBlockingLoss + WEBGL_CONTEXT_LOSS_RETRY_WINDOW_MS - now
 }
 
 export function resetPaneWebglContextLosses(pane: ManagedPaneInternal): void {

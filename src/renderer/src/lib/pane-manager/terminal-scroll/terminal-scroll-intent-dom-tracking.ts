@@ -163,7 +163,8 @@ export function attachTerminalScrollIntentTracking(
             syncTerminalScrollIntentSoon(terminal, {
               allowBufferShrink: true,
               preservePinnedAtBottom: true,
-              shouldSync: isActive
+              shouldSync: () =>
+                isActive() && pendingSync.revision === latestCommittedInteractionRevision
             })
           }
         }
@@ -179,18 +180,23 @@ export function attachTerminalScrollIntentTracking(
   )
 
   const onWheel = (event: WheelEvent): void => {
-    if (!syncFromViewportOrAfterRebuild(event.deltaY < 0 ? 'preservePinnedAtBottom' : 'sample')) {
+    const preservePinnedAtBottom = event.deltaY < 0
+    const revision = captureInteractionRevision()
+    if (isTerminalScrollIntentRebuildInFlight(terminal)) {
+      syncFromViewportOrAfterRebuild(
+        preservePinnedAtBottom ? 'preservePinnedAtBottom' : 'sample',
+        revision
+      )
       return
     }
-    if (event.deltaY < 0) {
+    latestCommittedInteractionRevision = revision
+    if (preservePinnedAtBottom && getTerminalScrollIntentKind(terminal) !== 'pinnedViewport') {
       markTerminalPinnedViewport(terminal)
-      syncTerminalScrollIntentSoon(terminal, {
-        preservePinnedAtBottom: true,
-        shouldSync: isActive
-      })
-      return
     }
-    syncTerminalScrollIntentSoon(terminal, { shouldSync: isActive })
+    syncTerminalScrollIntentSoon(terminal, {
+      preservePinnedAtBottom,
+      shouldSync: () => isActive() && revision === latestCommittedInteractionRevision
+    })
   }
 
   const onPointerDown = (event: PointerEvent): void => {

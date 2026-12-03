@@ -9,6 +9,7 @@ import '../pane-layout/pane-tree-ops'
 import { safeFit } from '../terminal-fit/pane-fit'
 import {
   attachWebgl,
+  cancelPaneWebglContextLossRetry,
   clearTerminalWebglAttachBackoff,
   disposeWebgl,
   markComplexScriptOutput,
@@ -72,6 +73,7 @@ export function suspendPaneRendering(
     setTerminalOutputSuspended(pane.terminal, suspendParsing)
     setTerminalLinkDetectionSuspended(pane.terminal, true) // RA: pause hidden link work immediately.
     pane.webglAttachmentDeferred = true
+    cancelPaneWebglContextLossRetry(pane)
     pane.terminal.blur()
     // Live WebGL needs blink suspension; DOM blink stops on blur without rewriting xterm's stylesheet.
     if (pane.webglAddon) {

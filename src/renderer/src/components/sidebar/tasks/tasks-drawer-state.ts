@@ -1,10 +1,12 @@
 import { create } from 'zustand'
+import { readMediaQuery } from '@/hooks/use-media-query'
+
+export const TASKS_DRAWER_MEDIA_QUERY = '(min-width: 1100px)'
 
 export const useTasksDrawer = create<{
   open: boolean
   toggle: () => void
 }>((set) => ({
-  // Narrow windows hide the column (min-[1100px]), so start closed there.
-  open: typeof window === 'undefined' || window.innerWidth >= 1100,
+  open: typeof window === 'undefined' || readMediaQuery(TASKS_DRAWER_MEDIA_QUERY),
   toggle: () => set((state) => ({ open: !state.open }))
 }))

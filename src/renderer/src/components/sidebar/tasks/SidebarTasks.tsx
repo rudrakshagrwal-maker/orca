@@ -10,9 +10,9 @@ import { projectInitials } from '../RaProjectCards'
 
 const PROJECT_NAMES = { EV: 'EcoValley', SAFURE: 'SAFURE', A2Z: 'A2Z Livestock', SIDE: 'Side projects', SETUP: 'Workspace' }
 
-export default function SidebarTasks({ expanded = false }: { expanded?: boolean }): React.JSX.Element {
+export default function SidebarTasks({ active, expanded }: { active: boolean; expanded: boolean }): React.JSX.Element {
   const api = window.api && 'raTasks' in window.api ? window.api.raTasks : undefined
-  return api ? <TaskList api={api} expanded={expanded} /> : <p className="ra-empty">Shared tasks are available on the Windows desktop.</p>
+  return api ? <TaskList api={api} active={active} expanded={expanded} /> : <p className="ra-empty">Shared tasks are available on the Windows desktop.</p>
 }
 
 function TaskSection({ name, tasks, icon, expanded, waiting = false }: { name: string; tasks: OpenTask[]; icon: ReactNode; expanded: boolean; waiting?: boolean }): React.JSX.Element {
@@ -52,7 +52,7 @@ function TaskSection({ name, tasks, icon, expanded, waiting = false }: { name: s
   </section>
 }
 
-function TaskList({ api, expanded }: { api: RaTasksApi; expanded: boolean }): React.JSX.Element {
+function TaskList({ api, active, expanded }: { api: RaTasksApi; active: boolean; expanded: boolean }): React.JSX.Element {
   const [snapshot, setSnapshot] = useState<TaskSnapshot>()
   const [error, setError] = useState('')
   const [revision, setRevision] = useState(0)
@@ -60,13 +60,34 @@ function TaskList({ api, expanded }: { api: RaTasksApi; expanded: boolean }): Re
   const [title, setTitle] = useState('')
   const [pending, setPending] = useState(false)
   const inFlight = useRef(false)
-  const today = useNowSnapshot(30_000, taskDay)
-  useEffect(() => api.onChanged(() => setRevision((value) => value + 1)), [api])
+  const snapshotRequest = useRef<Promise<TaskSnapshot>>(undefined)
+  const today = useNowSnapshot(30_000, taskDay, active)
   useEffect(() => {
+    if (active) return api.onChanged(() => setRevision((value) => value + 1))
+  }, [active, api])
+  useEffect(() => {
+    if (!active) return
     let current = true
-    void api.getSnapshot().then((next) => { if (current) { setSnapshot(next); setError('') } }, (reason: unknown) => { if (current) setError(readIpcErrorDetail(reason) ?? String(reason)) })
+    async function refresh(): Promise<void> {
+      // Only the latest invalidation may follow a read already in flight.
+      await snapshotRequest.current?.catch(() => {})
+      if (!current) return
+      try {
+        snapshotRequest.current = api.getSnapshot()
+        const next = await snapshotRequest.current
+        if (current) {
+          setSnapshot(next)
+          setError('')
+        }
+      } catch (reason) {
+        if (current) setError(readIpcErrorDetail(reason) ?? String(reason))
+      } finally {
+        snapshotRequest.current = undefined
+      }
+    }
+    void refresh()
     return () => { current = false }
-  }, [api, revision, today])
+  }, [active, api, revision, today])
   async function add(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault()
     if (!title.trim() || inFlight.current) return

@@ -14,22 +14,29 @@ export default function SidebarRoutines({ active }: { active: boolean }): React.
     mounted.current = true
     return () => { mounted.current = false }
   }, [])
-  const refresh = useCallback(async () => {
-    if (!api) return
-    const version = ++readVersion.current
-    const result = await api.list()
-    if (mounted.current && version === readVersion.current) { setRoutines(result); setError('') }
-  }, [api])
   const report = useCallback((reason: unknown) => {
     if (mounted.current) setError(readIpcErrorDetail(reason) ?? String(reason))
   }, [])
+  const refresh = useCallback(async () => {
+    if (!api) return
+    const version = ++readVersion.current
+    try {
+      const result = await api.list()
+      if (mounted.current && version === readVersion.current) {
+        setRoutines(result)
+        setError('')
+      }
+    } catch (reason) {
+      if (version === readVersion.current) report(reason)
+    }
+  }, [api, report])
   useEffect(() => {
     if (!active) return
-    void refresh().catch(report)
-    const onFocus = () => { if (!busy.current) void refresh().catch(report) }
+    void refresh()
+    const onFocus = () => { if (!busy.current) void refresh() }
     window.addEventListener('focus', onFocus)
     return () => window.removeEventListener('focus', onFocus)
-  }, [refresh, active, report])
+  }, [refresh, active])
   async function toggle(routine: RaRoutine): Promise<void> {
     if (!api || busy.current) return
     busy.current = true
@@ -45,7 +52,7 @@ export default function SidebarRoutines({ active }: { active: boolean }): React.
   return <>
     {error ? <div role="alert" className="ra-error">
       {error}
-      <button type="button" onClick={() => void refresh().catch(report)}>Retry</button>
+      <button type="button" onClick={() => void refresh()}>Retry</button>
     </div> : null}
     {!routines && !error ? <p className="ra-empty">Loading routines…</p> : null}
     {routines?.length === 0 ? <p className="ra-empty">No routines yet.</p> : null}

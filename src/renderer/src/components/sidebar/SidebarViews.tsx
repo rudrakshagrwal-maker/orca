@@ -4,13 +4,15 @@ import { useAppStore } from '@/store'
 import { lazyWithRetry } from '@/app-shell/startup/lazy-with-retry'
 import { dispatchAppCommand } from '@/lib/app-commands/app-command-dispatch'
 import { SidebarFilesSection } from './SidebarFilesSection'
-import { useTasksDrawer } from './tasks/tasks-drawer-state'
+import { useMediaQuery } from '@/hooks/use-media-query'
+import { TASKS_DRAWER_MEDIA_QUERY, useTasksDrawer } from './tasks/tasks-drawer-state'
 
 const SessionSearchPanel = lazyWithRetry(() => import('../session-search/SessionSearchPanel'))
 
 export function SidebarViews({ children }: { children: ReactNode }): React.JSX.Element {
   const view = useAppStore((s) => s.sidebarView)
   const setView = useAppStore((s) => s.setSidebarView)
+  const tasksAvailable = useMediaQuery(TASKS_DRAWER_MEDIA_QUERY)
   const tasksOpen = useTasksDrawer((s) => s.open)
   const toggleTasks = useTasksDrawer((s) => s.toggle)
   const alternate = view === 'search' || view === 'files'
@@ -23,7 +25,7 @@ export function SidebarViews({ children }: { children: ReactNode }): React.JSX.E
       <Search className="ra-icon" />
       <span className="ra-label">Search</span>
     </button>
-    <button
+    {tasksAvailable ? <button
       type="button"
       className="ra-row"
       data-current={tasksOpen || undefined}
@@ -33,7 +35,7 @@ export function SidebarViews({ children }: { children: ReactNode }): React.JSX.E
     >
       <ListTodo className="ra-icon" />
       <span className="ra-label">Tasks</span>
-    </button>
+    </button> : null}
     {alternate ? <button type="button" className="ra-row" onClick={() => setView('projects')}><ArrowLeft className="ra-icon" />Projects</button> : null}
     {view === 'files' ? <SidebarFilesSection /> : view === 'search' ? <Suspense fallback={null}>
       <SessionSearchPanel />

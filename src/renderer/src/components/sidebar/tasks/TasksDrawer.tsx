@@ -1,14 +1,16 @@
 import { Suspense, useState } from 'react'
 import { Maximize2 } from 'lucide-react'
 import { lazyWithRetry } from '@/app-shell/startup/lazy-with-retry'
-import { useTasksDrawer } from './tasks-drawer-state'
+import { useMediaQuery } from '@/hooks/use-media-query'
+import { TASKS_DRAWER_MEDIA_QUERY, useTasksDrawer } from './tasks-drawer-state'
 import '../ra-sidebar.css'
 
 const SidebarTasks = lazyWithRetry(() => import('./SidebarTasks'))
 const SidebarRoutines = lazyWithRetry(() => import('./SidebarRoutines'))
 
 export default function TasksDrawer(): React.JSX.Element {
-  const open = useTasksDrawer((s) => s.open)
+  const available = useMediaQuery(TASKS_DRAWER_MEDIA_QUERY)
+  const open = useTasksDrawer((s) => s.open) && available
   const [wide, setWide] = useState(false)
   const [tab, setTab] = useState<'tasks' | 'routines'>('tasks')
   const [routinesVisited, setRoutinesVisited] = useState(false)
@@ -18,7 +20,7 @@ export default function TasksDrawer(): React.JSX.Element {
   }
   return <div
     id="ra-tasks-drawer"
-    className="ra-drawer hidden min-[1100px]:flex"
+    className={available ? 'ra-drawer flex' : 'ra-drawer hidden'}
     data-open={open}
     data-wide={wide}
     inert={!open}
@@ -71,7 +73,7 @@ export default function TasksDrawer(): React.JSX.Element {
           inert={tab !== 'tasks'}
         >
           <Suspense fallback={null}>
-            <SidebarTasks expanded={wide} />
+            <SidebarTasks active={open && tab === 'tasks'} expanded={wide} />
           </Suspense>
         </div>
         <div

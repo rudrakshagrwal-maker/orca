@@ -42,7 +42,11 @@
 .ra-agent-box { padding: 0 4px 4px; }
 .ra-agent-box:empty { display: none; }
 .ra-agent { position: relative; padding-left: 34px; height: 28px; color: #cfcfcf; border-radius: 6px; }
-.ra-agent:hover { background: #181818; }
+.ra-agent:hover { background-color: #181818; }
+/* A worker hangs one level under its dispatcher; the project line keeps running past it. */
+.ra-agent[data-child='true'] { padding-left: 54px; background-image: linear-gradient(#2a2a2a, #2a2a2a); background-size: 1.5px 100%; background-position: 14px 0; background-repeat: no-repeat; }
+.ra-agent[data-child='true']::before, .ra-agent[data-child='true']::after { left: 34px; }
+.ra-agent[data-child='true']:last-child { background-image: none; }
 /* Tree line from the project tile to each agent, coloured while the agent works or waits. */
 .ra-agent::before { content: ''; position: absolute; left: 14px; top: -2px; bottom: -2px; width: 1.5px; background: #2a2a2a; }
 .ra-agent:last-child::before { bottom: 50%; }

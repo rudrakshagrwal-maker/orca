@@ -1,4 +1,14 @@
-import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
+import {
+  useCallback,
+  useDeferredValue,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+  type RefObject
+} from 'react'
 import { ChevronRight, Plus } from 'lucide-react'
 import { AgentStateDot } from '@/components/AgentStateDot'
 import { useShallow } from 'zustand/react/shallow'
@@ -28,11 +38,29 @@ export function projectInitials(name: string): string {
   return (marks.length >= 2 ? marks.slice(0, 2).join('') : name.slice(0, 2)).toUpperCase()
 }
 
+function ProjectCardSection({
+  id,
+  cards,
+  open,
+  children
+}: {
+  id: string
+  cards: RefObject<Map<string, HTMLElement>>
+  open: boolean
+  children: ReactNode
+}): React.JSX.Element {
+  const register = useCallback((node: HTMLElement | null) => {
+    if (node) cards.current.set(id, node)
+    else cards.current.delete(id)
+  }, [cards, id])
+  return <section ref={register} className="ra-project" data-open={open}>{children}</section>
+}
+
 export function RaProjectCards(): React.JSX.Element {
   // Why: agent titles and status tick many times a second; deferring lets scroll and typing win.
-  const live = useSidebarAgentRows()
-  const rows = useDeferredValue(live.rows)
-  const inputs = useDeferredValue(live.inputs)
+  const agentRows = useSidebarAgentRows()
+  const rows = useDeferredValue(agentRows.rows)
+  const inputs = useDeferredValue(agentRows.inputs)
   const worktrees = useWorktreeMap()
   const state = useAppStore(useShallow((s) => ({
     repos: s.repos, folders: selectFolderWorkspaces(s), groups: s.projectGroups,
@@ -78,18 +106,27 @@ export function RaProjectCards(): React.JSX.Element {
           : state.sortBy === 'smart' && (a.state === 'blocked' || a.state === 'waiting') !== (b.state === 'blocked' || b.state === 'waiting')
             ? (a.state === 'blocked' || a.state === 'waiting' ? -1 : 1)
             : b.entry.updatedAt - a.entry.updatedAt)
+      // Workers sit right under the agent that dispatched them; the sort orders the top level only.
+      const shown = new Set(project.agents.map((row) => row.paneKey))
+      const isChild = (row: (typeof project.agents)[number]) => row.lineage.depth === 1 && shown.has(row.lineage.parentPaneKey ?? '')
+      project.agents = project.agents.filter((row) => !isChild(row))
+        .flatMap((root) => [root, ...project.agents.filter((row) => isChild(row) && row.lineage.parentPaneKey === root.paneKey)])
     }
     if (state.projectOrderBy === 'recent') {
       result.sort((a, b) => Math.max(0, ...b.agents.map((r) => r.entry.updatedAt)) - Math.max(0, ...a.agents.map((r) => r.entry.updatedAt)))
     }
     return result
   }, [state, rows, worktrees, inputs])
+  const latestProjects = useRef(projects)
+  useLayoutEffect(() => {
+    latestProjects.current = projects
+  }, [projects])
 
   useEffect(() => {
     const reveal = () => {
       const store = useAppStore.getState()
       const active = getActiveSidebarWorkspaceId(store.activeWorkspaceKey, store.activeWorktreeId)
-      const project = projects.find((candidate) => active && candidate.owns(active))
+      const project = latestProjects.current.find((candidate) => active && candidate.owns(active))
       if (project) {
         setOpen((previous) => new Set(previous).add(project.id))
         cards.current.get(project.id)?.scrollIntoView({ block: 'nearest', behavior: 'instant' })
@@ -97,18 +134,18 @@ export function RaProjectCards(): React.JSX.Element {
     }
     window.addEventListener(SCROLL_TO_CURRENT_WORKSPACE_REVEAL_REQUEST_EVENT, reveal)
     return () => window.removeEventListener(SCROLL_TO_CURRENT_WORKSPACE_REVEAL_REQUEST_EVENT, reveal)
-  }, [projects])
+  }, [])
 
   return <>
     <div className="ra-head">
       <span>Projects</span>
       <SidebarHeaderActions />
     </div>
-    {projects.map((project) => <section
+    {projects.map((project) => <ProjectCardSection
       key={project.id}
-      ref={(node) => { if (node) cards.current.set(project.id, node); else cards.current.delete(project.id) }}
-      className="ra-project"
-      data-open={open.has(project.id)}
+      id={project.id}
+      cards={cards}
+      open={open.has(project.id)}
     >
       <button
         type="button"
@@ -143,6 +180,7 @@ export function RaProjectCards(): React.JSX.Element {
                 type="button"
                 className="ra-row ra-agent"
                 data-state={row.state}
+                data-child={project.agents.some((parent) => parent.paneKey === row.lineage.parentPaneKey) || undefined}
                 data-current={focused === activationKey || focused === row.paneKey || undefined}
                 title={title}
                 onClick={() => activateWorktreeAgentPane(row.tab.worktreeId, row.tab.id, activationKey)}
@@ -156,7 +194,7 @@ export function RaProjectCards(): React.JSX.Element {
           </div>
         </div>
       </div>
-    </section>)}
+    </ProjectCardSection>)}
     <div className="ra-head">
       <span>Bots</span>
       <button type="button" className="ra-icon-button" aria-label="New bot (coming in pass 2)">

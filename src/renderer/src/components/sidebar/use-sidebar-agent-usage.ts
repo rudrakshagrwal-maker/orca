@@ -25,13 +25,16 @@ export function useSidebarAgentUsage(): RateLimitState | null {
     ])
   )
   const ownerKey = JSON.stringify([target, wslHostDistro, selectionKey])
-  const hasCompletedInitialRead = useRef(false)
+  const initialReadOwner = useRef<string | null>(null)
   const [snapshot, setSnapshot] = useState<{
     ownerKey: string
     usage: RateLimitState | null
   } | null>(null)
 
   useEffect(() => {
+    if (initialReadOwner.current !== ownerKey) {
+      initialReadOwner.current = null
+    }
     if (!visible) {
       return
     }
@@ -66,11 +69,11 @@ export function useSidebarAgentUsage(): RateLimitState | null {
         .finally(() => {
           pending = false
           if (!abort.signal.aborted) {
-            hasCompletedInitialRead.current = true
+            initialReadOwner.current = ownerKey
           }
         })
     }
-    const startupTimer = hasCompletedInitialRead.current
+    const startupTimer = initialReadOwner.current === ownerKey
       ? undefined
       : window.setTimeout(refresh, STARTUP_REFRESH_DELAY_MS)
     const timer = window.setInterval(refresh, POLL_INTERVAL_MS)

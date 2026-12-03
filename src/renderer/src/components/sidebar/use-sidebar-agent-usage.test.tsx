@@ -5,6 +5,7 @@ import { useSidebarAgentUsage } from './use-sidebar-agent-usage'
 
 const mocks = vi.hoisted(() => ({
   visible: true,
+  settings: {} as { activeCodexManagedAccountId?: string },
   owner: {
     target: { kind: 'local' } as { kind: 'local' } | { kind: 'environment'; environmentId: string },
     wslHostDistro: null as string | null
@@ -19,12 +20,13 @@ vi.mock('@/runtime/provider-accounts/ownership/use-active-account-owner', () => 
 }))
 vi.mock('@/runtime/rpc/calls/runtime-rpc-call', () => ({ callRuntimeRpc: mocks.call }))
 vi.mock('@/store/index', () => ({
-  useAppStore: (select: (state: unknown) => unknown) => select({ settings: {} })
+  useAppStore: (select: (state: unknown) => unknown) => select({ settings: mocks.settings })
 }))
 
 beforeEach(() => {
   vi.useFakeTimers()
   mocks.visible = true
+  mocks.settings = {}
   mocks.owner = { target: { kind: 'local' }, wslHostDistro: null }
   mocks.call.mockReset().mockResolvedValue({ rateLimits: { claude: { status: 'ok' } } })
 })
@@ -88,6 +90,21 @@ it('never displays one host snapshot under another host and discards late replie
     { refreshUsage: true },
     expect.anything()
   )
+})
+
+it('reads usage for the new Codex account before the next scheduled poll', async () => {
+  mocks.settings = { activeCodexManagedAccountId: 'first' }
+  mocks.call.mockResolvedValueOnce({ rateLimits: { codex: { session: { usedPercent: 12 } } } })
+  mocks.call.mockResolvedValueOnce({ rateLimits: { codex: { session: { usedPercent: 56 } } } })
+  const { result, rerender } = renderHook(useSidebarAgentUsage)
+  await act(() => vi.advanceTimersByTimeAsync(1000))
+  expect(result.current).toEqual({ codex: { session: { usedPercent: 12 } } })
+
+  mocks.settings = { activeCodexManagedAccountId: 'second' }
+  rerender()
+  expect(result.current).toBeNull()
+  await act(() => vi.advanceTimersByTimeAsync(1000))
+  expect(result.current).toEqual({ codex: { session: { usedPercent: 56 } } })
 })
 
 it('reads a WSL host account from its owning desktop distro', async () => {

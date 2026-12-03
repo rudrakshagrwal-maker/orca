@@ -3,29 +3,16 @@ import {
   attachWebgl,
   clearTerminalWebglAttachBackoff,
   disposeWebgl,
-  recoverLostPaneWebglContext
+  recoverLostPaneWebglContext,
+  retryPaneWebglAfterContextLoss
 } from './pane-webgl-renderer'
-import { canRetryPaneWebglAfterContextLoss } from './pane-webgl-context-loss-policy'
-
-function clearPaneWebglContextLossForRetry(pane: ManagedPaneInternal): boolean {
-  if (!pane.webglDisabledAfterContextLoss) {
-    return true
-  }
-  if (!canRetryPaneWebglAfterContextLoss(pane)) {
-    return false
-  }
-  pane.webglDisabledAfterContextLoss = false
-  return true
-}
 
 export function reattachWebglIfNeeded(pane: ManagedPaneInternal): void {
   if (pane.webglAddon) {
     recoverLostPaneWebglContext(pane)
-  } else if (
-    pane.gpuRenderingEnabled &&
-    !pane.webglAttachmentDeferred &&
-    clearPaneWebglContextLossForRetry(pane)
-  ) {
+  } else if (pane.webglDisabledAfterContextLoss) {
+    retryPaneWebglAfterContextLoss(pane)
+  } else if (pane.gpuRenderingEnabled && !pane.webglAttachmentDeferred) {
     attachWebgl(pane)
   }
 }
