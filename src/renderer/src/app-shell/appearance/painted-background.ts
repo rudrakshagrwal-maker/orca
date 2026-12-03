@@ -9,34 +9,6 @@ export function isPaintedTerminal(container: HTMLElement | null): boolean {
   return Boolean(container?.closest('[data-painted-background] .workspace-main-panel'))
 }
 
-export function crossfadeGlass(
-  wallpaper: HTMLImageElement,
-  canvas: HTMLCanvasElement,
-  outgoing: HTMLCanvasElement,
-  hasPrevious: boolean
-): void {
-  const wallpaperFade = wallpaper.getAnimations()[0]
-  if (!wallpaperFade) {
-    return
-  }
-  let fade: Animation
-  if (hasPrevious) {
-    outgoing.width = canvas.width
-    outgoing.height = canvas.height
-    outgoing.getContext('2d')?.drawImage(canvas, 0, 0)
-    fade = outgoing.animate([{ opacity: 1 }, { opacity: 0 }], PAINTED_BACKGROUND_FADE_MS)
-    fade.onfinish = () => {
-      outgoing.width = 0
-      outgoing.height = 0
-    }
-  } else {
-    fade = canvas.animate([{ opacity: 0 }, { opacity: 1 }], PAINTED_BACKGROUND_FADE_MS)
-  }
-  if (wallpaperFade.startTime !== null) {
-    fade.startTime = wallpaperFade.startTime
-  }
-}
-
 export function usePaintedBackground(
   enabled: boolean,
   layerRef: RefObject<HTMLDivElement | null>

@@ -6,31 +6,56 @@ void main() {
 
 const FRAGMENT = `#version 300 es
 precision highp float;
-uniform sampler2D uBackdrop;
-uniform sampler2D uMap;
+uniform sampler2D uAtlas;
+uniform vec2 uAtlasSize;
+uniform vec2 uWallpaperSize;
+uniform vec2 uMapOrigin;
+uniform vec2 uMapSize;
+uniform vec2 uViewportOrigin;
 uniform vec2 uCanvas;
 uniform vec2 uSize;
 uniform vec2 uOrigin;
 uniform vec2 uStep;
 uniform vec3 uScale;
-uniform ivec2 uChannel;
 uniform float uSpread;
 uniform float uLod;
 uniform float uSaturation;
+uniform float uRadius;
 out vec4 outColor;
 
+vec4 backdropMip(vec2 uv, float level) {
+  float scale = exp2(-level);
+  vec2 region = max(floor(uWallpaperSize * scale), 1.0);
+  vec2 atlas = max(floor(uAtlasSize * scale), 1.0);
+  vec2 texel = clamp(uv * region, vec2(0.5), region - 0.5);
+  return textureLod(uAtlas, texel / atlas, level);
+}
+
+vec4 backdrop(vec2 uv) {
+  float low = floor(uLod);
+  return mix(backdropMip(uv, low), backdropMip(uv, ceil(uLod)), fract(uLod));
+}
+
 vec4 bend(vec2 p) {
-  vec4 map = texture(uMap, clamp(p / uSize, 0.0, 1.0));
-  vec2 shift = vec2(map[uChannel.x], map[uChannel.y]) - 0.5;
+  vec2 mapPixel = clamp(p / uSize * uMapSize, vec2(0.5), uMapSize - 0.5);
+  vec2 shift = textureLod(uAtlas, (uMapOrigin + mapPixel) / uAtlasSize, 0.0).rg - 0.5;
   vec2 base = uOrigin + p * uStep;
-  vec4 red = textureLod(uBackdrop, base + shift * uScale.r * uStep, uLod);
-  vec4 green = textureLod(uBackdrop, base + shift * uScale.g * uStep, uLod);
-  vec4 blue = textureLod(uBackdrop, base + shift * uScale.b * uStep, uLod);
+  vec4 red = backdrop(base + shift * uScale.r * uStep);
+  vec4 green = backdrop(base + shift * uScale.g * uStep);
+  vec4 blue = backdrop(base + shift * uScale.b * uStep);
   return vec4(red.r, green.g, blue.b, (red.a + green.a + blue.a) / 3.0);
 }
 
 void main() {
-  vec2 p = vec2(gl_FragCoord.x, uCanvas.y - gl_FragCoord.y) / uCanvas * uSize;
+  vec2 pixel = gl_FragCoord.xy - uViewportOrigin;
+  vec2 p = vec2(pixel.x, uCanvas.y - pixel.y) / uCanvas * uSize;
+  vec2 edge = abs(p - uSize * 0.5) - (uSize * 0.5 - uRadius);
+  float distance = length(max(edge, 0.0)) + min(max(edge.x, edge.y), 0.0) - uRadius;
+  float aa = max(fwidth(distance) * 0.5, 0.0001);
+  float mask = 1.0 - smoothstep(-aa, aa, distance);
+  if (mask <= 0.0) {
+    discard;
+  }
   vec4 color = vec4(0.0);
   if (uSpread < 0.05) {
     color = bend(p);
@@ -54,7 +79,7 @@ void main() {
     0.072 - 0.072 * s, 0.072 - 0.072 * s, 0.072 + 0.928 * s
   );
   rgb = clamp(tone * rgb, 0.0, 1.0);
-  outColor = vec4(rgb * color.a, color.a);
+  outColor = vec4(rgb * color.a, color.a) * mask;
 }`
 
 export function compileGlass(gl: WebGL2RenderingContext): WebGLProgram | null {
@@ -92,13 +117,16 @@ export function compileGlass(gl: WebGL2RenderingContext): WebGLProgram | null {
   return null
 }
 
-export function createGlassTexture(gl: WebGL2RenderingContext, unit: number): WebGLTexture | null {
+export function createGlassTexture(gl: WebGL2RenderingContext): WebGLTexture | null {
   const texture = gl.createTexture()
-  gl.activeTexture(unit)
+  if (!texture) {
+    return null
+  }
+  gl.activeTexture(gl.TEXTURE0)
   gl.bindTexture(gl.TEXTURE_2D, texture)
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR)
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR)
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR)
   return texture
 }

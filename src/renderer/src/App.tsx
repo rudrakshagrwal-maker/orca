@@ -35,6 +35,7 @@ import { useWindowVisibilityEffects } from './app-shell/use-window-visibility-ef
 import { PlainSshTerminalPanels } from './components/plain-ssh-terminal/PlainSshTerminalPanels'
 import { AddToChatPointMenuHost } from './components/native-chat/selection-quotes/AddToChatMenu'
 import { installActiveWorktreeRemovalSuccessor } from './lib/workspace/activation/active-worktree-removal-successor'
+import { PaintedGlass } from './app-shell/appearance/GlassSurface'
 import {
   PaintedBackdropContext,
   usePaintedBackground
@@ -114,7 +115,9 @@ function App(): React.JSX.Element {
           <LinkRoutingPreferenceDialogProvider>
             <AppBackgroundServices />
             <PaintedBackdropContext.Provider value={backdrop}>
-              <AppWorkspaceShell layout={layout} />
+              <PaintedGlass backdrop={backdrop}>
+                <AppWorkspaceShell layout={layout} />
+              </PaintedGlass>
             </PaintedBackdropContext.Provider>
             <AppRootSurfaces />
           </LinkRoutingPreferenceDialogProvider>
