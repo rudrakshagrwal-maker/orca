@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { runProcess } from '@orca/process-host'
 import { resolvePython } from './ra-python'
 import { z } from 'zod'
-import { TASK_COMPANIES, TASK_OWNERS, taskDay, type TaskSnapshot } from '../../shared/ra-tasks'
+import { taskDay, type TaskSnapshot } from '../../shared/ra-tasks'
 import { isTrustedUIRenderer, sendToTrustedUIRenderer } from './ui'
 import {
   parseTaskCliOutput,
@@ -37,8 +37,6 @@ const line = z
 const taskAction = z.discriminatedUnion('command', [
   z.object({
     command: z.literal('add'),
-    company: z.enum(TASK_COMPANIES),
-    owner: z.enum(TASK_OWNERS),
     task: line
   }),
   z.object({ command: z.literal('block'), id: taskId, reason: line }),
@@ -111,7 +109,7 @@ export function registerRaTaskHandlers(): void {
     }
     const action = parsed.data
     if (action.command === 'add') {
-      await runTaskCli(['add', '--', action.company, action.owner, action.task], taskActionOutput)
+      await runTaskCli(['add', '--', 'auto', 'auto', action.task], taskActionOutput)
     } else if (action.command === 'block') {
       await runTaskCli(['block', '--', action.id, action.reason], taskActionOutput)
     } else {

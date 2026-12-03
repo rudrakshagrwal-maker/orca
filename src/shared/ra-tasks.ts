@@ -28,7 +28,8 @@ export function isWaitingOnRa(task: Pick<OpenTask, 'state' | 'blocked_on'>): boo
 }
 
 export type TaskAction =
-  | { command: 'add'; company: TaskCompany; owner: TaskOwner; task: string }
+  // RA types only the text; the CLI places company and owner and tags it for Donna's triage.
+  | { command: 'add'; task: string }
   | { command: 'block'; id: string; reason: string }
   | { command: 'start' | 'done' | 'release' | 'unblock'; id: string }
 

@@ -2,11 +2,10 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'rea
 import { ChevronRight, CircleDashed, LoaderCircle, Plus } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { AgentQuestionIcon } from '@/components/AgentQuestionIcon'
 import { useNowSnapshot } from '@/hooks/use-now'
 import { readIpcErrorDetail } from '@/runtime/errors/ipc-error'
-import { TASK_COMPANIES, TASK_OWNERS, isWaitingOnRa, taskDay, type OpenTask, type RaTasksApi, type TaskSnapshot } from '../../../../../shared/ra-tasks'
+import { isWaitingOnRa, taskDay, type OpenTask, type RaTasksApi, type TaskSnapshot } from '../../../../../shared/ra-tasks'
 import { projectInitials } from '../RaProjectCards'
 
 const PROJECT_NAMES = { EV: 'EcoValley', SAFURE: 'SAFURE', A2Z: 'A2Z Livestock', SIDE: 'Side projects', SETUP: 'Workspace' }
@@ -59,8 +58,6 @@ function TaskList({ api, expanded }: { api: RaTasksApi; expanded: boolean }): Re
   const [revision, setRevision] = useState(0)
   const [adding, setAdding] = useState(false)
   const [title, setTitle] = useState('')
-  const [company, setCompany] = useState('')
-  const [owner, setOwner] = useState('RA')
   const [pending, setPending] = useState(false)
   const inFlight = useRef(false)
   const today = useNowSnapshot(30_000, taskDay)
@@ -72,13 +69,11 @@ function TaskList({ api, expanded }: { api: RaTasksApi; expanded: boolean }): Re
   }, [api, revision, today])
   async function add(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault()
-    const selectedCompany = TASK_COMPANIES.find((value) => value === company)
-    const selectedOwner = TASK_OWNERS.find((value) => value === owner)
-    if (!title.trim() || !selectedCompany || !selectedOwner || inFlight.current) return
+    if (!title.trim() || inFlight.current) return
     inFlight.current = true
     setPending(true)
     try {
-      await api.run({ command: 'add', company: selectedCompany, owner: selectedOwner, task: title.trim() })
+      await api.run({ command: 'add', task: title.trim() })
       setTitle('')
       setRevision((value) => value + 1)
     } catch (reason) { setError(readIpcErrorDetail(reason) ?? String(reason)) }
@@ -124,19 +119,8 @@ function TaskList({ api, expanded }: { api: RaTasksApi; expanded: boolean }): Re
         required
       />
       <div className="flex items-center gap-1.5">
-        <Select value={company} onValueChange={setCompany} disabled={pending}>
-          <SelectTrigger aria-label="Company" size="sm" density="compact" className="min-w-0 flex-1">
-            <SelectValue placeholder="Company" />
-          </SelectTrigger>
-          <SelectContent>{TASK_COMPANIES.map((value) => <SelectItem key={value} value={value}>{value}</SelectItem>)}</SelectContent>
-        </Select>
-        <Select value={owner} onValueChange={setOwner} disabled={pending}>
-          <SelectTrigger aria-label="Owner" size="sm" density="compact" className="min-w-0 flex-1">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>{TASK_OWNERS.map((value) => <SelectItem key={value} value={value}>{value}</SelectItem>)}</SelectContent>
-        </Select>
-        <Button type="submit" size="xs" disabled={!snapshot || !title.trim() || !company || pending}>Add</Button>
+        <span className="ra-empty flex-1 p-0">Donna files it.</span>
+        <Button type="submit" size="xs" disabled={!snapshot || !title.trim() || pending}>Add</Button>
       </div>
     </form> : null}
   </>
