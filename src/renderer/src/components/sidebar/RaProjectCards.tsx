@@ -9,13 +9,10 @@ import {
   type ReactNode,
   type RefObject
 } from 'react'
-import { ChevronLeft, ChevronRight, SquareTerminal } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Folder, SquareTerminal } from 'lucide-react'
 import { AgentStateDot } from '@/components/AgentStateDot'
-import { RepoIconGlyph } from '@/components/repo/repo-icon'
 import type { RepoIcon } from '../../../../shared/repo-icon'
-import safureLogo from '@/assets/project-icons/safure.png?url'
-import ecovalleyLogo from '@/assets/project-icons/ecovalley.png?url'
-import a2zLogo from '@/assets/project-icons/a2z.png?url'
+import { DEFAULT_REPO_BADGE_COLOR } from '../../../../shared/repo-badge-color'
 import { useShallow } from 'zustand/react/shallow'
 import { useAppStore } from '@/store'
 import { useWorktreeMap } from '@/store/slices/worktrees/listing/use-worktree-catalog'
@@ -37,25 +34,10 @@ import { activateWorktreeAgentPane } from './workspace-card/activity/use-worktre
 import { getFocusedAgentPaneKeyForWorktree } from './workspace-card/activity/focused-agent-row-highlight'
 
 // Two-letter tile: capitals and digits first (EcoValley -> EV, A2Z -> A2), else the first two letters.
-const PROJECT_LOGOS: Record<string, string> = { safure: safureLogo, ecovalley: ecovalleyLogo, 'a2z livestock': a2zLogo }
 
-/** Company logo for RA's three companies, the two-letter tile for any other project. */
-export function ProjectTile({ name, icon, color }: { name: string; icon?: RepoIcon | null; color?: string }): React.JSX.Element {
-  // Why: Orca's own per-project icon (Settings > Repository > Icon) wins, so a logo change needs no rebuild.
-  if (icon) {
-    return (
-      <RepoIconGlyph
-        repoIcon={icon}
-        color={color}
-        className="ra-tile ra-logo"
-        iconClassName="rounded-none object-cover"
-      />
-    )
-  }
-  const logo = PROJECT_LOGOS[name.toLowerCase()]
-  return logo
-    ? <img className="ra-tile ra-logo" src={logo} alt="" aria-hidden draggable={false} />
-    : <span className="ra-tile" aria-hidden>{projectInitials(name)}</span>
+/** RA 3 Dec: every project is a folder in its own colour, the morning look; logos read amateur. */
+export function ProjectTile({ color }: { name?: string; icon?: RepoIcon | null; color?: string }): React.JSX.Element {
+  return <Folder className="ra-folder" strokeWidth={1.75} style={color && color !== DEFAULT_REPO_BADGE_COLOR ? { color } : undefined} aria-hidden />
 }
 
 export function projectInitials(name: string): string {
