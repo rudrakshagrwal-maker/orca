@@ -24,6 +24,31 @@ Use `orca` when Orca's running editor/runtime is the source of truth. Use plain 
 
 Prefer `--json` for agent-driven calls. If the CLI is missing, say so explicitly instead of inspecting source files first.
 
+## Project Appearance and Desktop Controls
+
+```text
+ORCA repo set-icon id:<repoId> ./logo.png --json
+ORCA repo set-icon id:<repoId> "⚓" --json
+ORCA repo set-icon id:<repoId> clear --json
+ORCA repo set-name id:<repoId> "Company project" --json
+ORCA repo set-color id:<repoId> "#14b8a6" --json
+ORCA settings get --json
+ORCA settings get paintedBackground --json
+ORCA settings set paintedBackground false --json
+ORCA settings set terminalGpuAcceleration auto --json
+ORCA settings open appearance --json
+ORCA settings open repo --repo id:<repoId> --json
+ORCA sidebar toggle --json
+ORCA sidebar fold id:<repoId> --json
+ORCA sidebar unfold id:<repoId> --json
+```
+
+Project changes update the running sidebar. An icon upload reads a PNG up to 256 KB on the machine running the CLI. Repo selectors accept IDs, names, and paths. Fold and unfold also accept `folder:<id>` for a native folder.
+
+Settings and sidebar commands use the local Orca desktop. `settings get` lists the supported keys and their values. Use plain text for strings and enums, and JSON for booleans, numbers, arrays, and objects. An unset optional value reads as `null`. `settings open --help` lists the pane IDs.
+
+Use `worktree activate` to open a workspace, `terminal switch` to focus an existing terminal-backed agent, and `agent launch --focus` to start a focused agent. Use `terminal rename`, `terminal set-pane-title`, and `terminal split` for tab and pane operations.
+
 ## Full Handoffs
 
 A full handoff transfers ownership to another agent or worktree, then the original agent stops. Treat requests phrased as "hand off", "handoff", "handover", "give this to another agent", "give this to another worktree", "another agent", or "another worktree" as full handoffs unless the user expects the result back ("have another agent review this and report") or explicitly asks to supervise, monitor, wait for results, track completion, coordinate a DAG, use decision gates, or manage ask/reply.

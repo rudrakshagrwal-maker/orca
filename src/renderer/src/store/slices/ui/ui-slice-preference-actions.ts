@@ -172,6 +172,22 @@ export function createUiPreferenceActions(set: UISliceSet, get: UISliceGet): Par
     ...createAgentsViewPreferenceActions(set),
 
     collapsedGroups: new Set<string>(),
+    openProjectCards: new Set<string>(),
+    setProjectCardOpen: (id, open) =>
+      set((state) => {
+        const wasOpen = state.openProjectCards.has(id)
+        const shouldOpen = open ?? !wasOpen
+        if (wasOpen === shouldOpen) {
+          return state
+        }
+        const next = new Set(state.openProjectCards)
+        if (shouldOpen) {
+          next.add(id)
+        } else {
+          next.delete(id)
+        }
+        return { openProjectCards: next }
+      }),
     toggleCollapsedGroup: (key) =>
       set((s) => {
         const next = new Set(normalizeSidebarCollapsedGroups([...s.collapsedGroups]))

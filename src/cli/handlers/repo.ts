@@ -1,4 +1,9 @@
+import { resolve } from 'node:path'
 import type { RuntimeRepoList, RuntimeRepoSearchRefs } from '../../shared/runtime-types'
+import type { Repo } from '../../shared/repo-types'
+import { normalizeRepoBadgeColor } from '../../shared/repo-badge-color'
+import { sanitizeRepoIcon } from '../../shared/repo-icon'
+import { readRepoIconUpload } from '../../main/repository-icons/repo-icon-upload'
 import type { CommandHandler } from '../dispatch'
 import { formatRepoList, formatRepoRefs, formatRepoShow, printResult } from '../format'
 import {
@@ -9,6 +14,24 @@ import {
 import { resolveRepoPathArgument } from '../repo-path-arguments'
 import { RuntimeClientError } from '../runtime/types'
 import { attachCliErrorData } from './worktree-setup-decision-recovery'
+
+const REPO_EMOJI_PATTERN = new RegExp('^(?:\\p{RGI_Emoji}|\\p{Extended_Pictographic})$', 'v')
+
+type RepoAppearance = Partial<Pick<Repo, 'displayName' | 'badgeColor' | 'repoIcon'>>
+
+function setAppearance(
+  flag: string,
+  update: (value: string, cwd: string) => RepoAppearance | Promise<RepoAppearance>,
+  format: (repo: Repo) => string
+): CommandHandler {
+  return async ({ flags, client, cwd, json }) => {
+    const repo = getRequiredStringFlag(flags, 'repo')
+    const value = getRequiredStringFlag(flags, flag)
+    const updates = await update(value, cwd)
+    const result = await client.call<{ repo: Repo }>('repo.update', { repo, updates })
+    printResult(result, json, (data) => format(data.repo))
+  }
+}
 
 export const REPO_HANDLERS: Record<string, CommandHandler> = {
   'repo list': async ({ client, json }) => {
@@ -68,6 +91,63 @@ export const REPO_HANDLERS: Record<string, CommandHandler> = {
     })
     printResult(result, json, formatRepoShow)
   },
+  'repo set-icon': setAppearance(
+    'icon',
+    async (value, cwd) => {
+      if (value === 'clear') {
+        return { repoIcon: null }
+      }
+      if (REPO_EMOJI_PATTERN.test(value)) {
+        const repoIcon = sanitizeRepoIcon({ type: 'emoji', emoji: value })
+        if (!repoIcon) {
+          throw new RuntimeClientError('invalid_argument', 'Project emoji is too long.')
+        }
+        return { repoIcon }
+      }
+      const result = await readRepoIconUpload(resolve(cwd, value)).catch(() => {
+        throw new RuntimeClientError('invalid_argument', 'Could not read the project icon PNG.')
+      })
+      if ('error' in result) {
+        throw new RuntimeClientError('invalid_argument', result.error)
+      }
+      return {
+        repoIcon: { type: 'image', src: result.dataUrl, source: 'upload', label: result.fileName }
+      }
+    },
+    (repo) => {
+      const icon = repo.repoIcon
+      if (icon?.type === 'emoji') {
+        return `${repo.displayName}: ${icon.emoji}`
+      }
+      const label = icon?.type === 'image' ? (icon.label ?? 'image') : 'default icon'
+      return `${repo.displayName}: ${label}`
+    }
+  ),
+  'repo set-name': setAppearance(
+    'name',
+    (value) => {
+      const displayName = value.trim()
+      if (!displayName) {
+        throw new RuntimeClientError('invalid_argument', 'Project name must not be blank.')
+      }
+      return { displayName }
+    },
+    (repo) => repo.displayName
+  ),
+  'repo set-color': setAppearance(
+    'color',
+    (value) => {
+      const badgeColor = normalizeRepoBadgeColor(value)
+      if (!badgeColor) {
+        throw new RuntimeClientError(
+          'invalid_argument',
+          'Project color must be a 3- or 6-digit hex color.'
+        )
+      }
+      return { badgeColor }
+    },
+    (repo) => `${repo.displayName}: ${repo.badgeColor}`
+  ),
   'repo search-refs': async ({ flags, client, json }) => {
     const result = await client.call<RuntimeRepoSearchRefs>('repo.searchRefs', {
       repo: getRequiredStringFlag(flags, 'repo'),

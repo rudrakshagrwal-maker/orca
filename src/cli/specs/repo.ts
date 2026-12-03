@@ -44,6 +44,28 @@ export const REPO_COMMAND_SPECS: CommandSpec[] = [
     allowedFlags: [...GLOBAL_FLAGS, 'repo', 'ref']
   },
   {
+    path: ['repo', 'set-icon'],
+    summary: 'Set or clear the project icon',
+    usage: 'orca repo set-icon <repo> <PNG path|emoji|clear> [--json]',
+    allowedFlags: [...GLOBAL_FLAGS, 'repo', 'icon'],
+    positionalArgs: ['repo', 'icon'],
+    notes: ['Reads PNG files (up to 256 KB) from the CLI machine.']
+  },
+  {
+    path: ['repo', 'set-name'],
+    summary: 'Set the project display name',
+    usage: 'orca repo set-name <repo> <name> [--json]',
+    allowedFlags: [...GLOBAL_FLAGS, 'repo', 'name'],
+    positionalArgs: ['repo', 'name']
+  },
+  {
+    path: ['repo', 'set-color'],
+    summary: 'Set the project badge color',
+    usage: 'orca repo set-color <repo> <hex color> [--json]',
+    allowedFlags: [...GLOBAL_FLAGS, 'repo', 'color'],
+    positionalArgs: ['repo', 'color']
+  },
+  {
     path: ['repo', 'search-refs'],
     summary: 'Search branch/tag refs within a repo',
     usage: 'orca repo search-refs --repo <selector> --query <text> [--limit <n>] [--json]',

@@ -98,6 +98,8 @@ export type UISlicePreferences = {
   agentsGroupBy: ActivityGroupBy
   setAgentsGroupBy: (v: ActivityGroupBy) => void
   collapsedGroups: Set<string>
+  openProjectCards: ReadonlySet<string>
+  setProjectCardOpen: (id: string, open?: boolean) => void
   toggleCollapsedGroup: (key: string) => void
   setCollapsedGroups: (keys: Set<string>) => void
   worktreeCardProperties: WorktreeCardProperty[]

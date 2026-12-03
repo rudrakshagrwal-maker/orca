@@ -56,12 +56,20 @@ export const HANDLER_GROUPS: readonly HandlerGroup[] = [
       'repo add',
       'repo show',
       'repo set',
+      'repo set-icon',
+      'repo set-name',
+      'repo set-color',
       'repo set-base-ref',
       'repo search-refs'
     ],
     load: async () => (await import('./handlers/repo.js')).REPO_HANDLERS
   },
   ...WORKTREE_HANDLER_GROUPS,
+  {
+    name: 'settings',
+    keys: ['settings get', 'settings set', 'settings open', 'sidebar toggle', 'sidebar fold', 'sidebar unfold'],
+    load: async () => (await import('./handlers/settings.js')).SETTINGS_HANDLERS
+  },
   {
     name: 'file',
     keys: ['file open', 'file diff', 'file open-changed'],

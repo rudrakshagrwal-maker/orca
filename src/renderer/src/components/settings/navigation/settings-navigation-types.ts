@@ -3,6 +3,10 @@ import type { LucideProps } from 'lucide-react'
 import type { SettingsSearchEntry } from '@/components/settings/search/settings-search'
 import { parseExecutionHostId, type ExecutionHostId } from '../../../../../shared/execution-host'
 import type { RuntimeClientTarget } from '../../../../../shared/runtime-client-target'
+import {
+  SETTINGS_NAV_TARGETS,
+  type SettingsNavTarget
+} from '../../../../../shared/settings-navigation-targets'
 
 export type SettingsNavIcon = ComponentType<LucideProps>
 export type SettingsNavInstallStatus =
@@ -12,46 +16,6 @@ export type SettingsNavInstallStatus =
   | 'update-available'
   | 'needs-attention'
   | 'checking'
-
-const SETTINGS_NAV_TARGETS = [
-  'general',
-  'integrations',
-  'accounts',
-  'browser',
-  'git',
-  'tasks',
-  'appearance',
-  'chat',
-  'input',
-  'floating-workspace',
-  'terminal',
-  'quick-commands',
-  'notifications',
-  'computer-use',
-  'developer-permissions',
-  'privacy',
-  'advanced',
-  'dev',
-  'voice',
-  'shortcuts',
-  'stats',
-  'ssh',
-  'experimental',
-  'plugins',
-  'agents',
-  'orchestration',
-  'artifacts',
-  'session-history',
-  'share-skills',
-  'automations',
-  'orca-account',
-  'linear',
-  'setup-guide',
-  'servers',
-  'mobile',
-  'mobile-emulator',
-  'repo'
-] as const
 
 const SETTINGS_NAV_INTENTS = [
   'add-quick-command',
@@ -65,7 +29,7 @@ const SETTINGS_NAV_INTENTS = [
 const SETTINGS_NAV_TARGET_SET: ReadonlySet<string> = new Set(SETTINGS_NAV_TARGETS)
 const SETTINGS_NAV_INTENT_SET: ReadonlySet<string> = new Set(SETTINGS_NAV_INTENTS)
 
-export type SettingsNavTarget = (typeof SETTINGS_NAV_TARGETS)[number]
+export type { SettingsNavTarget } from '../../../../../shared/settings-navigation-targets'
 export const FULL_DISK_ACCESS_SETTINGS_TARGET_ID = 'developer-permissions-full-disk-access'
 export const BROWSER_TERMINAL_LINK_ACTIONS_SETTINGS_TARGET_ID = 'browser-terminal-link-actions'
 export const BROWSER_CLIENT_HOSTED_REMOTE_SETTINGS_TARGET_ID = 'browser-client-hosted-remote'

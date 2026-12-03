@@ -38,6 +38,9 @@ export function registerRuntimeWindowLifecycle(
   })
   const send = rendererNotifications.send
   runtime.setNotifier({
+    openSettings: (target) => send('ui:openSettings', target),
+    toggleLeftSidebar: () => send('ui:toggleLeftSidebar'),
+    setProjectFold: (fold) => send('ui:setProjectFold', fold),
     worktreesChanged: (repoId, renamed, options) => {
       // Invalidate scan TTLs before notifying renderer or its immediate read can return stale mutation results.
       if (options?.invalidateGitScans !== false) {

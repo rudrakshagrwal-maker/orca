@@ -52,7 +52,10 @@
 .ra-agent:hover { background-color: #181818; }
 /* RA 3 Dec: the 1 Dec layout. A worker sits one step in under its parent; no branch lines. */
 .ra-agent[data-child='true'] { padding-left: 38px; }
-.ra-workers { color: var(--ra-muted); font-size: 12px; flex: none; font-variant-numeric: tabular-nums; }
+.ra-workers { display: grid; place-items: center; width: 18px; height: 18px; border-radius: 4px; color: var(--ra-muted); flex: none; cursor: pointer; }
+.ra-workers:hover { color: var(--ra-text, #ddd); background: rgb(255 255 255 / .06); }
+.ra-workers svg { width: 14px; height: 14px; transition: transform .2s cubic-bezier(.2, 0, 0, 1); }
+.ra-workers[aria-expanded='true'] svg { transform: rotate(-90deg); }
 .ra-agent > svg, .ra-agent > img { flex: none; }
 .ra-age { color: var(--ra-faint); font-size: 12px; flex: none; font-variant-numeric: tabular-nums; }
 /* The titlebar cap above the sidebar matches the card instead of a black band. */

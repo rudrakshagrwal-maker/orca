@@ -27,9 +27,26 @@ import {
 import { TerminalQuickCommandsUpdate } from '../../../../../shared/rpc-contract/terminal-quick-command-params'
 import { AgentLaunchSettingsMutation } from '../../../../../shared/rpc-contract/agent-launch-settings-params'
 import {
+  desktopSettingKeys,
+  desktopSettingSchemas,
+  DesktopSettingsGet,
+  DesktopSettingsSet
+} from '../../../../../shared/rpc-contract/desktop-settings-params'
+import type { RpcCallerIdentity } from '../../rpc-caller-identity'
+import type { GlobalSettings } from '../../../../../shared/global-settings-types'
+import { DesktopAction } from '../../../../../shared/rpc-contract/desktop-action-params'
+import { getRepoExecutionHostId } from '../../../../../shared/execution-host'
+import { folderIdOfSelector, folderWorkspaceKey } from '../../../../../shared/workspace-scope'
+import {
   assertTerminalQuickCommandMutationReadableForClient,
   projectTerminalQuickCommandsForClient
 } from '../terminal/terminal-quick-command-client-capabilities'
+
+function requireLocalCli(caller: RpcCallerIdentity | undefined): void {
+  if (caller?.kind !== 'local-cli') {
+    throw new Error('forbidden')
+  }
+}
 
 function uiForCaller(
   state: PersistedUIState,
@@ -98,6 +115,34 @@ export const CLIENT_UI_METHODS = [
     handler: (_params, { runtime }) => ({ settings: runtime.getClientSettings() })
   }),
   defineMethod({
+    name: 'settings.desktopGet',
+    permission: 'settings-write',
+    params: DesktopSettingsGet,
+    handler: ({ key }, { caller, runtime }) => {
+      requireLocalCli(caller)
+      const settings = runtime.requireDesktopSettingsAccess().get()
+      return key
+        ? { key, value: settings[key] ?? null }
+        : {
+            settings: Object.fromEntries(
+              desktopSettingKeys.map((name) => [name, settings[name] ?? null])
+            )
+          }
+    }
+  }),
+  defineMethod({
+    name: 'settings.desktopSet',
+    permission: 'settings-write',
+    params: DesktopSettingsSet,
+    handler: async ({ key, value }, { caller, runtime }) => {
+      requireLocalCli(caller)
+      // The keyed schema is checked against GlobalSettings, including optional fields and enums.
+      const updates = { [key]: desktopSettingSchemas[key].parse(value) } as Partial<GlobalSettings>
+      const settings = await runtime.requireDesktopSettingsAccess().update(updates)
+      return { key, value: settings[key] ?? null }
+    }
+  }),
+  defineMethod({
     name: 'settings.update',
     permission: 'settings-write',
     params: SettingsUpdate,
@@ -157,6 +202,47 @@ export const CLIENT_UI_METHODS = [
     permission: 'workspace',
     params: null,
     handler: (_params, context) => ({ ui: uiForCaller(context.runtime.getUIState(), context) })
+  }),
+  defineMethod({
+    name: 'ui.desktopAction',
+    permission: 'desktop-control',
+    params: DesktopAction,
+    handler: async (params, { caller, runtime }) => {
+      requireLocalCli(caller)
+      let dispatched: boolean
+      if (params.action === 'toggle-sidebar') {
+        dispatched = runtime.toggleDesktopSidebar()
+      } else if (params.action === 'set-project-fold') {
+        const folderId = folderIdOfSelector(params.repo)
+        if (
+          folderId &&
+          !runtime
+            .listVisibleFolderWorkspaces()
+            .some((folder) => folder.id === folderId && !folder.isArchived)
+        ) {
+          throw new Error('selector_not_found')
+        }
+        const projectId = folderId
+          ? folderWorkspaceKey(folderId)
+          : (await runtime.showRepo(params.repo)).id
+        dispatched = runtime.setDesktopProjectFold({ projectId, open: params.open })
+      } else {
+        const repo = params.repo ? await runtime.showRepo(params.repo) : null
+        dispatched = runtime.openDesktopSettings(
+          params.pane
+            ? {
+                pane: params.pane,
+                repoId: repo?.id ?? null,
+                ...(repo && { hostId: getRepoExecutionHostId(repo) })
+              }
+            : undefined
+        )
+      }
+      if (!dispatched) {
+        throw new Error('runtime_unavailable')
+      }
+      return { action: params.action, dispatched }
+    }
   }),
   defineMethod({
     name: 'ui.set',

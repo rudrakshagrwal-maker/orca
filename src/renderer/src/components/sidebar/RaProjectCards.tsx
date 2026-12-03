@@ -9,10 +9,11 @@ import {
   type ReactNode,
   type RefObject
 } from 'react'
-import { ChevronRight } from 'lucide-react'
+import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { AgentStateDot } from '@/components/AgentStateDot'
 import { RepoIconGlyph } from '@/components/repo/repo-icon'
 import type { RepoIcon } from '../../../../shared/repo-icon'
+import { DEFAULT_REPO_BADGE_COLOR } from '../../../../shared/repo-badge-color'
 import safureLogo from '@/assets/project-icons/safure.png?url'
 import ecovalleyLogo from '@/assets/project-icons/ecovalley.png?url'
 import a2zLogo from '@/assets/project-icons/a2z.png?url'
@@ -39,13 +40,13 @@ import { getFocusedAgentPaneKeyForWorktree } from './workspace-card/activity/foc
 const PROJECT_LOGOS: Record<string, string> = { safure: safureLogo, ecovalley: ecovalleyLogo, 'a2z livestock': a2zLogo }
 
 /** Company logo for RA's three companies, the two-letter tile for any other project. */
-export function ProjectTile({ name, icon }: { name: string; icon?: RepoIcon | null }): React.JSX.Element {
+export function ProjectTile({ name, icon, color }: { name: string; icon?: RepoIcon | null; color?: string }): React.JSX.Element {
   // Why: Orca's own per-project icon (Settings > Repository > Icon) wins, so a logo change needs no rebuild.
-  if (icon) return <RepoIconGlyph repoIcon={icon} className="ra-tile ra-logo" iconClassName="rounded-[5px]" />
+  if (icon) return <RepoIconGlyph repoIcon={icon} color={color} className="ra-tile ra-logo" iconClassName="rounded-[5px]" />
   const logo = PROJECT_LOGOS[name.toLowerCase()]
   return logo
     ? <img className="ra-tile ra-logo" src={logo} alt="" aria-hidden draggable={false} />
-    : <span className="ra-tile" aria-hidden>{projectInitials(name)}</span>
+    : <span className="ra-tile" style={color && color !== DEFAULT_REPO_BADGE_COLOR ? { color } : undefined} aria-hidden>{projectInitials(name)}</span>
 }
 
 export function projectInitials(name: string): string {
@@ -80,7 +81,8 @@ export function RaProjectCards(): React.JSX.Element {
   const state = useAppStore(useShallow(selectRaProjectState))
   const focused = useAppStore((s) => s.activeWorktreeId ? getFocusedAgentPaneKeyForWorktree(s, s.activeWorktreeId) : null)
   const now = useNow(60_000)
-  const [open, setOpen] = useState<ReadonlySet<string>>(new Set())
+  const open = useAppStore((s) => s.openProjectCards)
+  const setOpen = useAppStore((s) => s.setProjectCardOpen)
   const cards = useRef(new Map<string, HTMLElement>())
   const projects = useMemo(
     () => buildRaProjects(state, worktrees, { rows, inputs }),
@@ -97,13 +99,21 @@ export function RaProjectCards(): React.JSX.Element {
       const active = getActiveSidebarWorkspaceId(store.activeWorkspaceKey, store.activeWorktreeId)
       const project = latestProjects.current.find((candidate) => active && candidate.owns(active))
       if (project) {
-        setOpen((previous) => new Set(previous).add(project.id))
+        setOpen(project.id, true)
         cards.current.get(project.id)?.scrollIntoView({ block: 'nearest', behavior: 'instant' })
       }
     }
     window.addEventListener(SCROLL_TO_CURRENT_WORKSPACE_REVEAL_REQUEST_EVENT, reveal)
     return () => window.removeEventListener(SCROLL_TO_CURRENT_WORKSPACE_REVEAL_REQUEST_EVENT, reveal)
-  }, [])
+  }, [setOpen])
+
+  // RA: a parent's worker rows fold under a ‹ arrow; open by default.
+  const [foldedWorkers, setFoldedWorkers] = useState<ReadonlySet<string>>(new Set())
+  const toggleWorkers = (paneKey: string): void => setFoldedWorkers((prev) => {
+    const next = new Set(prev)
+    if (!next.delete(paneKey)) next.add(paneKey)
+    return next
+  })
 
   return <>
     <div className="ra-head">
@@ -126,10 +136,10 @@ export function RaProjectCards(): React.JSX.Element {
             activateAndRevealWorkspace(project.target)
             return
           }
-          setOpen((previous) => { const next = new Set(previous); if (next.has(project.id)) next.delete(project.id); else next.add(project.id); return next })
+          setOpen(project.id)
         }}
       >
-        <ProjectTile name={project.name} />
+        <ProjectTile name={project.name} icon={project.icon} color={project.color} />
         <span className="ra-label ra-project-name">{project.name}</span>
         {project.agents.length ? <span className="ra-count">{project.agents.length}</span> : null}
         <ChevronRight className="ra-chevron" />
@@ -137,7 +147,7 @@ export function RaProjectCards(): React.JSX.Element {
       <div className="ra-fold" inert={!open.has(project.id)}>
         <div>
           <div className="ra-agent-box">
-            {project.agents.map((row) => {
+            {project.agents.filter((row) => !foldedWorkers.has(row.lineage.parentPaneKey ?? '')).map((row) => {
               const activationKey = row.activationPaneKey ?? row.paneKey
               const paneTitle = resolveAgentRowPaneLiveTitle(inputs.terminalLayoutsByTabId[row.tab.id], inputs.runtimePaneTitlesByTabId[row.tab.id], parsePaneKey(activationKey)?.leafId, row.runtimePaneId)
               // A worker's dispatch name ("codex: orca fixes") beats its generated terminal title.
@@ -164,7 +174,21 @@ export function RaProjectCards(): React.JSX.Element {
                 {(() => {
                   // RA: a parent shows how many workers hang under it, like the 1 Dec sidebar.
                   const workers = project.agents.filter((child) => child.lineage.parentPaneKey === row.paneKey).length
-                  return workers ? <span className="ra-workers">+{workers}</span> : null
+                  if (!workers) return null
+                  const shown = !foldedWorkers.has(row.paneKey)
+                  // A span, not a button: it sits inside the row button.
+                  return <span
+                    role="button"
+                    tabIndex={0}
+                    className="ra-workers"
+                    aria-expanded={shown}
+                    aria-label={`${shown ? 'Hide' : 'Show'} ${workers} worker${workers === 1 ? '' : 's'}`}
+                    onClick={(event) => { event.stopPropagation(); toggleWorkers(row.paneKey) }}
+                    onKeyDown={(event) => {
+                      if (event.key !== 'Enter' && event.key !== ' ') return
+                      event.preventDefault(); event.stopPropagation(); toggleWorkers(row.paneKey)
+                    }}
+                  ><ChevronLeft /></span>
                 })()}
               </button>
             })}

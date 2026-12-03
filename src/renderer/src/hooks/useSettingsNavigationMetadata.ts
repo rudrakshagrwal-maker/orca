@@ -1,4 +1,5 @@
 import { backgroundJobsDisabled } from '../../../shared/fork-background-policy'
+import { FORK_SETTINGS_NAV_TARGETS } from '../../../shared/settings-navigation-targets'
 import { useMemo } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import {
@@ -119,18 +120,7 @@ export function buildSettingsNavigationMetadata(
       !['privacy', 'plugins', 'orca-account', 'mobile', 'setup-guide'].includes(section.id) &&
       // RA: settings retain terminal, launch, host and orchestration controls only.
       (!backgroundJobsDisabled() ||
-        [
-          'agents',
-          'orchestration',
-          'general',
-          'terminal',
-          'quick-commands',
-          'browser',
-          'appearance',
-          'shortcuts',
-          'ssh',
-          'servers'
-        ].includes(section.id) ||
+        FORK_SETTINGS_NAV_TARGETS.some((pane) => pane === section.id) ||
         section.id.startsWith('repo-'))
   )
 }

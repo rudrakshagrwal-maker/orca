@@ -18,6 +18,8 @@ import { killAllProcessesForWorktree } from '../workspaces/removal/worktree-tear
 import type { StatsSummary } from '../../../shared/process-stats-types';
 
 import type { PersistedUIState } from '../../../shared/persisted-ui-state-types'
+import type { GlobalSettings } from '../../../shared/global-settings-types'
+import type { DesktopSettingsTarget, ProjectFold } from '../../../shared/rpc-contract/desktop-action-params'
 import { isDeepStrictEqual } from 'node:util'
 import type {
   AgentListPublication,
@@ -31,6 +33,11 @@ import type { TerminalQuickCommandMutation } from '../../../shared/terminal/quic
 import type { NativeChatSessionOptionSettingsMutation } from '../../../shared/native-chat/input/native-chat-session-options'
 import type { WorktreeTerminalStopOptions } from '../terminal/stop/worktree-terminal-stop-options'
 import type { PtyLivenessVerdict } from '../../../shared/terminal/pty/lifecycle/pty-liveness-verdict'
+
+type DesktopSettingsAccess = {
+  get: () => GlobalSettings
+  update: (updates: Partial<GlobalSettings>) => Promise<GlobalSettings>
+}
 
 export abstract class OrcaRuntimeWithPtyForegroundProcessReads extends OrcaRuntimeWithStateFields {
   abstract retireStructuredAgentSessionTabFromSnapshot(sessionId: string): boolean
@@ -222,6 +229,31 @@ export abstract class OrcaRuntimeWithPtyForegroundProcessReads extends OrcaRunti
 
   getClientSettings() {
     return this.clientSettings.get()
+  }
+
+  private desktopSettingsAccess?: DesktopSettingsAccess
+
+  setDesktopSettingsAccess(access: DesktopSettingsAccess): void {
+    this.desktopSettingsAccess = access
+  }
+
+  requireDesktopSettingsAccess(): DesktopSettingsAccess {
+    if (!this.desktopSettingsAccess) {
+      throw new Error('runtime_unavailable')
+    }
+    return this.desktopSettingsAccess
+  }
+
+  openDesktopSettings(target?: DesktopSettingsTarget): boolean {
+    return this.notifier?.openSettings?.(target) ?? false
+  }
+
+  toggleDesktopSidebar(): boolean {
+    return this.notifier?.toggleLeftSidebar?.() ?? false
+  }
+
+  setDesktopProjectFold(fold: ProjectFold): boolean {
+    return this.notifier?.setProjectFold?.(fold) ?? false
   }
 
   async updateClientSettings(updates: RuntimeClientSettingsUpdate) {

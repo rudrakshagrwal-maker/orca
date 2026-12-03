@@ -1,4 +1,5 @@
 import type { WorkspaceMetadataSet } from '../../../../shared/worktree/workspace-metadata-set'
+import type { DesktopSettingsTarget, ProjectFold } from '../../../../shared/rpc-contract/desktop-action-params'
 import type {
   RuntimeEditorTabReveal,
   RuntimeFileOpenPosition
@@ -40,6 +41,9 @@ import type {
 } from '../../../../shared/agent-status/presentation/agent-list-status'
 
 export type RuntimeNotifier = {
+  openSettings?(target?: DesktopSettingsTarget): boolean
+  toggleLeftSidebar?(): boolean
+  setProjectFold?(fold: ProjectFold): boolean
   automationsChanged?(payload: {
     selector?: { kind: 'self' } | { kind: 'ssh'; targetId: string } | { kind: 'orphan' }
     reason?: 'definition' | 'run' | 'usage'

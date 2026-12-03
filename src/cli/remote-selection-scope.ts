@@ -3,6 +3,8 @@ export function ignoresRemoteSelection(commandPath: readonly string[]): boolean 
   return (
     commandPath[0] === 'account' ||
     commandPath[0] === 'environment' ||
+    commandPath[0] === 'settings' ||
+    commandPath[0] === 'sidebar' ||
     // Paired servers come from the local store; routing SSH lookup would mix two machines in one list.
     commandPath.join(' ') === 'host list' ||
     // Removes ids that `host list` printed from this runtime; an ambient selection must not retarget it.

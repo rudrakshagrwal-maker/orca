@@ -16,8 +16,12 @@ function getShortcutPlatform(): NodeJS.Platform {
 
 export function registerSettingsAndSidebarIpcBridge(unsubs: (() => void)[]): void {
   unsubs.push(
-    window.api.ui.onOpenSettings(() => {
-      useAppStore.getState().openSettingsPage()
+    window.api.ui.onOpenSettings((target) => {
+      const store = useAppStore.getState()
+      store.openSettingsPage()
+      if (target) {
+        store.openSettingsTarget(target)
+      }
     })
   )
 
@@ -90,6 +94,14 @@ export function registerSettingsAndSidebarIpcBridge(unsubs: (() => void)[]): voi
       ;(() => useAppStore.getState().toggleSidebar())()
     })
   )
+
+  if (window.api.ui.onSetProjectFold) {
+    unsubs.push(
+      window.api.ui.onSetProjectFold(({ projectId, open }) => {
+        useAppStore.getState().setProjectCardOpen(projectId, open)
+      })
+    )
+  }
 
   if (window.api.ui.onTerminalShortcutCaptured) {
     unsubs.push(

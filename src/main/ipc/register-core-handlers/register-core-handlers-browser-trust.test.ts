@@ -91,7 +91,7 @@ it('trusts only the current packaged main renderer, including after window recre
     type Args = Parameters<typeof registerCoreHandlers>
     registerCoreHandlers(
       {} as Args[0],
-      { getAgentBrowserBridge: () => null } as unknown as Args[1],
+      { getAgentBrowserBridge: () => null, setDesktopSettingsAccess: vi.fn() } as unknown as Args[1],
       {} as Args[2],
       {} as Args[3],
       {} as Args[4],

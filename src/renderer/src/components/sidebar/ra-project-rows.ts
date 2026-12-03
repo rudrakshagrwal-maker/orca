@@ -60,6 +60,7 @@ export function buildRaProjects(
       id: repo.id,
       name: repo.displayName,
       icon: repo.repoIcon,
+      color: repo.badgeColor,
       target: (() => {
         const owned = [...worktrees.values()].filter((w) => w.repoId === repo.id)
         return (owned.find((w) => w.isMainWorktree) ?? owned[0])?.id
@@ -68,6 +69,7 @@ export function buildRaProjects(
     })),
     ...folders.map((folder) => ({
       id: folderWorkspaceKey(folder.id), name: folder.name, target: folderWorkspaceKey(folder.id) as string | undefined,
+      icon: undefined, color: undefined,
       owns: (id: string) => id === folderWorkspaceKey(folder.id)
     }))
   ].map((project) => ({ ...project, agents: agents.filter((row) => project.owns(row.tab.worktreeId)) }))

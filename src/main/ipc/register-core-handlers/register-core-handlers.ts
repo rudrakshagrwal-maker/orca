@@ -138,7 +138,7 @@ export function registerCoreHandlers(
   // Diagnostics and telemetry register independent channels and keep separate data paths.
   registerDiagnosticsHandlers()
   registerTerminalRenderDesyncEvidenceHandler()
-  registerSettingsHandlers(store, agentAwakeService)
+  runtime.setDesktopSettingsAccess(registerSettingsHandlers(store, agentAwakeService))
   // RA: keybindings cannot wake the disabled plugin or automation runtimes.
   if (keybindings) {
     registerKeybindingHandlers(keybindings)

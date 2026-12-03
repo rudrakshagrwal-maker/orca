@@ -3,6 +3,7 @@ import type { MarkdownDocument } from '../../shared/file-listing/file-document'
 import type { BrowserTabCreateRequest } from '../../shared/browser-tab-create-request'
 import { ipcRenderer } from 'electron'
 import type { PersistedUIState } from '../../shared/persisted-ui-state-types'
+import type { DesktopSettingsTarget, ProjectFold } from '../../shared/rpc-contract/desktop-action-params'
 import type { KeybindingActionId } from '../../shared/keybindings'
 import type { PreloadApi } from '../api-types'
 import type {
@@ -20,10 +21,15 @@ export const uiStateAndMenuCommandsApi = {
     ipcRenderer.on('ui:stateChanged', listener)
     return () => ipcRenderer.removeListener('ui:stateChanged', listener)
   },
-  onOpenSettings: (callback: () => void): (() => void) => {
-    const listener = (_event: Electron.IpcRendererEvent) => callback()
+  onOpenSettings: (callback: (target?: DesktopSettingsTarget) => void): (() => void) => {
+    const listener = (_event: Electron.IpcRendererEvent, target?: DesktopSettingsTarget) => callback(target)
     ipcRenderer.on('ui:openSettings', listener)
     return () => ipcRenderer.removeListener('ui:openSettings', listener)
+  },
+  onSetProjectFold: (callback: (fold: ProjectFold) => void): (() => void) => {
+    const listener = (_event: Electron.IpcRendererEvent, fold: ProjectFold) => callback(fold)
+    ipcRenderer.on('ui:setProjectFold', listener)
+    return () => ipcRenderer.removeListener('ui:setProjectFold', listener)
   },
   consumePendingOpenSettings: (): Promise<boolean> =>
     ipcRenderer.invoke('ui:consumePendingOpenSettings'),

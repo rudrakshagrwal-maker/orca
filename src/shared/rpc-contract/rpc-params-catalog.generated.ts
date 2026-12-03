@@ -125,6 +125,8 @@ import {
   SaveImageAsTempFile,
   StartImageUpload
 } from './clipboard-params'
+import { DesktopAction } from './desktop-action-params'
+import { DesktopSettingsGet, DesktopSettingsSet } from './desktop-settings-params'
 
 import {
   FileCommitUpload,
@@ -806,6 +808,8 @@ export const RPC_PARAMS_BY_METHOD = {
   'session.tabs.unsubscribe': SessionTabsUnsubscribe,
   'session.tabs.unsubscribeAll': SessionTabsUnsubscribeAllParams,
   'session.tabs.updatePaneLayout': UpdatePaneLayout,
+  'settings.desktopGet': DesktopSettingsGet,
+  'settings.desktopSet': DesktopSettingsSet,
   'settings.get': null,
   'settings.getAgentLaunch': null,
   'settings.getTerminalQuickCommands': null,
@@ -889,6 +893,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'terminalDaemon.restartSevered': TerminalDaemonRestartSeveredParams,
   'terminalDaemon.setLimit': TerminalLimitUpdateParams,
   'terminalDaemon.severedStatus': null,
+  'ui.desktopAction': DesktopAction,
   'ui.get': null,
   'ui.getJiraQuickFilters': null,
   'ui.getJiraSavedFilters': null,

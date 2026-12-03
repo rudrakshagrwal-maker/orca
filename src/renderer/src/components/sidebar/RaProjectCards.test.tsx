@@ -55,7 +55,8 @@ it('shows failures and interruptions in the actual project card', () => {
   const status = { ...entry, stateHistory: [], orchestration: { displayName: 'Codex session' } }
   fixtures.worktrees = new Map([[worktree.id, worktree]])
   fixtures.state = {
-    repos: [TEST_REPO], folderWorkspaces: [], projectGroups: [], filterRepoIds: [], workspaceHostScope: 'all'
+    repos: [TEST_REPO], folderWorkspaces: [], projectGroups: [], filterRepoIds: [], workspaceHostScope: 'all',
+    openProjectCards: new Set<string>(), setProjectCardOpen: vi.fn()
   }
   fixtures.inputs = {
     tabsByWorktree: { [worktree.id]: [tab] },

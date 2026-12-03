@@ -61,7 +61,7 @@ const APPEARANCE_MENU_KEYS: readonly (keyof GlobalSettings)[] = [
 export function registerSettingsHandlers(
   store: Store,
   agentAwakeService?: AgentAwakeService
-): void {
+) {
   registerCustomAppIconHandlers(store)
   ipcMain.handle(
     'agentAwake:getStatus',
@@ -85,9 +85,8 @@ export function registerSettingsHandlers(
     }
   })
 
-  ipcMain.handle('settings:get', () =>
-    readSettingsWithRuntimeEnvironmentPreference(store, registryRoot())
-  )
+  const get = () => readSettingsWithRuntimeEnvironmentPreference(store, registryRoot())
+  ipcMain.handle('settings:get', get)
 
   ipcMain.handle(
     'settings:update-pr-bot-author-override',
@@ -107,7 +106,10 @@ export function registerSettingsHandlers(
     event.returnValue = readSettingsWithRuntimeEnvironmentPreference(store, registryRoot())
   })
 
-  ipcMain.handle('settings:set', async (event, args: Partial<GlobalSettings>) => {
+  const updateSettings = async (
+    args: Partial<GlobalSettings>,
+    originWebContentsId?: number
+  ): Promise<GlobalSettings> => {
     const sanitizedArgs = sanitizeRendererSettingsUpdate(args)
     // Generic settings writers cannot change the server preference owned by Advanced controls.
     delete sanitizedArgs.activeRuntimeEnvironmentId
@@ -182,7 +184,7 @@ export function registerSettingsHandlers(
     const before = store.getSettings()
     const updateOptions = {
       notifyListeners: true,
-      originWebContentsId: event.sender.id
+      originWebContentsId
     }
     const result =
       'alwaysForceDeleteWorktrees' in sanitizedArgs ||
@@ -284,7 +286,10 @@ export function registerSettingsHandlers(
     }
 
     return store.getSettings()
-  })
+  }
+  ipcMain.handle('settings:set', (event, args: Partial<GlobalSettings>) =>
+    updateSettings(args, event.sender.id)
+  )
 
   ipcMain.handle(
     'settings:set-active-runtime-environment-preference',
@@ -314,4 +319,5 @@ export function registerSettingsHandlers(
   ipcMain.handle('cache:setGitHub', (_event, args: { cache: PersistedState['githubCache'] }) => {
     store.setGitHubCache(args.cache)
   })
+  return { get, update: updateSettings }
 }
