@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { ChevronRight, Folder, Plus } from 'lucide-react'
 import { useShallow } from 'zustand/react/shallow'
 import { useAppStore } from '@/store'
@@ -23,7 +23,9 @@ import { tabHasLivePty } from '../../../../shared/tab-has-live-pty'
 import { selectFolderWorkspaces } from '@/store/workspaces/catalog/workspace-record-fields'
 
 export function RaProjectCards(): React.JSX.Element {
-  const { rows, inputs } = useSidebarAgentRows()
+  // Why: agent titles and status tick many times a second; deferring lets scroll and typing win.
+  const live = useSidebarAgentRows()
+  const { rows, inputs } = useDeferredValue(live)
   const worktrees = useWorktreeMap()
   const state = useAppStore(useShallow((s) => ({
     repos: s.repos, folders: selectFolderWorkspaces(s), groups: s.projectGroups,

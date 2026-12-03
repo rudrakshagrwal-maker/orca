@@ -106,7 +106,7 @@
 .ra-task-who { color: var(--ra-faint); font-size: 11.5px; white-space: nowrap; max-width: 90px; overflow: hidden; text-overflow: ellipsis; }
 .ra-status { width: 14px; height: 14px; flex: none; }
 .ra-chrome .ra-question { color: #ea580c; }
-.ra-running { color: var(--ra-muted); animation: ra-spin 1s linear infinite; }
+.ra-running { color: var(--ra-muted); }
 .ra-next { color: #555; }
 .ra-task-section[data-waiting='true'] > .ra-section-heading { color: #f08a4b; }
 .ra-task-section[data-waiting='true'] > .ra-section-heading .ra-count { color: inherit; }
@@ -127,7 +127,6 @@
 .ra-switch input:disabled + span { opacity: .5; }
 .ra-new-routine { margin: 6px 10px; color: var(--ra-muted); font-size: 12px; }
 .workspace-sidebar-column[data-open='true']:has(.ra-sidebar) { border-radius: 10px; border-color: rgb(255 255 255 / .07); background: #0b0b0b; }
-@keyframes ra-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) {
   .ra-chrome *, .ra-chrome *::after, .ra-drawer { transition: none !important; animation: none !important; }
 }
