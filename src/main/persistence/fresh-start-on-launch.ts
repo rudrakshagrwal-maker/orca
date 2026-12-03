@@ -34,10 +34,10 @@ function freshSession(saved: WorkspaceSessionState): WorkspaceSessionState {
   return fresh
 }
 
-/** Main retains this gate for the app lifetime, including renderer reloads and reconnects. */
+/** Main runs the reset once, then opens any replacement surfaces after the cleared layout is saved. */
 export function createFreshStartOnLaunchGate(
   store: LaunchSessionStore,
-  stopPreviousSessions: () => Promise<void>
+  stopPreviousSessions: () => Promise<void | (() => Promise<void>)>
 ) {
   const enabled = store.getSettings().freshStartOnLaunch !== false
   let preparation: Promise<void> | undefined
@@ -47,11 +47,14 @@ export function createFreshStartOnLaunchGate(
       if (!enabled) {
         return
       }
-      await stopPreviousSessions()
+      const openReplacementSessions = await stopPreviousSessions()
       for (const hostId of store.getWorkspaceSessionHostIds()) {
         store.setWorkspaceSession(freshSession(store.getWorkspaceSession(hostId)), hostId)
       }
       await store.flushPendingOrThrowAsync()
+      if (openReplacementSessions) {
+        await openReplacementSessions()
+      }
     })()
     return preparation
   }

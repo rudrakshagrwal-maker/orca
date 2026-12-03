@@ -1,6 +1,12 @@
 import { ipcMain } from 'electron'
+import { randomUUID } from 'node:crypto'
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
-import { join, relative } from 'node:path'
+import { dirname, join, relative } from 'node:path'
+import {
+  createStructuredAgentSessionId,
+  structuredAgentSessionCreateParams
+} from '../../shared/agent-session/structured-agent-session-create'
 import { folderWorkspaceKey } from '../../shared/workspace-scope'
 import { getFolderWorkspaceHostId } from '../../shared/folder-workspaces/folder-workspace-host-id'
 import { LOCAL_EXECUTION_HOST_ID } from '../../shared/execution-host'
@@ -28,6 +34,73 @@ import type {
   WorkspaceSessionState
 } from '../../shared/workspace-session/workspace-session-state-types'
 
+function localCalendarDay(): number {
+  const now = new Date()
+  return Date.UTC(now.getFullYear(), now.getMonth(), now.getDate())
+}
+
+async function shouldRotateDonnaChat(markerPath: string): Promise<boolean> {
+  let startedOn: string
+  try {
+    startedOn = (await readFile(markerPath, 'utf8')).trim()
+  } catch (error) {
+    if (error instanceof Error && 'code' in error && error.code === 'ENOENT') {
+      return true
+    }
+    console.warn('[fresh-start] Could not read Donna chat date', error)
+    return false
+  }
+  const startedAt = Date.parse(startedOn)
+  const age = localCalendarDay() - startedAt
+  return (
+    !Number.isFinite(startedAt) ||
+    new Date(startedAt).toISOString().slice(0, 10) !== startedOn ||
+    age < 0 ||
+    age >= 14 * 24 * 60 * 60 * 1000
+  )
+}
+
+async function openDonnaChat(
+  runtime: OrcaRuntimeService,
+  workspaceId: string,
+  markerPath: string
+): Promise<void> {
+  try {
+    const { createStructuredAgentSessionForWorktree } =
+      await import('../runtime/rpc/methods/structured-sessions/creation/structured-agent-session-create')
+    const result = await createStructuredAgentSessionForWorktree({
+      ...structuredAgentSessionCreateParams({
+        sessionId: createStructuredAgentSessionId('claude', randomUUID),
+        worktree: `id:${workspaceId}`,
+        agent: 'claude',
+        randomUuid: randomUUID
+      }),
+      runtime,
+      caller: { callerKey: 'trusted-local:fresh-start' },
+      ensureHost: async () => {
+        await runtime.ensureStructuredAgentSessionHost()
+        const host = getStructuredAgentSessionHost()
+        if (!host) {
+          throw new Error('Structured agent session host is unavailable')
+        }
+        return host
+      },
+      atRest: true,
+      activate: false
+    })
+    if (!result.ok) {
+      throw new Error(result.refusal.message)
+    }
+    if (!result.value.tabId) {
+      throw new Error('Donna chat was created without a confirmed tab')
+    }
+    await mkdir(dirname(markerPath), { recursive: true })
+    await writeFile(markerPath, `${new Date(localCalendarDay()).toISOString().slice(0, 10)}\n`)
+  } catch (error) {
+    console.warn('[fresh-start] Could not complete Donna chat rotation', error)
+  }
+}
+
 export function registerSessionHandlers(store: Store, runtime: OrcaRuntimeService): void {
   const freshStart = createFreshStartOnLaunchGate(store, async () => {
     await Promise.all([
@@ -35,21 +108,23 @@ export function registerSessionHandlers(store: Store, runtime: OrcaRuntimeServic
       mainProcessState.localPtyProviderStartupReady
     ])
     await runtime.prepareStructuredAgentSessionStartupRestoration()
+    const donnaPath = join(homedir(), 'Documents', 'Workspace', 'Projects', 'Agents', 'donna')
+    const groups = store.getProjectGroups()
+    const donnaWorkspace = store.getFolderWorkspaces().find(
+      (folder) =>
+        getFolderWorkspaceHostId(folder, groups) === LOCAL_EXECUTION_HOST_ID &&
+        relative(donnaPath, folder.folderPath) === ''
+    )
+    const donnaWorkspaceId = donnaWorkspace ? folderWorkspaceKey(donnaWorkspace.id) : null
+    const markerPath = join(donnaPath, 'memory', '.chat-started')
+    const rotateDonnaChat = donnaWorkspaceId !== null && (await shouldRotateDonnaChat(markerPath))
     const host = getStructuredAgentSessionHost()
     if (host) {
       if (!host.getPersistedVisibleSessionTabIndex().present) {
         await host.deps.store.initializeSessionTabs()
       }
-      const donnaPath = join(homedir(), 'Documents', 'Workspace', 'Projects', 'Agents', 'donna')
-      const groups = store.getProjectGroups()
-      const donnaWorkspace = store.getFolderWorkspaces().find(
-        (folder) =>
-          getFolderWorkspaceHostId(folder, groups) === LOCAL_EXECUTION_HOST_ID &&
-          relative(donnaPath, folder.folderPath) === ''
-      )
-      const donnaWorkspaceId = donnaWorkspace ? folderWorkspaceKey(donnaWorkspace.id) : null
       for (const { sessionId, workspaceId } of host.listSessionTabs()) {
-        if (workspaceId === donnaWorkspaceId) {
+        if (workspaceId === donnaWorkspaceId && !rotateDonnaChat) {
           continue
         }
         const closed = await closeCapturedStructuredSession(
@@ -67,6 +142,9 @@ export function registerSessionHandlers(store: Store, runtime: OrcaRuntimeServic
     const stopped = await shutdownAllDaemonSessions()
     if (stopped.remainingCount !== 0 || stopped.listingIncomplete) {
       throw new Error('Could not stop every previous daemon session for fresh start')
+    }
+    if (donnaWorkspaceId && rotateDonnaChat) {
+      return () => openDonnaChat(runtime, donnaWorkspaceId, markerPath)
     }
   })
   // Why: renderer saves would change a fenced host's frozen source partition, or write back what a

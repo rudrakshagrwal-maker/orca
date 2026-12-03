@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { homedir, tmpdir } from 'node:os'
 import { folderWorkspaceKey } from '../../shared/workspace-scope'
@@ -12,12 +12,22 @@ import {
 } from '../../shared/workspace-layout/workspace-layout-session.test-fixture'
 import type { WorkspaceSessionState } from '../../shared/workspace-session/workspace-session-state-types'
 
-const { handlers, getHost, closeChat } = vi.hoisted(() => ({
+const { handlers, getHost, closeChat, createChat, mockHome } = vi.hoisted(() => ({
   handlers: new Map<string, (event: unknown, ...args: unknown[]) => unknown>(),
   getHost: vi.fn(),
-  closeChat: vi.fn()
+  closeChat: vi.fn(),
+  createChat: vi.fn(),
+  mockHome: vi.fn<() => string | undefined>()
 }))
 
+vi.mock('node:os', async (importOriginal) => {
+  const os = await importOriginal<typeof import('node:os')>()
+  return { ...os, homedir: () => mockHome() ?? os.homedir() }
+})
+vi.mock(
+  '../runtime/rpc/methods/structured-sessions/creation/structured-agent-session-create',
+  () => ({ createStructuredAgentSessionForWorktree: createChat })
+)
 vi.mock('./pty/pty-management', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   shutdownAllDaemonSessions: async () => ({ remainingCount: 0, listingIncomplete: false })
@@ -125,11 +135,30 @@ describe('a window save in a layout-owner build', () => {
   afterEach(async () => {
     getHost.mockReset()
     closeChat.mockReset()
+    createChat.mockReset()
+    mockHome.mockReset()
+    vi.useRealTimers()
     await closeTestStores()
     rmSync(testState.dir, { recursive: true, force: true })
   })
 
-  it('preserves the renamed Donna chat by its folder workspace during fresh start', async () => {
+  it.each([
+    { startedOn: '2026-11-20', rotate: false },
+    { startedOn: '2026-11-19', rotate: true },
+    { startedOn: null, rotate: true }
+  ])('rotates the Donna folder chat at 14 days or without a date ($startedOn)', async ({
+    startedOn,
+    rotate
+  }) => {
+    vi.setSystemTime(new Date(2026, 11, 3, 12))
+    mockHome.mockReturnValue(testState.dir)
+    const donnaPath = join(homedir(), 'Documents', 'Workspace', 'Projects', 'Agents', 'donna')
+    const memory = join(donnaPath, 'memory')
+    const markerPath = join(memory, '.chat-started')
+    if (startedOn) {
+      mkdirSync(memory, { recursive: true })
+      writeFileSync(markerPath, `${startedOn}\n`)
+    }
     const group = store.createProjectGroup({
       name: 'Agents',
       parentPath: testState.dir,
@@ -138,15 +167,16 @@ describe('a window save in a layout-owner build', () => {
     const donna = store.createFolderWorkspace({
       projectGroupId: group.id,
       name: 'Dispatch desk',
-      folderPath: join(homedir(), 'Documents', 'Workspace', 'Projects', 'Agents', 'donna')
+      folderPath: donnaPath
     })
     const other = store.createFolderWorkspace({
       projectGroupId: group.id,
       name: 'Donna',
       folderPath: join(testState.dir, 'other')
     })
+    const donnaWorkspaceId = folderWorkspaceKey(donna.id)
     const tabs = [
-      { sessionId: 'dispatch-chat', workspaceId: folderWorkspaceKey(donna.id) },
+      { sessionId: 'dispatch-chat', workspaceId: donnaWorkspaceId },
       { sessionId: 'other-chat', workspaceId: folderWorkspaceKey(other.id) }
     ]
     const host = {
@@ -159,10 +189,28 @@ describe('a window save in a layout-owner build', () => {
       if (index !== -1) tabs.splice(index, 1)
       return true
     })
+    store.setWorkspaceSession({ ...mainSession(), activeTabId: 'tab-a' })
+    createChat.mockImplementation(async () => {
+      expect(tabs).toEqual([])
+      expect(store.getWorkspaceSession().activeTabId).toBeNull()
+      tabs.push({ sessionId: 'new-donna-chat', workspaceId: donnaWorkspaceId })
+      return { ok: true, value: { tabId: 'new-donna-tab' } }
+    })
 
-    await call('session:get')
+    await Promise.all([call('session:get'), call('session:claim-fresh-start', false)])
 
-    expect(tabs.map((tab) => tab.sessionId)).toEqual(['dispatch-chat'])
+    expect(tabs.map((tab) => tab.sessionId)).toEqual([
+      rotate ? 'new-donna-chat' : 'dispatch-chat'
+    ])
+    if (rotate) {
+      expect(createChat).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ worktree: `id:${donnaWorkspaceId}`, agent: 'claude', atRest: true })
+      )
+      expect(readFileSync(markerPath, 'utf8')).toBe('2026-12-03\n')
+    } else {
+      expect(createChat).not.toHaveBeenCalled()
+      expect(readFileSync(markerPath, 'utf8')).toBe('2026-11-20\n')
+    }
   })
 
   it('persists fresh start without the stale-save fence restoring old tabs and split panes', async () => {
