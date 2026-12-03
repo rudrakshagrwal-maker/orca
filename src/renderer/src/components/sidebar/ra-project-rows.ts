@@ -79,7 +79,8 @@ export function buildRaProjects(
       : state.sortBy === 'manual' ? a.tab.sortOrder - b.tab.sortOrder
         : state.sortBy === 'smart' && (a.state === 'blocked' || a.state === 'waiting') !== (b.state === 'blocked' || b.state === 'waiting')
           ? (a.state === 'blocked' || a.state === 'waiting' ? -1 : 1)
-          : b.entry.updatedAt - a.entry.updatedAt)
+          // RA: rows hold their place; activity no longer reshuffles them (oldest session first).
+          : a.tab.createdAt - b.tab.createdAt)
     // Workers sit right under the agent that dispatched them; the sort orders the top level only.
     project.agents = applyAgentRowLineage(project.agents)
   }
