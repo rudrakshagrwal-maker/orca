@@ -108,14 +108,17 @@ function TaskList({ api, active, expanded }: { api: RaTasksApi; active: boolean;
       <button type="button" onClick={() => setRevision((value) => value + 1)}>Retry</button>
     </div> : null}
     {!snapshot ? (error ? null : <p className="ra-empty">Loading tasks…</p>) : <>
-      <TaskSection
-        name="Waiting on you"
-        tasks={tasks.filter(isWaitingOnRa)}
-        icon={<AgentQuestionIcon className="ra-icon ra-question" />}
-        expanded={expanded}
-        waiting
-      />
-      <div className="ra-divider" />
+      {/* RA: Waiting on you shows only when something is actually waiting. */}
+      {tasks.some(isWaitingOnRa) ? <>
+        <TaskSection
+          name="Waiting on you"
+          tasks={tasks.filter(isWaitingOnRa)}
+          icon={<AgentQuestionIcon className="ra-icon ra-question" />}
+          expanded={expanded}
+          waiting
+        />
+        <div className="ra-divider" />
+      </> : null}
       {(['SETUP', 'SAFURE', 'EV', 'A2Z', 'SIDE'] as const).map((project) => <TaskSection
         key={project}
         name={PROJECT_NAMES[project]}

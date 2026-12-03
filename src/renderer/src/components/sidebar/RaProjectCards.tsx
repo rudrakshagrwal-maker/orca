@@ -11,6 +11,8 @@ import {
 } from 'react'
 import { ChevronRight } from 'lucide-react'
 import { AgentStateDot } from '@/components/AgentStateDot'
+import { RepoIconGlyph } from '@/components/repo/repo-icon'
+import type { RepoIcon } from '../../../../shared/repo-icon'
 import safureLogo from '@/assets/project-icons/safure.png?url'
 import ecovalleyLogo from '@/assets/project-icons/ecovalley.png?url'
 import a2zLogo from '@/assets/project-icons/a2z.png?url'
@@ -37,7 +39,9 @@ import { getFocusedAgentPaneKeyForWorktree } from './workspace-card/activity/foc
 const PROJECT_LOGOS: Record<string, string> = { safure: safureLogo, ecovalley: ecovalleyLogo, 'a2z livestock': a2zLogo }
 
 /** Company logo for RA's three companies, the two-letter tile for any other project. */
-export function ProjectTile({ name }: { name: string }): React.JSX.Element {
+export function ProjectTile({ name, icon }: { name: string; icon?: RepoIcon | null }): React.JSX.Element {
+  // Why: Orca's own per-project icon (Settings > Repository > Icon) wins, so a logo change needs no rebuild.
+  if (icon) return <RepoIconGlyph repoIcon={icon} className="ra-tile ra-logo" iconClassName="rounded-[5px]" />
   const logo = PROJECT_LOGOS[name.toLowerCase()]
   return logo
     ? <img className="ra-tile ra-logo" src={logo} alt="" aria-hidden draggable={false} />
