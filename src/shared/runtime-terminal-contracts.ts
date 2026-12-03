@@ -57,7 +57,15 @@ export type RuntimeTerminalAttention = {
   shownRemotely: boolean
   /** Last user input from any client; null if none reached its current process. */
   lastInputAt: number | null
+  lastOutputAt?: number | null
+  preventsIdleSleep?: boolean
 }
+
+export type IdleAgentSleepRequest = {
+  record: AgentSessionResume.SleepingAgentSessionRecord
+  idleMs: number
+}
+export type IdleAgentWakeTarget = { worktreeId: string; paneKey: string }
 
 export type RuntimeTerminalVisualTerminalNode = {
   type: 'terminal'

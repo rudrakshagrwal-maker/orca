@@ -9,9 +9,12 @@ import {
 } from './agent-hibernation-pane-eligibility'
 import type { AgentHibernationPlannerSnapshot } from './agent-hibernation-planner-snapshot'
 
-export const DEFAULT_AGENT_HIBERNATION_IDLE_MS = 30 * 60 * 1000
-export const MIN_AGENT_HIBERNATION_IDLE_MS = 60 * 1000
-export const MAX_AGENT_HIBERNATION_IDLE_MS = 24 * 60 * 60 * 1000
+import {
+  DEFAULT_IDLE_AGENT_SLEEP_MINUTES,
+  IDLE_AGENT_SLEEP_MINUTES
+} from '../../../../../shared/agent-session/lifecycle/agent-hibernation-settings'
+
+export const DEFAULT_AGENT_HIBERNATION_IDLE_MS = DEFAULT_IDLE_AGENT_SLEEP_MINUTES * 60_000
 
 export type AgentHibernationCandidate = {
   id: string
@@ -26,12 +29,8 @@ export type AgentHibernationCandidate = {
 }
 
 export function getEffectiveAgentHibernationIdleMs(value: unknown): number {
-  return typeof value === 'number' &&
-    Number.isFinite(value) &&
-    value >= MIN_AGENT_HIBERNATION_IDLE_MS &&
-    value <= MAX_AGENT_HIBERNATION_IDLE_MS
-    ? value
-    : DEFAULT_AGENT_HIBERNATION_IDLE_MS
+  const minutes = IDLE_AGENT_SLEEP_MINUTES.find((option) => option === value)
+  return minutes === undefined ? DEFAULT_AGENT_HIBERNATION_IDLE_MS : minutes * 60_000
 }
 
 function getLivePtyIdsForTab(
@@ -97,10 +96,10 @@ function getAgentEntriesByTabId(
 export function planAgentHibernationCandidates(
   snapshot: AgentHibernationPlannerSnapshot
 ): AgentHibernationCandidate[] {
-  if (snapshot.settings?.experimentalAgentHibernation !== true) {
+  const idleMs = getEffectiveAgentHibernationIdleMs(snapshot.settings?.sleepIdleAgentsAfter)
+  if (!snapshot.settings || idleMs === 0) {
     return []
   }
-  const idleMs = getEffectiveAgentHibernationIdleMs(snapshot.settings.agentHibernationIdleMs)
   const inUsePtyIds = new Set(snapshot.inUsePtyIds.map(toRuntimePtyId))
   const foregroundTerminalTabIds = new Set(snapshot.foregroundTerminalTabIds)
   const runtimeLivenessRequiredWorktreeIds = new Set(
@@ -150,6 +149,7 @@ export function planAgentHibernationCandidates(
           ptyBindingFirstSeenAtByPaneKey: snapshot.ptyBindingFirstSeenAtByPaneKey ?? {},
           boundaryResolvedAtByPaneKey: snapshot.boundaryResolvedAtByPaneKey ?? {},
           inUsePtyIds,
+          lastOutputAt: snapshot.lastOutputAtByPaneKey?.get(entry.paneKey),
           now: snapshot.now,
           idleMs
         })

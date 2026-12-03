@@ -174,6 +174,7 @@ export async function captureDescendantSnapshot(
 type KillSweepDeps = SnapshotDeps &
   TerminateDeps & {
     ownsRoot?: () => boolean
+    beforeTerminate?: () => void
     /** Shutdown can retain the owner until descendant escalation finishes. */
     terminateDescendants?: (snapshot: DescendantSnapshot) => void | Promise<unknown>
     awaitEscalation?: boolean | (() => boolean)
@@ -191,16 +192,25 @@ export async function killWithDescendantSweep(
 ): Promise<void> {
   const platform = deps.platform ?? process.platform
   if (platform === 'win32') {
+    let guarded = false
+    const authorize = (): void => {
+      // A refused check must also veto the finally block's fallback signal.
+      guarded = false
+      deps.beforeTerminate?.()
+      guarded = true
+    }
     try {
       if ((deps.ownsRoot?.() ?? true) && Number.isInteger(rootPid) && rootPid > 0) {
         // Owned jobs survive PID reuse and include descendants reparented away from the shell.
+        authorize()
         if (deps.terminateOwnedTree?.() === 'terminated') {
           return
         }
         // ConPTY closes the shell handle before JS sees exit; require OS identity to reject recycled PIDs.
         const verify = deps.verifyTreeKillTarget ?? verifyWindowsTreeKillTarget
         const target = await verify(rootPid).catch((): WindowsTreeKillTarget => 'unknown')
-        // Re-check ownership: the identity query awaits, so exit can land meanwhile.
+        // Re-check ownership and current input: the identity query awaits.
+        authorize()
         if (target === 'own' && (deps.ownsRoot?.() ?? true)) {
           const killTree =
             deps.killWindowsTree ??
@@ -210,12 +220,15 @@ export async function killWithDescendantSweep(
         }
       }
     } finally {
-      killRoot()
+      if (guarded || !deps.beforeTerminate) {
+        killRoot()
+      }
     }
     return
   }
 
   const snapshot = await captureDescendantSnapshot(rootPid, deps)
+  deps.beforeTerminate?.()
   let descendants: void | Promise<unknown> = undefined
   const awaitEscalation =
     typeof deps.awaitEscalation === 'function' ? deps.awaitEscalation() : deps.awaitEscalation

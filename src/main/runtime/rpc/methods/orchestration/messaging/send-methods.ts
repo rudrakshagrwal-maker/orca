@@ -166,6 +166,7 @@ export const ORCHESTRATION_SEND_METHODS = [
             // Recipient routing reads the session record store, which the host opens lazily.
             await runtime.ensureStructuredAgentSessionHost().catch(() => undefined)
           }
+          to = (await runtime.wakeIdleAgentForSend?.(to)) ?? to
           const recipient = resolveBareOrchestrationRecipient({
             runtime,
             db,

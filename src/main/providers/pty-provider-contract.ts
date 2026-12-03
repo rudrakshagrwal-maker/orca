@@ -183,6 +183,8 @@ export type IPtyProvider = {
       keepHistory?: boolean
       deadlineMs?: number
       expectedIncarnationId?: PtyIncarnationId
+      /** Check idle hibernation again after checkpointing, before signalling the process. */
+      beforeTerminate?: () => void
       /** Require the host-attested creator and current authenticated client to match before destructive ownership-based stops.
        * Optional/ignored on older hosts; ordinary teardown and unattested revived PTYs may omit it. */
       expectedOwnerClientInstanceId?: string

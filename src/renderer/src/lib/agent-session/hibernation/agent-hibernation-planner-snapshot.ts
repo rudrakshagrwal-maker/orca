@@ -8,7 +8,7 @@ import type {
 } from '../../../../../shared/workspace-layout/terminal-tab-types'
 
 export type AgentHibernationPlannerSnapshot = {
-  settings: Pick<GlobalSettings, 'experimentalAgentHibernation' | 'agentHibernationIdleMs'> | null
+  settings: Pick<GlobalSettings, 'sleepIdleAgentsAfter'> | null
   activeWorktreeId: string | null
   foregroundTerminalTabIds: string[]
   tabsByWorktree: Record<string, TerminalTab[]>
@@ -30,5 +30,6 @@ export type AgentHibernationPlannerSnapshot = {
   foregroundTerminalLastSeenAtByTabId: Record<string, number | undefined>
   ptyBindingFirstSeenAtByPaneKey?: Record<string, number | undefined>
   boundaryResolvedAtByPaneKey?: Record<string, number | undefined>
+  lastOutputAtByPaneKey?: ReadonlyMap<string, number>
   now: number
 }

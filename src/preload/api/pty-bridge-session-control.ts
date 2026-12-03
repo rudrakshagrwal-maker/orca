@@ -1,3 +1,7 @@
+import type {
+  IdleAgentSleepRequest,
+  IdleAgentWakeTarget
+} from '../../shared/runtime-terminal-contracts'
 import type { RuntimeTerminalAttention } from '../../shared/runtime-terminal-contracts'
 import type { PaintedRestorePane } from '../../shared/painted-restore-ack'
 import type {
@@ -183,8 +187,15 @@ export const ptySessionControlApi = {
   },
   killFenced: (request: PtyFencedTerminationRequest): Promise<PtyFencedTerminationOutcome> =>
     ipcRenderer.invoke('pty:killFenced', request),
-  kill: (id: string, opts?: { keepHistory?: boolean }): Promise<void> =>
-    ipcRenderer.invoke('pty:kill', { id, keepHistory: opts?.keepHistory ?? false }),
+  kill: (
+    id: string,
+    opts?: { keepHistory?: boolean; idleAgent?: IdleAgentSleepRequest }
+  ): Promise<void> => ipcRenderer.invoke('pty:kill', { id, keepHistory: false, ...opts }),
+  onIdleAgentWake: (callback: (target: IdleAgentWakeTarget) => void): (() => void) => {
+    const listener = (_event: unknown, target: IdleAgentWakeTarget): void => callback(target)
+    ipcRenderer.on('pty:wakeIdleAgent', listener)
+    return () => ipcRenderer.removeListener('pty:wakeIdleAgent', listener)
+  },
   listSessions: (
     scope?: PtySessionListScope,
     admission?: ResourceViewAdmission

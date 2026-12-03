@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { IDLE_AGENT_SLEEP_MINUTES } from '../agent-session/lifecycle/agent-hibernation-settings'
 import type { GlobalSettings } from '../global-settings-types'
 import { APP_ICON_OPTIONS, CUSTOM_APP_ICON_ID } from '../app-icon'
 import { COMPUTER_AWAKE_MODES } from '../computer-awake-mode'
@@ -25,6 +26,7 @@ const tuiAgent = z.custom<TuiAgent>(isTuiAgent)
 // Only public preferences belong here. Account data, migration flags and privileged actions have their own endpoints.
 export const desktopSettingSchemas = {
   agentStatusHooksEnabled: bool,
+  sleepIdleAgentsAfter: z.literal(IDLE_AGENT_SLEEP_MINUTES),
   agentWorkspaceTrustEnabled: bool,
   aiVaultSearch: AiVaultSearchSettingsSchema,
   appFontFamily: text,

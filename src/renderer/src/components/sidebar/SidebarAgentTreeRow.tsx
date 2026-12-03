@@ -6,6 +6,7 @@ import { AgentTypeIcon } from '@/components/agent/icons/agent-type-icon'
 import { cn } from '@/lib/class-names'
 import { translate } from '@/i18n/i18n'
 import { useAppStore } from '@/store'
+import { isHibernationDoneRecord } from '../../../../shared/hibernation-done-record'
 import { parsePaneKey } from '../../../../shared/workspace-layout/stable-pane-id'
 import { resolveRuntimePaneTitleForLeaf } from '../../../../shared/runtime-pane-title-leaf-id'
 import { agentTerminalTitle } from '../../../../shared/agent-status/title/agent-title-decoration'
@@ -37,6 +38,10 @@ export function SidebarAgentTreeRow({
     const parsed = parsePaneKey(agent.paneKey)
     return parsed ? resolveRuntimePaneTitleForLeaf(s.terminalLayoutsByTabId?.[parsed.tabId],
       s.runtimePaneTitlesByTabId?.[parsed.tabId], parsed.leafId) ?? '' : ''
+  })
+  const asleep = useAppStore((s) => {
+    const record = s.sleepingAgentSessionsByPaneKey?.[agent.paneKey]
+    return agent.rowSource !== 'subagent' && !!record && isHibernationDoneRecord(record)
   })
   const title = agentTerminalTitle(agent.rowSource === 'subagent' ? displayLabel :
     agent.tab.customTitle?.trim() || livePaneTitle || agent.tab.title || displayLabel)
@@ -73,7 +78,7 @@ export function SidebarAgentTreeRow({
           'hover:bg-worktree-sidebar-accent focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-worktree-sidebar-ring',
           highlighted && 'bg-worktree-sidebar-accent',
           isUnvisited && 'font-semibold',
-          activationDisabled && 'opacity-50'
+          (activationDisabled || asleep) && 'opacity-50'
         )}
         title={workspaceName ? `${workspaceName} · ${title}` : title}
       >
@@ -83,7 +88,11 @@ export function SidebarAgentTreeRow({
         <AgentTypeIcon agentType={agent.agentType} size={14} />
         <span className="min-w-0 flex-1 truncate">{title}</span>
         {canFold && !childAgentsExpanded ? <span className="text-xs text-muted-foreground">+{childAgentCount}</span> : null}
-        {elapsedLabel !== null ? (
+        {asleep ? (
+          <span className="shrink-0 text-xs text-muted-foreground">
+            {translate('ra.sidebar.agentAsleep', 'asleep')}
+          </span>
+        ) : elapsedLabel !== null ? (
           <span className="shrink-0 text-xs font-normal tabular-nums text-muted-foreground">
             {elapsedLabel}
           </span>

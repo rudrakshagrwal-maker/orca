@@ -202,7 +202,6 @@ export const SETTINGS_CHANGED_WHITELIST = [
   'experimentalActivity',
   'experimentalAgentDashboardPopout',
   'experimentalTerminalAttention',
-  'experimentalAgentHibernation',
   'experimentalEphemeralVms',
   'experimentalConnectors',
   'geminiCliOAuthEnabled'

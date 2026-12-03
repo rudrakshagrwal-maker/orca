@@ -187,7 +187,8 @@ function requestTrackedPtyShutdown(id: string, proc: pty.IPty, immediate: boolea
 async function shutdownTrackedPty(
   id: string,
   proc: pty.IPty,
-  operation: PtyShutdownOperation
+  operation: PtyShutdownOperation,
+  beforeTerminate?: () => void
 ): Promise<void> {
   const physicalExit = ptyPhysicalExits.get(id)
   const signalRoot = (): void => {
@@ -204,12 +205,14 @@ async function shutdownTrackedPty(
     // Typed agents also detach tool process groups; immediate close must snapshot before root exit.
     await killWithDescendantSweep(proc.pid, signalRoot, {
       ownsRoot: () => ptyProcesses.get(id) === proc,
+      beforeTerminate,
       terminateOwnedTree: () => terminatePtyJob(proc),
       terminateDescendants: terminateShutdownDescendants,
       // Group SIGKILL must wait out the SIGTERM grace so agents can run exit hooks (Claude SessionEnd).
       awaitEscalation: () => operation.immediate
     })
   } else {
+    beforeTerminate?.()
     signalRoot()
   }
   await waitForPtyPhysicalExit(id, physicalExit)
@@ -217,7 +220,7 @@ async function shutdownTrackedPty(
 
 export async function shutdownLocalPty(
   id: string,
-  opts: { immediate?: boolean; keepHistory?: boolean }
+  opts: { immediate?: boolean; keepHistory?: boolean; beforeTerminate?: () => void }
 ): Promise<void> {
   cancelPendingLocalPtySpawns(id)
   const pending = ptyShutdownOperations.get(id)
@@ -241,7 +244,7 @@ export async function shutdownLocalPty(
     rootSignalled: false,
     proc
   }
-  entry.promise = shutdownTrackedPty(id, proc, entry)
+  entry.promise = shutdownTrackedPty(id, proc, entry, opts.beforeTerminate)
   ptyShutdownOperations.set(id, entry)
   try {
     await entry.promise

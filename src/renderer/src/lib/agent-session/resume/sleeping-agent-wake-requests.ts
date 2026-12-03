@@ -21,7 +21,8 @@ export function getSleepingRecordTabId(record: SleepingAgentSessionRecord): stri
 /** Asks the named tabs' sleeping agents to start when their panes mount hidden. */
 export function requestSleepingAgentWakeOnMount(
   worktreeId: string,
-  tabIds: readonly string[]
+  tabIds: readonly string[],
+  paneKey?: string
 ): void {
   const wanted = new Set(tabIds)
   for (const [, record] of sleepingAgentRecordIndex.entries(
@@ -29,7 +30,12 @@ export function requestSleepingAgentWakeOnMount(
     worktreeId
   )) {
     const tabId = getSleepingRecordTabId(record)
-    if (record.worktreeId === worktreeId && tabId !== null && wanted.has(tabId)) {
+    if (
+      record.worktreeId === worktreeId &&
+      tabId !== null &&
+      wanted.has(tabId) &&
+      (paneKey === undefined || record.paneKey === paneKey)
+    ) {
       requestedRecords.add(record)
     }
   }

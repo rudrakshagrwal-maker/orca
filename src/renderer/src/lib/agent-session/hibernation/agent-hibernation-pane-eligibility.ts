@@ -1,12 +1,12 @@
 import type { AgentStatusEntry } from '../../../../../shared/agent-status/contracts/agent-status-types'
 import { getAgentResumeArgv } from '../../../../../shared/agent-launch/startup/agent-resume-argv'
-import { isResumableTuiAgent } from '../../../../../shared/agent-session/lifecycle/agent-session-resume'
 import { parsePaneKey } from '../../../../../shared/workspace-layout/stable-pane-id'
 import type {
   TerminalLayoutSnapshot,
   TerminalTab
 } from '../../../../../shared/workspace-layout/terminal-tab-types'
 import { parseRemoteRuntimePtyId } from '../../../../../shared/remote-runtime/remote-runtime-pty-id'
+import { isLocalHookConnectionId } from '../../../../../shared/wsl-hook-relay-contract'
 import { lastInputBlocksHibernation } from './agent-hibernation-input-guard'
 import { isLiveResumeAnchorForCompletedAgent } from '../../../../../shared/agent-session/lifecycle/live-resume-anchor-record'
 import { agentTurnEndedUncleanly } from '../../../../../shared/agent-status/lifecycle/agent-main-agent-verdict'
@@ -70,6 +70,7 @@ export function getEligiblePane(args: {
   ptyBindingFirstSeenAtByPaneKey: Record<string, number | undefined>
   boundaryResolvedAtByPaneKey: Record<string, number | undefined>
   inUsePtyIds: Set<string>
+  lastOutputAt?: number
   now: number
   idleMs: number
 }): EligiblePane | null {
@@ -94,6 +95,7 @@ export function getEligiblePane(args: {
   )
   if (
     entry.state !== 'done' ||
+    !isLocalHookConnectionId(entry.connectionId ?? null) ||
     agentTurnEndedUncleanly(entry) ||
     Boolean(entry.subagents?.length) ||
     hasUnsettledOrUnknownDispatch(entry) ||
@@ -107,7 +109,7 @@ export function getEligiblePane(args: {
   ) {
     return null
   }
-  if (!entry.agentType || !isResumableTuiAgent(entry.agentType) || !entry.providerSession) {
+  if ((entry.agentType !== 'claude' && entry.agentType !== 'codex') || !entry.providerSession) {
     return null
   }
   if (!getAgentResumeArgv(entry.agentType, entry.providerSession)) {
@@ -133,7 +135,12 @@ export function getEligiblePane(args: {
   const { leafId, ptyId } = livePane
   const runtimePtyId = toRuntimePtyId(ptyId)
   const attention = args.attentionByPtyId[runtimePtyId]
-  if (!livePtyIds.has(runtimePtyId) || inUsePtyIds.has(runtimePtyId) || attention?.shownRemotely) {
+  if (
+    !livePtyIds.has(runtimePtyId) ||
+    inUsePtyIds.has(runtimePtyId) ||
+    attention?.shownRemotely ||
+    attention?.preventsIdleSleep
+  ) {
     return null
   }
   // Input from a paired client or phone reaches the host, not this window's own input stamps.
@@ -142,7 +149,11 @@ export function getEligiblePane(args: {
     attention?.lastInputAt ?? undefined
   )
   // Killing the PTY loses drafts/queued input typed during working too; input-after-done alone misses them.
-  if (inputAt !== null && lastInputBlocksHibernation(entry, inputAt)) {
+  const outputAt = latestFinite(args.lastOutputAt, attention?.lastOutputAt ?? undefined)
+  if (
+    args.now - Math.max(inputAt ?? 0, outputAt ?? 0) < args.idleMs ||
+    (inputAt !== null && lastInputBlocksHibernation(entry, inputAt))
+  ) {
     return null
   }
   return {

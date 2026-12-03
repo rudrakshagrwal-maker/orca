@@ -5,6 +5,11 @@ import type {
 import { LOCAL_EXECUTION_HOST_ID } from '../../../../shared/execution-host'
 import { isRemoteRuntimePtyId } from '../../../../shared/remote-runtime/remote-runtime-pty-id'
 import { getPtyIpc } from '../pty-host-bindings'
+import type {
+  IdleAgentSleepRequest,
+  IdleAgentWakeTarget
+} from '../../../../shared/runtime-terminal-contracts'
+import { visibleRendererPtys, activeRendererPtys } from '../delivery/visibility-state'
 import type { Store } from '../../../persistence/loading-store/store'
 import type { OrcaRuntimeService } from '../../../runtime/orca-runtime'
 import type { TerminalIntentionalStopKind } from '../../../runtime/terminal/stop/terminal-intentional-stops'
@@ -32,15 +37,23 @@ export type PtyKillIpcDeps = {
   shutdownProviderAndDetectExit: (
     provider: IPtyProvider,
     id: string,
-    opts: { immediate?: boolean; keepHistory?: boolean; deadlineMs?: number }
+    opts: {
+      immediate?: boolean
+      keepHistory?: boolean
+      deadlineMs?: number
+      beforeTerminate?: () => void
+    }
   ) => Promise<boolean>
   rememberSyntheticKillExit: (id: string, incarnationId?: string) => void
   sendPtyExitToRenderer: (payload: { id: string; code: number; incarnationId?: string }) => void
 }
 
+type RendererPtyStop = { id: string; keepHistory?: boolean; idleAgent?: IdleAgentSleepRequest }
+type RequestWake = (target: IdleAgentWakeTarget) => void
+
 export function installPtyKillIpcHandler(deps: PtyKillIpcDeps): void {
-  getPtyIpc().handle('pty:kill', (_event, args: { id: string; keepHistory?: boolean }) =>
-    stopRendererOwnedPty(deps, args)
+  getPtyIpc().handle('pty:kill', (event, args: RendererPtyStop) =>
+    stopRendererOwnedPty(deps, args, (target) => event.sender.send('pty:wakeIdleAgent', target))
   )
   getPtyIpc().handle('pty:killFenced', (_event, args: PtyFencedTerminationRequest | undefined) =>
     stopFencedRendererPty(deps, args)
@@ -55,16 +68,23 @@ export async function stopReplacedPanePty(deps: PtyKillIpcDeps, id: string): Pro
 /** Settle only after shutdown is observed or synthesized. */
 export async function stopRendererOwnedPty(
   deps: PtyKillIpcDeps,
-  args: { id: string; keepHistory?: boolean }
+  args: RendererPtyStop,
+  requestWake?: RequestWake
 ): Promise<void> {
   // Hibernation must retain the pane's wake binding.
-  await stopRendererOwnedPtyAs(deps, args, args?.keepHistory === true ? 'reversible' : null)
+  await stopRendererOwnedPtyAs(
+    deps,
+    args,
+    args?.keepHistory === true ? 'reversible' : null,
+    requestWake
+  )
 }
 
 async function stopRendererOwnedPtyAs(
   deps: PtyKillIpcDeps,
-  args: { id: string; keepHistory?: boolean },
-  intentionalStop: TerminalIntentionalStopKind | null
+  args: RendererPtyStop,
+  intentionalStop: TerminalIntentionalStopKind | null,
+  requestWake?: RequestWake
 ): Promise<void> {
   if (typeof args?.id !== 'string' || !args.id || isRemoteRuntimePtyId(args.id)) {
     // Runtime handles belong to terminal.close; unowned routing could target a local provider.
@@ -79,7 +99,7 @@ async function stopRendererOwnedPtyAs(
     : undefined
   let stopped = false
   try {
-    await stopRendererOwnedPtyProcess(deps, args)
+    await stopRendererOwnedPtyProcess(deps, args, requestWake)
     stopped = true
   } finally {
     settleStop?.(stopped)
@@ -92,10 +112,14 @@ async function stopRendererOwnedPtyAs(
 
 async function stopRendererOwnedPtyProcess(
   deps: PtyKillIpcDeps,
-  args: { id: string; keepHistory?: boolean }
+  args: RendererPtyStop,
+  requestWake?: RequestWake
 ): Promise<void> {
   const { store, runtime, getLocalPtyProviderStartupPromise, shutdownProviderAndDetectExit } = deps
-  runtime?.markPtyStopRequested?.(args.id)
+  if (!args.idleAgent) {
+    runtime?.markPtyStopRequested?.(args.id)
+  }
+  const stoppingIncarnationId = ptyIncarnationById.get(args.id)
   const connectionId = getPtySshConnectionId(args.id)
   const bridgedStop = stopLegacyRelayBridgedPty(args.id, connectionId, args.keepHistory === true)
   if (bridgedStop) {
@@ -108,6 +132,18 @@ async function stopRendererOwnedPtyProcess(
     await startupPromise
   }
   const provider = tryGetProviderForPty(args.id)
+  if (
+    args.idleAgent &&
+    (!provider ||
+      connectionId ||
+      !runtime ||
+      !requestWake ||
+      !args.keepHistory ||
+      activeRendererPtys.has(args.id) ||
+      visibleRendererPtys.has(args.id))
+  ) {
+    throw new Error('agent_hibernation_no_longer_eligible')
+  }
   if (!provider && connectionId) {
     // Detached/unhydrated SSH ownership must be tombstoned, never routed to local fallback.
     const unproven = PtyRetirementWithoutProof.because(SSH_PROVIDER_UNREGISTERED_REASON)
@@ -116,12 +152,29 @@ async function stopRendererOwnedPtyProcess(
     return
   }
   const shutdownProvider = provider ?? getProviderForPty(args.id)
-  const stoppingIncarnationId = ptyIncarnationById.get(args.id)
+  const sleep = { settle: undefined as ((stopped: boolean) => void) | undefined }
+  const { idleAgent } = args
+  const beforeTerminate =
+    idleAgent && requestWake && runtime
+      ? () => {
+          if (
+            deps.store?.getSettings().sleepIdleAgentsAfter === 0 ||
+            ptyIncarnationById.get(args.id) !== stoppingIncarnationId ||
+            activeRendererPtys.has(args.id) ||
+            visibleRendererPtys.has(args.id)
+          ) {
+            throw new Error('agent_hibernation_no_longer_eligible')
+          }
+          sleep.settle = runtime.beginIdleAgentHibernation(args.id, idleAgent, requestWake)
+          runtime.markPtyStopRequested(args.id)
+        }
+      : undefined
   let proof: PtyExitProof
   try {
     const providerExitObserved = await shutdownProviderAndDetectExit(shutdownProvider, args.id, {
-      immediate: true,
-      keepHistory: args.keepHistory ?? false
+      immediate: !args.idleAgent,
+      keepHistory: args.keepHistory ?? false,
+      ...(beforeTerminate ? { beforeTerminate } : {})
     })
     proof = PtyExitProof.from(
       providerExitObserved ? 'exit-observed' : 'shutdown-acknowledged',
@@ -130,6 +183,7 @@ async function stopRendererOwnedPtyProcess(
   } catch (err) {
     if (!isPtyAlreadyGoneError(err)) {
       // Failed shutdown may leave a live process; keep ownership so retry can reach it.
+      sleep.settle?.(false)
       throw err
     }
     proof = PtyExitProof.from('absent', stoppingIncarnationId)
@@ -139,6 +193,7 @@ async function stopRendererOwnedPtyProcess(
   if (proof.source !== 'exit-observed') {
     publishSyntheticExit(deps, args.id, -1, incarnationId, proof)
   }
+  sleep.settle?.(true)
 }
 
 async function stopFencedRendererPty(

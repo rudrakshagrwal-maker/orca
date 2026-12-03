@@ -61,8 +61,7 @@ function snapshot(
   const agentEntry = entry()
   return {
     settings: {
-      experimentalAgentHibernation: true,
-      agentHibernationIdleMs: DEFAULT_AGENT_HIBERNATION_IDLE_MS
+      sleepIdleAgentsAfter: 20
     },
     activeWorktreeId: 'wt-active',
     foregroundTerminalTabIds: [],
@@ -93,8 +92,7 @@ describe('agent sleep planner', () => {
       plannedWorktrees(
         snapshot({
           settings: {
-            experimentalAgentHibernation: false,
-            agentHibernationIdleMs: DEFAULT_AGENT_HIBERNATION_IDLE_MS
+            sleepIdleAgentsAfter: 0
           }
         })
       )
@@ -220,6 +218,31 @@ describe('agent sleep planner', () => {
     // A millisecond tie may be a draft keystroke; block hibernation.
     expect(
       plannedWorktrees(snapshot({ lastTerminalInputAtByPaneKey: { [`tab-1:${LEAF}`]: OLD } }))
+    ).toEqual([])
+  })
+
+  it('requires a full quiet interval after the last terminal output', () => {
+    const paneKey = entry().paneKey
+    expect(
+      plannedPaneKeys(snapshot({ lastOutputAtByPaneKey: new Map([[paneKey, NOW - 1]]) }))
+    ).toEqual([])
+    expect(plannedPaneKeys(snapshot({ lastOutputAtByPaneKey: new Map([[paneKey, OLD]]) }))).toEqual(
+      [paneKey]
+    )
+    expect(
+      plannedPaneKeys(
+        snapshot({
+          attentionByWorktreeId: {
+            'wt-bg': {
+              'pty-1': {
+                shownRemotely: false,
+                lastInputAt: null,
+                preventsIdleSleep: true
+              }
+            }
+          }
+        })
+      )
     ).toEqual([])
   })
 
@@ -378,16 +401,12 @@ describe('agent sleep planner', () => {
 
   it.each([
     {
-      agent: 'pi' as const,
-      providerSession: {
-        key: 'session_id' as const,
-        id: 'pi-session-1',
-        transcriptPath: '/tmp/pi-session-1.jsonl'
-      }
+      agent: 'claude' as const,
+      providerSession: { key: 'session_id' as const, id: 'claude-session-1' }
     },
     {
-      agent: 'omp' as const,
-      providerSession: { key: 'session_id' as const, id: 'omp-session-1' }
+      agent: 'codex' as const,
+      providerSession: { key: 'session_id' as const, id: 'codex-session-1' }
     }
   ])(
     'still hibernates completed $agent panes that only retain live resume identity',

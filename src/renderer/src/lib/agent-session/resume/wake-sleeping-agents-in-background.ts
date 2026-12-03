@@ -129,6 +129,25 @@ function getCanonicalPassiveWakeRecords(
   return canonicalRecords
 }
 
+/** Delivery wakes only its addressed pane without taking over the window. */
+export function wakeIdleAgentPane(worktreeId: string, paneKey: string): void {
+  const state = useAppStore.getState()
+  const record = state.sleepingAgentSessionsByPaneKey[paneKey]
+  const tabId = record ? getSleepingRecordTabId(record) : null
+  if (!record || record.worktreeId !== worktreeId || !tabId) {
+    return
+  }
+  const wokenClaimKeys = new Set<string>()
+  window.dispatchEvent(
+    new CustomEvent<WakeHibernatedAgentsWorktreeDetail>(WAKE_HIBERNATED_AGENTS_WORKTREE_EVENT, {
+      detail: { worktreeId, paneKey, wokenClaimKeys }
+    })
+  )
+  if (wokenClaimKeys.size === 0) {
+    requestBackgroundTerminalWorktreeMount({ worktreeId, tabIds: [tabId], wakePaneKey: paneKey })
+  }
+}
+
 /** Wake mobile-visible sleepers without desktop navigation: wake mounted hibernated panes and collect claims; target-mount unmounted passive hibernation tabs; resume other records without navigation, skipping claims; mount those activate:false resume tabs so startup reaches PTYs. Skip restoreOnTabOpenOnly records to preserve explicit sleep. PTYs republish automatically, so await no spawn. */
 export function wakeSleepingAgentsForWorktreeInBackground(worktreeId: string): void {
   const sleptRecords = sleepingAgentRecordIndex

@@ -1,4 +1,4 @@
-import { OrcaRuntimeWithRefreshPtyWorktreeRecordsWithControllerInventory } from './pty-controller-inventory-refresh'
+import { OrcaRuntimeWithIdleAgentHibernation } from './idle-agent-hibernation'
 import { FLOATING_TERMINAL_WORKTREE_ID } from '../../../../shared/constants'
 import { indexFloatingSnapshotPtyBindings } from './floating-snapshot-pty-bindings'
 import type {
@@ -9,7 +9,7 @@ import type {
 import { questionAnswerWaitPrefix } from '../../orchestration/mailbox/questions/question-answer-delivery'
 const DISCONNECTED_PTY_RECORD_MAX = 128
 
-export abstract class OrcaRuntimeWithRefreshFloatingWorkspacePtyLiveness extends OrcaRuntimeWithRefreshPtyWorktreeRecordsWithControllerInventory {
+export abstract class OrcaRuntimeWithRefreshFloatingWorkspacePtyLiveness extends OrcaRuntimeWithIdleAgentHibernation {
   protected refreshFloatingWorkspacePtyLiveness(): Set<string> | null {
     const controller = this.ptyController
     if (!controller?.hasPty) {
@@ -185,6 +185,14 @@ export abstract class OrcaRuntimeWithRefreshFloatingWorkspacePtyLiveness extends
     // Heartbeats are stored handled and only record liveness; they never wake a mailbox.
     if (messageType === 'heartbeat') {
       return
+    }
+    if (handle.startsWith('run:')) {
+      const coordinator = this.getOrchestrationDbIfAvailable()?.getRun(
+        handle.slice('run:'.length)
+      )?.coordinator_handle
+      if (coordinator) {
+        void this.wakeIdleAgentForSend(coordinator).catch(() => {})
+      }
     }
     if (!handle.startsWith('dispatch:')) {
       this.mailPointerRepointScheduler.schedule(handle)

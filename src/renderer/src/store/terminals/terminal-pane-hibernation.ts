@@ -89,7 +89,7 @@ export function createTerminalPaneHibernationActions(
       const capture = shutdownBufferCaptures.get(opts.tabId)
       if (capture) {
         try {
-          capture({ includeLocalBuffers: false })
+          capture(opts.idleMs ? { localOnly: true } : { includeLocalBuffers: false })
         } catch {
           // Don't let one tab's capture failure block the pane hibernation.
         }
@@ -179,7 +179,17 @@ export function createTerminalPaneHibernationActions(
         // Why: pty.kill can flush final data before exit; unregister first so stale handlers can't fire phantom notifications during hibernation.
         const handlerSnapshots = unregisterPtyDataHandlers(rendererShutdownPtyIds) ?? []
         try {
-          await window.api.pty.kill(opts.ptyId, { keepHistory: true })
+          await window.api.pty.kill(opts.ptyId, {
+            keepHistory: true,
+            ...(opts.idleMs
+              ? {
+                  idleAgent: {
+                    record: sleepingAgentSessionRecords[opts.paneKey],
+                    idleMs: opts.idleMs
+                  }
+                }
+              : {})
+          })
         } catch (err) {
           restorePtyDataHandlersAfterFailedShutdown(handlerSnapshots)
           rollbackTargetShutdownState()

@@ -244,6 +244,13 @@ const getAppearanceSectionEntries = createLocalizedCatalog((): SettingsSearchEnt
   }
 ])
 
+export function getIdleAgentSleepEntry(t: Translate = translate): SettingsSearchEntry {
+  return {
+    title: t('settings.appearance.sleepIdleAgentsAfter', 'Sleep idle agents after'),
+    keywords: ['hibernate', 'memory', 'terminal']
+  }
+}
+
 type AppearancePaneSearchOptions = {
   showDesktopThemeImports?: boolean
   showSystemTray?: boolean
@@ -255,6 +262,7 @@ export function getAppearancePaneSearchEntries(
 ): SettingsSearchEntry[] {
   return [
     ...getAppearanceSectionEntries(),
+    ...(options.showDesktopThemeImports === false ? [] : [getIdleAgentSleepEntry()]),
     ...getThemeEntries(),
     ...(options.showDesktopThemeImports === false ? [] : [getPaintedBackgroundEntry()]),
     ...getCodeEditorThemeEntries(),

@@ -98,6 +98,18 @@ export const TERMINAL_SEND_METHODS = [
         if (replayObservation) {
           return replayObservation
         }
+        if (
+          !params.inputSequence &&
+          params.inputKind !== 'query-reply' &&
+          (params.text || params.enter) &&
+          !params.interrupt &&
+          (inputSource === 'programmatic' || inputSource === 'legacy')
+        ) {
+          const replacement = await runtime.wakeIdleAgentForSend?.(params.terminal, signal)
+          if (replacement) {
+            params = { ...params, terminal: replacement }
+          }
+        }
         // Reject stale handles before evaluating driver/lock state on the wrong PTY (#7718).
         const leaf = runtime.resolveLiveLeafForHandle(params.terminal)
         const driver = leaf?.ptyId ? runtime.getDriver(leaf.ptyId) : null

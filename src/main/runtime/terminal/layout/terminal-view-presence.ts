@@ -99,11 +99,26 @@ export abstract class OrcaRuntimeWithNotifyRemoteTerminalViewPresenceChanged ext
 
   /** Whether any viewer other than this host's own window shows the PTY, or the user last typed into it, from any client. */
   getTerminalAttention(ptyId: string): RuntimeTerminalAttention {
+    const pty = this.ptysById.get(ptyId)
+    const paneKey = pty ? this.paneOfPty(pty).paneKey : null
+    const db = this.getOrchestrationDbIfAvailable()
+    const handles = this.getExistingTerminalHandlesForPtyId(ptyId)
     return {
       shownRemotely:
         this.getDriver(ptyId).kind === 'mobile' ||
         this.terminalViewSubscribers.isShownRemotely(ptyId),
-      lastInputAt: this.terminalRunFacts.readLastDrivingInputAt(ptyId)
+      lastInputAt: this.terminalRunFacts.readLastDrivingInputAt(ptyId),
+      lastOutputAt: pty?.lastOutputAt ?? null,
+      preventsIdleSleep:
+        pty?.lastAgentStatus === 'permission' ||
+        this.isPtyAwaitingUserInput(ptyId) ||
+        Boolean(
+          db &&
+          (paneKey || handles.length) &&
+          (handles.length ? handles : ['']).some((handle) =>
+            db.getActiveDispatchForIdentity(handle, paneKey ?? undefined)
+          )
+        )
     }
   }
 

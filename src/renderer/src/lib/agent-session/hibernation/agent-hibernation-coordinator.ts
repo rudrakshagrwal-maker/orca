@@ -11,7 +11,10 @@ import {
   getForegroundTerminalTabIds,
   getForegroundTerminalTabLastSeenAtById
 } from '../../../components/terminal-pane/parking/retention/foreground-terminal-tabs'
-import { getAgentHibernationOutputSignature } from './agent-hibernation-output-activity'
+import {
+  getAgentHibernationOutputSignature,
+  getAgentHibernationOutputTimes
+} from './agent-hibernation-output-activity'
 import {
   getHibernationBoundaryResolvedAtByPaneKey,
   getHibernationPtyBindingFirstSeenAtByPaneKey,
@@ -24,10 +27,6 @@ import {
   resolveAgentHibernationRuntimeOwner
 } from './agent-hibernation-host-evidence'
 import type { HostPtyEvidence } from './agent-hibernation-host-evidence'
-import {
-  getWindowParkVisible,
-  subscribeWindowParkVisibility
-} from '../../window-activity/window-park-visibility'
 import type { AgentHibernationPlannerSnapshot } from './agent-hibernation-planner-snapshot'
 import type { AppState } from '@/store/types'
 
@@ -42,7 +41,6 @@ type AgentHibernationCoordinatorOptions = {
 
 type AgentHibernationCoordinatorState = {
   interval: IntervalHandle | null
-  unsubscribeVisibility: (() => void) | null
   confirmationState: AgentHibernationConfirmationState
   tickInFlight: boolean
   shuttingDownCandidateIds: Set<string>
@@ -51,7 +49,6 @@ type AgentHibernationCoordinatorState = {
 
 const coordinator: AgentHibernationCoordinatorState = {
   interval: null,
-  unsubscribeVisibility: null,
   confirmationState: {},
   tickInFlight: false,
   shuttingDownCandidateIds: new Set(),
@@ -94,6 +91,7 @@ function snapshotFromState(
     foregroundTerminalLastSeenAtByTabId: getForegroundTerminalTabLastSeenAtById(),
     ptyBindingFirstSeenAtByPaneKey: getHibernationPtyBindingFirstSeenAtByPaneKey(),
     boundaryResolvedAtByPaneKey: getHibernationBoundaryResolvedAtByPaneKey(),
+    lastOutputAtByPaneKey: getAgentHibernationOutputTimes(),
     now
   }
 }
@@ -106,7 +104,7 @@ async function currentCandidates(now: number, targetWorktreeId?: string) {
     tabsByWorktree: freshState.tabsByWorktree,
     terminalLayoutsByTabId: freshState.terminalLayoutsByTabId,
     now,
-    idleMs: getEffectiveAgentHibernationIdleMs(freshState.settings?.agentHibernationIdleMs)
+    idleMs: getEffectiveAgentHibernationIdleMs(freshState.settings?.sleepIdleAgentsAfter)
   })
   return planAgentHibernationCandidates(
     snapshotFromState(freshState, now, hostEvidence, targetWorktreeId)
@@ -150,6 +148,7 @@ async function hibernatePaneIfStillEligible(
       tabId: confirmedCandidate.tabId,
       leafId: confirmedCandidate.leafId,
       ptyId: confirmedCandidate.targetPtyIds[0],
+      idleMs: getEffectiveAgentHibernationIdleMs(state.settings?.sleepIdleAgentsAfter),
       ...(owner.kind === 'runtime'
         ? { expectedRuntimePtyId: confirmedCandidate.expectedRuntimePtyIds[0] }
         : {})
@@ -190,18 +189,8 @@ export function startAgentHibernationCoordinator(
   coordinator.now = options.now ?? (() => Date.now())
   const intervalMs = options.intervalMs ?? AGENT_HIBERNATION_TICK_MS
   coordinator.interval = setInterval(() => {
-    // Reclaim only while park-visible; macOS can leave raw visibilityState stuck hidden, suppressing all later reclaim.
-    if (!getWindowParkVisible()) {
-      return
-    }
     void runAgentHibernationTick()
   }, intervalMs)
-  // Recheck on resume so two consecutive confirmations cannot span the hidden gap.
-  coordinator.unsubscribeVisibility = subscribeWindowParkVisibility(() => {
-    if (getWindowParkVisible()) {
-      void runAgentHibernationTick()
-    }
-  })
   return stopAgentHibernationCoordinator
 }
 
@@ -210,8 +199,6 @@ export function stopAgentHibernationCoordinator(): void {
     clearInterval(coordinator.interval)
     coordinator.interval = null
   }
-  coordinator.unsubscribeVisibility?.()
-  coordinator.unsubscribeVisibility = null
   coordinator.confirmationState = {}
 }
 

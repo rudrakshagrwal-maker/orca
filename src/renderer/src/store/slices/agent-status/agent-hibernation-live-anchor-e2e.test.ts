@@ -32,8 +32,7 @@ function seedWorkspace(store: ReturnType<typeof createTestStore>): void {
     },
     ptyIdsByTabId: { 'tab-1': ['pty-1'] },
     settings: {
-      experimentalAgentHibernation: true,
-      agentHibernationIdleMs: DEFAULT_AGENT_HIBERNATION_IDLE_MS
+      sleepIdleAgentsAfter: 20
     }
   } as unknown as Partial<AppState>)
 }

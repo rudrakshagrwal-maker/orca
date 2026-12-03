@@ -69,7 +69,9 @@ it('reads and changes typed desktop settings and rejects a wrong enum or key', a
   )
 
   await main(['settings', 'get', 'terminalGpuAcceleration'])
-  expect(callMock).toHaveBeenLastCalledWith('settings.desktopGet', { key: 'terminalGpuAcceleration' })
+  expect(callMock).toHaveBeenLastCalledWith('settings.desktopGet', {
+    key: 'terminalGpuAcceleration'
+  })
   expect(log).toHaveBeenLastCalledWith('auto')
 
   await main(['settings', 'set', 'paintedBackground', 'false', '--json'])
@@ -82,11 +84,21 @@ it('reads and changes typed desktop settings and rejects a wrong enum or key', a
     value: false
   })
 
+  await main(['settings', 'set', 'sleepIdleAgentsAfter', '10'])
+  expect(callMock).toHaveBeenLastCalledWith('settings.desktopSet', {
+    key: 'sleepIdleAgentsAfter',
+    value: 10
+  })
+  expect(log).toHaveBeenLastCalledWith('10')
+
+  await main(['settings', 'set', 'sleepIdleAgentsAfter', '30', '--json'])
+  expect(JSON.parse(String(log.mock.lastCall?.[0])).error.code).toBe('invalid_argument')
+
   await main(['settings', 'set', 'terminalGpuAcceleration', 'true', '--json'])
   expect(JSON.parse(String(log.mock.lastCall?.[0])).error.code).toBe('invalid_argument')
   await main(['settings', 'get', 'madeUpKey', '--json'])
   expect(JSON.parse(String(log.mock.lastCall?.[0])).error.code).toBe('invalid_argument')
-  expect(callMock).toHaveBeenCalledTimes(2)
+  expect(callMock).toHaveBeenCalledTimes(3)
 })
 
 it('routes sidebar and settings navigation through desktop actions', async () => {

@@ -18,6 +18,7 @@ import {
   getLanguageEntries,
   getLayoutEntries,
   getPaintedBackgroundEntry,
+  getIdleAgentSleepEntry,
   getStatusBarEntries,
   getThemeEntries,
   getTypographyEntries,
@@ -123,6 +124,7 @@ export function AppearancePane({
 
   const interfaceSearchEntries = [
     { title: interfaceTitle },
+    ...(isWebClient ? [] : [getIdleAgentSleepEntry(t)]),
     ...getThemeEntries(),
     ...(window.api?.paintedBackground ? [getPaintedBackgroundEntry(t)] : []),
     ...getCodeEditorThemeEntries(),

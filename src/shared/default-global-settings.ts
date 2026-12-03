@@ -1,3 +1,4 @@
+import { DEFAULT_IDLE_AGENT_SLEEP_MINUTES } from './agent-session/lifecycle/agent-hibernation-settings'
 import type { GlobalSettings } from './global-settings-types'
 import type { NotificationSettings } from './notification-settings-types'
 import type { VoiceSettings } from './speech-types'
@@ -298,8 +299,7 @@ export function buildDefaultSettings(args: {
     experimentalActivity: false,
     experimentalActivityDefaultedOffForAllUsers: true,
     experimentalTerminalAttention: false,
-    experimentalAgentHibernation: false,
-    agentHibernationIdleMs: 30 * 60 * 1000,
+    sleepIdleAgentsAfter: DEFAULT_IDLE_AGENT_SLEEP_MINUTES,
     experimentalNewWorktreeCardStyle: false,
     experimentalEphemeralVms: false,
     experimentalConnectors: false,

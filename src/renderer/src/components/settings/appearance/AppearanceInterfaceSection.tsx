@@ -15,12 +15,21 @@ import { useAppStore } from '../../../store/index'
 import { useShortcutKeyComboDetails } from '@/hooks/useShortcutLabel'
 import { ShortcutHintList } from './AppearanceShortcutHintList'
 import { FontAutocomplete } from './fonts/FontAutocomplete'
-import { SettingsRow, SettingsSwitchRow } from '../form-controls/SettingsFormControls'
+import {
+  SettingsRow,
+  SettingsSegmentedControl,
+  SettingsSwitchRow
+} from '../form-controls/SettingsFormControls'
+import {
+  DEFAULT_IDLE_AGENT_SLEEP_MINUTES,
+  IDLE_AGENT_SLEEP_MINUTES
+} from '../../../../../shared/agent-session/lifecycle/agent-hibernation-settings'
 import { DEFAULT_APP_FONT_FAMILY } from '../../../../../shared/constants'
 import {
   getCodeEditorThemeEntries,
   getLanguageEntries,
   getPaintedBackgroundEntry,
+  getIdleAgentSleepEntry,
   getThemeEntries,
   getTypographyEntries,
   getZoomEntries
@@ -99,6 +108,7 @@ export function AppearanceInterfaceSection({
   const systemTrayEntry = getSystemTrayEntries({ showSystemTray: true })[0]
   const themeEntry = getThemeEntries()[0]
   const themeLabel = t('auto.components.settings.AppearancePane.932ff1fbff', 'Theme')
+  const idleAgentSleepEntry = getIdleAgentSleepEntry(t)
   const paintedBackgroundEntry = getPaintedBackgroundEntry(t)
   const typographyEntry = getTypographyEntries()[0]
   const zoomEntry = getZoomEntries()[0]
@@ -161,6 +171,34 @@ export function AppearanceInterfaceSection({
             checked={settings.paintedBackground !== false}
             onChange={() =>
               updateSettings({ paintedBackground: settings.paintedBackground === false })
+            }
+          />
+        </SearchableSetting>
+      ) : null}
+
+      {window.api?.paintedBackground ? (
+        <SearchableSetting
+          title={idleAgentSleepEntry.title}
+          keywords={idleAgentSleepEntry.keywords ?? []}
+          forceVisible={forceVisiblePrimary}
+        >
+          <SettingsRow
+            label={idleAgentSleepEntry.title}
+            control={
+              <SettingsSegmentedControl
+                ariaLabel={idleAgentSleepEntry.title}
+                value={settings.sleepIdleAgentsAfter ?? DEFAULT_IDLE_AGENT_SLEEP_MINUTES}
+                options={IDLE_AGENT_SLEEP_MINUTES.map((minutes) => ({
+                  value: minutes,
+                  label:
+                    minutes === 0
+                      ? t('settings.appearance.sleepIdleAgentsOff', 'Off')
+                      : t('settings.appearance.sleepIdleAgentsMinutes', '{{count}} min', {
+                          count: minutes
+                        })
+                }))}
+                onChange={(minutes) => updateSettings({ sleepIdleAgentsAfter: minutes })}
+              />
             }
           />
         </SearchableSetting>

@@ -107,7 +107,12 @@ export abstract class DaemonPtySessionControl extends DaemonPtySessionInput {
 
   async shutdown(
     id: string,
-    opts: { immediate?: boolean; keepHistory?: boolean; deadlineMs?: number }
+    opts: {
+      immediate?: boolean
+      keepHistory?: boolean
+      deadlineMs?: number
+      beforeTerminate?: () => void
+    }
   ): Promise<void> {
     if (opts.keepHistory && this.disconnectOnlyPromise) {
       throw new Error('Cannot keep history after daemon disconnect has started')
@@ -132,7 +137,12 @@ export abstract class DaemonPtySessionControl extends DaemonPtySessionInput {
 
   protected async shutdownWithHistoryLock(
     id: string,
-    opts: { immediate?: boolean; keepHistory?: boolean; deadlineMs?: number }
+    opts: {
+      immediate?: boolean
+      keepHistory?: boolean
+      deadlineMs?: number
+      beforeTerminate?: () => void
+    }
   ): Promise<void> {
     // Connect lazily, sharing one deadline with checkpoint waits and kill; durable writes themselves remain unbounded.
     await this.ensureConnected(opts.deadlineMs)
@@ -192,6 +202,7 @@ export abstract class DaemonPtySessionControl extends DaemonPtySessionInput {
           }
         : null
       const coldRestore = restoreInfo ? this.buildColdRestorePayload(restoreInfo) : null
+      opts.beforeTerminate?.()
       if (coldRestore) {
         this.coldRestoreCache.set(id, coldRestore)
         if (this.coldRestoreCache.has(id)) {
@@ -205,6 +216,8 @@ export abstract class DaemonPtySessionControl extends DaemonPtySessionInput {
       ) {
         this.historyManager?.suspendSession(id)
       }
+    } else {
+      opts.beforeTerminate?.()
     }
     try {
       await this.client.request(
