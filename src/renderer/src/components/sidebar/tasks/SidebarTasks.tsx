@@ -6,7 +6,7 @@ import { AgentQuestionIcon } from '@/components/AgentQuestionIcon'
 import { useNowSnapshot } from '@/hooks/use-now'
 import { readIpcErrorDetail } from '@/runtime/errors/ipc-error'
 import { isWaitingOnRa, taskDay, type OpenTask, type RaTasksApi, type TaskSnapshot } from '../../../../../shared/ra-tasks'
-import { projectInitials } from '../RaProjectCards'
+import { ProjectTile } from '../RaProjectCards'
 
 const PROJECT_NAMES = { EV: 'EcoValley', SAFURE: 'SAFURE', A2Z: 'A2Z Livestock', SIDE: 'Side projects', SETUP: 'Workspace' }
 
@@ -120,7 +120,7 @@ function TaskList({ api, active, expanded }: { api: RaTasksApi; active: boolean;
         key={project}
         name={PROJECT_NAMES[project]}
         tasks={tasks.filter((task) => task.company === project)}
-        icon={<span className="ra-tile" aria-hidden>{projectInitials(PROJECT_NAMES[project])}</span>}
+        icon={<ProjectTile name={PROJECT_NAMES[project]} />}
         expanded={expanded}
       />)}
     </>}

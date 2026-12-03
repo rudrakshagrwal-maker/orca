@@ -11,10 +11,15 @@ import {
 } from 'react'
 import { ChevronRight } from 'lucide-react'
 import { AgentStateDot } from '@/components/AgentStateDot'
+import safureLogo from '@/assets/project-icons/safure.svg?url'
+import ecovalleyLogo from '@/assets/project-icons/ecovalley.png?url'
+import a2zLogo from '@/assets/project-icons/a2z.png?url'
 import { useShallow } from 'zustand/react/shallow'
 import { useAppStore } from '@/store'
 import { useWorktreeMap } from '@/store/slices/worktrees/listing/use-worktree-catalog'
 import { AgentTypeIcon } from '@/components/agent/icons/agent-type-icon'
+import { agentTypeToIconAgent } from '../../../../shared/agent-status/presentation/agent-type-icon-agent'
+import { applyAgentRowLineage } from '@/components/dashboard/agent-row-lineage'
 import { resolveAgentRowPaneLiveTitle } from '@/components/dashboard/agent-row-pane-live-title'
 import { useNow } from '@/hooks/use-now'
 import { SCROLL_TO_CURRENT_WORKSPACE_REVEAL_REQUEST_EVENT } from '@/lib/workspace/navigation/scroll-to-current-workspace-status'
@@ -33,6 +38,16 @@ import { tabHasLivePty } from '../../../../shared/tab-has-live-pty'
 import { selectFolderWorkspaces } from '@/store/workspaces/catalog/workspace-record-fields'
 
 // Two-letter tile: capitals and digits first (EcoValley -> EV, A2Z -> A2), else the first two letters.
+const PROJECT_LOGOS: Record<string, string> = { safure: safureLogo, ecovalley: ecovalleyLogo, 'a2z livestock': a2zLogo }
+
+/** Company logo for RA's three companies, the two-letter tile for any other project. */
+export function ProjectTile({ name }: { name: string }): React.JSX.Element {
+  const logo = PROJECT_LOGOS[name.toLowerCase()]
+  return logo
+    ? <img className="ra-tile ra-logo" src={logo} alt="" aria-hidden draggable={false} />
+    : <span className="ra-tile" aria-hidden>{projectInitials(name)}</span>
+}
+
 export function projectInitials(name: string): string {
   const marks = name.match(/[A-Z0-9]/g) ?? []
   return (marks.length >= 2 ? marks.slice(0, 2).join('') : name.slice(0, 2)).toUpperCase()
@@ -84,6 +99,11 @@ export function RaProjectCards(): React.JSX.Element {
     const live = rows.filter((row) => row.rowSource === 'live' && row.agentType !== 'shell'
       && !inputs.paneForegroundAgentByPaneKey[row.paneKey]?.shellForeground
       && (tabHasLivePty(inputs.ptyIdsByTabId, row.tab.id) || row.entry.structuredHostOwned || row.entry.launchAttested === true))
+    const livePaneKeys = new Set(live.map((row) => row.paneKey))
+    const inPaneAgents = rows.filter((row) =>
+      row.rowSource === 'subagent' && row.activationPaneKey && livePaneKeys.has(row.activationPaneKey)
+      && agentTypeToIconAgent(row.agentType) !== null)
+    const agents = [...live, ...inPaneAgents]
     const result = [
       ...Array.from(new Map(repos.map((repo) => [repo.id, repo])).values()).map((repo) => ({
         id: repo.id,
@@ -98,7 +118,7 @@ export function RaProjectCards(): React.JSX.Element {
         id: folderWorkspaceKey(folder.id), name: folder.name, target: folderWorkspaceKey(folder.id) as string | undefined,
         owns: (id: string) => id === folderWorkspaceKey(folder.id)
       }))
-    ].map((project) => ({ ...project, agents: live.filter((row) => project.owns(row.tab.worktreeId)) }))
+    ].map((project) => ({ ...project, agents: agents.filter((row) => project.owns(row.tab.worktreeId)) }))
     for (const project of result) {
       project.agents.sort((a, b) => state.sortBy === 'name'
         ? resolveAgentSessionTitle(a.tab, a.entry.terminalTitle, '').localeCompare(resolveAgentSessionTitle(b.tab, b.entry.terminalTitle, ''))
@@ -107,10 +127,7 @@ export function RaProjectCards(): React.JSX.Element {
             ? (a.state === 'blocked' || a.state === 'waiting' ? -1 : 1)
             : b.entry.updatedAt - a.entry.updatedAt)
       // Workers sit right under the agent that dispatched them; the sort orders the top level only.
-      const shown = new Set(project.agents.map((row) => row.paneKey))
-      const isChild = (row: (typeof project.agents)[number]) => row.lineage.depth === 1 && shown.has(row.lineage.parentPaneKey ?? '')
-      project.agents = project.agents.filter((row) => !isChild(row))
-        .flatMap((root) => [root, ...project.agents.filter((row) => isChild(row) && row.lineage.parentPaneKey === root.paneKey)])
+      project.agents = applyAgentRowLineage(project.agents)
     }
     if (state.projectOrderBy === 'recent') {
       result.sort((a, b) => Math.max(0, ...b.agents.map((r) => r.entry.updatedAt)) - Math.max(0, ...a.agents.map((r) => r.entry.updatedAt)))
@@ -160,7 +177,7 @@ export function RaProjectCards(): React.JSX.Element {
           setOpen((previous) => { const next = new Set(previous); if (next.has(project.id)) next.delete(project.id); else next.add(project.id); return next })
         }}
       >
-        <span className="ra-tile" aria-hidden>{projectInitials(project.name)}</span>
+        <ProjectTile name={project.name} />
         <span className="ra-label ra-project-name">{project.name}</span>
         {project.agents.length ? <span className="ra-count">{project.agents.length}</span> : null}
         <ChevronRight className="ra-chevron" />
@@ -183,7 +200,7 @@ export function RaProjectCards(): React.JSX.Element {
                 className="ra-row ra-agent"
                 data-state={row.state}
                 data-child={project.agents.some((parent) => parent.paneKey === row.lineage.parentPaneKey) || undefined}
-                data-current={focused === activationKey || focused === row.paneKey || undefined}
+                data-current={focused === row.paneKey || (row.rowSource !== 'subagent' && focused === activationKey) || undefined}
                 title={title}
                 onClick={() => activateWorktreeAgentPane(row.tab.worktreeId, row.tab.id, activationKey)}
               >

@@ -13,17 +13,26 @@ function lastRootStates(data: string[]) {
 }
 
 describe('createProgramStatusProjector', () => {
-  it('keeps Claude shell tasks out of the OSC subagent roster', () => {
+  it('identifies OSC child agents and skips ordinary Claude shell tasks', () => {
     const projector = createProgramStatusProjector(() => 1000)
     projector.process(osc('state=working:app=claude-code'))
     const title = Buffer.from('Find v2 prompts').toString('base64')
-    const message = Buffer.from('rg prompts').toString('base64')
+    const shell = Buffer.from('echo codex exec research').toString('base64')
+    const codex = Buffer.from('codex exec research').toString('base64')
+    const claude = Buffer.from('claude -p research').toString('base64')
     const result = projector.process(
-      osc(`state=working:id=buqctsuiy:msg=${message}`) +
-        osc(`state=working:id=a12345:title=${title}:msg=${message}`)
+      osc(`state=working:id=buqctsuiy:msg=${shell}`) +
+        osc(`state=working:id=a12345:title=${title}:msg=${shell}`) +
+        osc(`state=working:id=b12345678:app=claude-code:msg=${codex}`) +
+        osc('state=working:id=b23456789:app=agy') +
+        osc(`state=working:id=b34567890:msg=${claude}`)
     )
-    expect(result.payloads.at(-1)?.payload.subagents).toMatchObject([
-      { id: 'a12345', description: 'Find v2 prompts' }
+    const children = result.payloads.at(-1)?.payload.subagents
+    expect(children?.map(({ startedAt: _startedAt, ...child }) => child)).toEqual([
+      { id: 'a12345', state: 'working', description: 'Find v2 prompts' },
+      { id: 'b12345678', state: 'working', kind: 'command', agentType: 'codex' },
+      { id: 'b23456789', state: 'working', kind: 'command', agentType: 'antigravity' },
+      { id: 'b34567890', state: 'working', kind: 'command', agentType: 'claude' }
     ])
   })
 

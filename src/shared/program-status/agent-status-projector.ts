@@ -21,12 +21,13 @@ import {
   programStatusFacetsEqual,
   type ProgramStatusFacet
 } from './facet'
-import { isClaudeShellTaskId } from '../claude-background-task-kind'
+import { claudeBackgroundCommandAgent, isClaudeShellTaskId } from '../claude-background-task-kind'
 import { isTurnScopedProgramStatusKind } from './protocol'
 import { ProgramStatusRecordSet, type ProgramStatusRecord } from './records'
 
 /** OSC 7501 `app` ids whose Orca agent id differs. Other apps pass through verbatim. */
 const APP_TO_AGENT_TYPE: Readonly<Record<string, string>> = {
+  agy: 'antigravity',
   'claude-code': 'claude',
   'grok-build': 'grok',
   'kiro-cli': 'kiro'
@@ -171,19 +172,26 @@ export function createProgramStatusProjector(now: () => number = Date.now): Prog
     }
   }
 
-  const snapshotChildren = (): AgentSubagentSnapshot[] => {
+  const snapshotChildren = (rootAgentType: string | undefined): AgentSubagentSnapshot[] => {
     const at = now()
     const live = new Set<string>()
     const children: AgentSubagentSnapshot[] = []
     // OpenCode keys its records by peer root sessions (its own and other panes'), never by child sessions.
-    const subagentRecords = records.root()?.app === 'opencode' ? [] : records.descendants()
+    const subagentRecords = rootAgentType === 'opencode' ? [] : records.descendants()
     for (const record of subagentRecords) {
       const state = subagentState(record)
       if (record.id === null || state === null) {
         continue
       }
-      const agentType = agentTypeForProgramStatusApp(record.app)
-      if (agentType === 'claude' && isClaudeShellTaskId(record.id)) {
+      const reportingAgent = agentTypeForProgramStatusApp(record.app)
+      const ownAgent = record.appInherited ? undefined : reportingAgent
+      const isClaudeShell =
+        (rootAgentType === 'claude' || reportingAgent === 'claude') && isClaudeShellTaskId(record.id)
+      const agentType =
+        isClaudeShell && (ownAgent === undefined || ownAgent === 'claude')
+          ? claudeBackgroundCommandAgent(record.msg)
+          : ownAgent
+      if (isClaudeShell && agentType === undefined) {
         continue
       }
       const id = boundedChildId(record.id)
@@ -192,11 +200,14 @@ export function createProgramStatusProjector(now: () => number = Date.now): Prog
       childStartedAt.set(id, startedAt)
       const description =
         programStatusDisplayText(record.title) ??
-        (agentType === 'claude' ? undefined : programStatusDisplayText(record.msg))
+        (isClaudeShell || reportingAgent === 'claude'
+          ? undefined
+          : programStatusDisplayText(record.msg))
       children.push({
         id,
         state,
         startedAt,
+        ...(isClaudeShell ? { kind: 'command' as const } : {}),
         ...(agentType ? { agentType } : {}),
         ...(description ? { description } : {})
       })
@@ -232,7 +243,7 @@ export function createProgramStatusProjector(now: () => number = Date.now): Prog
     lastRoot = projection
     const agentType = agentTypeForProgramStatusApp(root?.app)
     const msg = programStatusDisplayText(root?.msg)
-    const subagents = snapshotChildren()
+    const subagents = snapshotChildren(agentType)
     // Why: async children outlive a finished turn (pi-subagents); failed/idle children and boundaries hold nothing.
     const held =
       projection.state === 'done' && projection.sessionBoundary !== true

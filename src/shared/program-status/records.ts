@@ -13,6 +13,7 @@ export type ProgramStatusRecord = {
   progress?: number
   /** Own `app`, or the nearest ancestor's when the report omitted it. */
   app?: string
+  appInherited?: true
   title?: string
   msg?: string
 }
@@ -31,7 +32,7 @@ export class ProgramStatusRecordSet {
   // Map order doubles as least-recently-updated order: every write re-inserts its key.
   private readonly records = new Map<
     string,
-    Omit<ProgramStatusRecord, 'app'> & { ownApp?: string }
+    Omit<ProgramStatusRecord, 'app' | 'appInherited'> & { ownApp?: string }
   >()
 
   apply(report: ProgramStatusReport): boolean {
@@ -112,8 +113,11 @@ export class ProgramStatusRecordSet {
       return undefined
     }
     const { ownApp, ...record } = stored
-    const app = ownApp ?? this.inheritedApp(key)
-    return app !== undefined ? { ...record, app } : record
+    if (ownApp !== undefined) {
+      return { ...record, app: ownApp }
+    }
+    const app = this.inheritedApp(key)
+    return app !== undefined ? { ...record, app, appInherited: true } : record
   }
 
   private inheritedApp(key: string): string | undefined {
