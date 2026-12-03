@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react'
+import React, { useEffect, useMemo } from 'react'
 import { useAppStore } from '@/store/index'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { useSidebarResize } from '@/hooks/useSidebarResize'
@@ -103,12 +103,7 @@ function Sidebar(): React.JSX.Element {
     }
   }, [repoCount, startupWorktreeRefreshCompleted, fetchAllWorktrees])
 
-  // Why: keep the content mounted while the close slide plays, drop it once the width reaches 0.
-  const [contentMounted, setContentMounted] = useState(sidebarOpen)
-  useEffect(() => {
-    if (sidebarOpen) setContentMounted(true)
-    else if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) setContentMounted(false)
-  }, [sidebarOpen])
+  // RA: content stays mounted while closed (inert, width 0) so folded projects, usage and scroll survive a toggle.
   const { containerRef, onResizeStart, isResizing } = useSidebarResize<HTMLDivElement>({
     isOpen: sidebarOpen,
     width: sidebarWidth,
@@ -140,12 +135,9 @@ function Sidebar(): React.JSX.Element {
           data-open={sidebarOpen}
           inert={!sidebarOpen || undefined}
           data-resizing={isResizing || undefined}
-          onTransitionEnd={(event) => {
-            if (!sidebarOpen && event.target === event.currentTarget && event.propertyName === 'width') setContentMounted(false)
-          }}
           {...dropHandlers}
         >
-          {(sidebarOpen || contentMounted) && (
+          {(
             <>
               <SidebarViews>
                 <SeveredTerminalDaemonBanner />
