@@ -36,7 +36,8 @@ export function TitlebarLeftControls({ layout }: { layout: AppChromeLayout }): R
             <Tooltip>
               <TooltipTrigger asChild>
                 <button
-                  className="titlebar-icon-button"
+                  // RA 3 Dec: clear of the glass panel's 16px corner.
+                  className="titlebar-icon-button ml-2.5"
                   aria-label={t('auto.App.8b0b8eb54f', 'Application menu')}
                   onClick={() => window.api.ui.popupMenu()}
                 >
