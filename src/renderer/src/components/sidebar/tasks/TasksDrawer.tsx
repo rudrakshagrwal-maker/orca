@@ -2,6 +2,7 @@ import { Suspense, useState } from 'react'
 import { Maximize2 } from 'lucide-react'
 import { lazyWithRetry } from '@/app-shell/startup/lazy-with-retry'
 import { useMediaQuery } from '@/hooks/use-media-query'
+import { GlassSurface } from '@/app-shell/appearance/GlassSurface'
 import { TASKS_DRAWER_MEDIA_QUERY, useTasksDrawer } from './tasks-drawer-state'
 import '../ra-sidebar.css'
 
@@ -26,6 +27,7 @@ export default function TasksDrawer(): React.JSX.Element {
     inert={!open}
   >
     <aside className="ra-chrome ra-tasks" aria-label="Tasks and routines">
+      {open ? <GlassSurface /> : null}
       <div className="ra-drawer-top">
         <div
           className="ra-segment"

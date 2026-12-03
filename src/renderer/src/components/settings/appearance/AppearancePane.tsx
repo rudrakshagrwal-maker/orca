@@ -17,6 +17,7 @@ import {
   getCodeEditorThemeEntries,
   getLanguageEntries,
   getLayoutEntries,
+  getPaintedBackgroundEntry,
   getStatusBarEntries,
   getThemeEntries,
   getTypographyEntries,
@@ -123,6 +124,7 @@ export function AppearancePane({
   const interfaceSearchEntries = [
     { title: interfaceTitle },
     ...getThemeEntries(),
+    ...(window.api?.paintedBackground ? [getPaintedBackgroundEntry(t)] : []),
     ...getCodeEditorThemeEntries(),
     ...getZoomEntries(),
     ...getTypographyEntries(),

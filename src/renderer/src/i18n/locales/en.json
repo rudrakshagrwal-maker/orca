@@ -655,6 +655,7 @@
       }
     },
     "appearance": {
+      "paintedBackground": "Painted background",
       "language": {
         "title": "Language",
         "description": "Choose the language used by the Orca interface.",

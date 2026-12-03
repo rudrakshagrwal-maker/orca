@@ -141,7 +141,10 @@ export function SplitPaneLanding({
   }
 
   return (
-    <div className="absolute inset-0 overflow-auto scrollbar-sleek bg-background">
+    <div
+      className="absolute inset-0 overflow-auto scrollbar-sleek bg-background"
+      data-terminal-landing=""
+    >
       <div className="mx-auto flex min-h-full w-full max-w-sm flex-col justify-center px-4 py-10">
         <div
           ref={listRef}

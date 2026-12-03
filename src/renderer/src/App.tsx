@@ -1,7 +1,7 @@
 import { BrowserWebAuthnAccountDialog } from './components/browser-webauthn-account-dialog'
 import { BrowserExtensionInstallDialog } from './components/browser-extension-install-dialog'
 import { BrowserPagePrompts } from './components/browser-pane/browser-page-prompts'
-import { useCallback, useEffect } from 'react'
+import { useCallback, useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { Toaster } from '@/components/ui/sonner'
 import { TooltipProvider } from '@/components/ui/tooltip'
@@ -35,11 +35,22 @@ import { useWindowVisibilityEffects } from './app-shell/use-window-visibility-ef
 import { PlainSshTerminalPanels } from './components/plain-ssh-terminal/PlainSshTerminalPanels'
 import { AddToChatPointMenuHost } from './components/native-chat/selection-quotes/AddToChatMenu'
 import { installActiveWorktreeRemovalSuccessor } from './lib/workspace/activation/active-worktree-removal-successor'
+import {
+  PaintedBackdropContext,
+  usePaintedBackground
+} from './app-shell/appearance/painted-background'
+import { useAppStore } from './store'
+import './app-shell/appearance/painted-background.css'
 
 // RA: retain browser prompts; Space and plugin replay hosts are removed.
 function App(): React.JSX.Element {
   const layout = useAppChromeLayout()
   const clearUnreadDockBadge = useUnreadDockBadge(false)
+  const paintedBackgroundEnabled = useAppStore(
+    (state) => Boolean(state.settings && state.settings.paintedBackground !== false)
+  )
+  const backgroundLayerRef = useRef<HTMLDivElement>(null)
+  const backdrop = usePaintedBackground(paintedBackgroundEnabled, backgroundLayerRef)
 
   useAppShellServices()
   // Load drafts before the startup chain so no failed step can skip them.
@@ -80,6 +91,7 @@ function App(): React.JSX.Element {
     <div
       ref={setAppRootNode}
       className="app-layout"
+      data-painted-background={backdrop ? '' : undefined}
       style={
         {
           '--collapsed-sidebar-header-width': `${layout.collapsedSidebarHeaderWidth}px`,
@@ -92,6 +104,7 @@ function App(): React.JSX.Element {
         } as React.CSSProperties
       }
     >
+      <div ref={backgroundLayerRef} className="painted-background" aria-hidden="true" />
       <TooltipProvider>
         <ConfirmationDialogProvider>
           <BrowserPagePrompts />
@@ -100,7 +113,9 @@ function App(): React.JSX.Element {
           <AddToChatPointMenuHost />
           <LinkRoutingPreferenceDialogProvider>
             <AppBackgroundServices />
-            <AppWorkspaceShell layout={layout} />
+            <PaintedBackdropContext.Provider value={backdrop}>
+              <AppWorkspaceShell layout={layout} />
+            </PaintedBackdropContext.Provider>
             <AppRootSurfaces />
           </LinkRoutingPreferenceDialogProvider>
         </ConfirmationDialogProvider>

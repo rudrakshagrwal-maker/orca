@@ -30,6 +30,7 @@ import { fitAndFocusPanes, fitPanes } from '../viewport/mounted-pane-fit'
 import { registerRuntimeTerminalTab } from '@/runtime/hosted-terminals/mounted-surfaces/mounted-terminal-tab-registry'
 import { normalizeTerminalLayoutSnapshot } from '../layout/terminal-layout-normalization'
 import { applyTerminalAppearance } from '../appearance/terminal-appearance'
+import { isPaintedTerminal } from '@/app-shell/appearance/painted-background'
 import { terminalLinkClickBehaviorFor } from '../links/gestures/terminal-link-click-behavior'
 import { createTerminalPanePtyDeps } from './terminal-pane-pty-deps'
 import type { DeferredSplitPaneHandoffHandle } from '../layout/split/deferred-split-pane-handoff'
@@ -289,7 +290,8 @@ export function prepareTerminalPaneMount(
         deps.paneTransportsRef.current,
         deps.effectiveMacOptionAsAltRef.current,
         deps.paneMode2031Ref.current,
-        deps.paneLastThemeModeRef.current
+        deps.paneLastThemeModeRef.current,
+        isPaintedTerminal(container)
       )
     },
     cancelResizeAll

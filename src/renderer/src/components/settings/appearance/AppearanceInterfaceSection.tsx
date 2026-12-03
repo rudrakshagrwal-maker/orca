@@ -20,6 +20,7 @@ import { DEFAULT_APP_FONT_FAMILY } from '../../../../../shared/constants'
 import {
   getCodeEditorThemeEntries,
   getLanguageEntries,
+  getPaintedBackgroundEntry,
   getThemeEntries,
   getTypographyEntries,
   getZoomEntries
@@ -98,6 +99,7 @@ export function AppearanceInterfaceSection({
   const systemTrayEntry = getSystemTrayEntries({ showSystemTray: true })[0]
   const themeEntry = getThemeEntries()[0]
   const themeLabel = t('auto.components.settings.AppearancePane.932ff1fbff', 'Theme')
+  const paintedBackgroundEntry = getPaintedBackgroundEntry(t)
   const typographyEntry = getTypographyEntries()[0]
   const zoomEntry = getZoomEntries()[0]
   const reduceVisualEffectsEntry = getReduceVisualEffectsEntries()[0]
@@ -147,6 +149,22 @@ export function AppearanceInterfaceSection({
           }
         />
       </SearchableSetting>
+
+      {window.api?.paintedBackground ? (
+        <SearchableSetting
+          title={paintedBackgroundEntry.title}
+          keywords={paintedBackgroundEntry.keywords ?? []}
+          forceVisible={forceVisiblePrimary}
+        >
+          <SettingsSwitchRow
+            label={paintedBackgroundEntry.title}
+            checked={settings.paintedBackground !== false}
+            onChange={() =>
+              updateSettings({ paintedBackground: settings.paintedBackground === false })
+            }
+          />
+        </SearchableSetting>
+      ) : null}
 
       {themeSlots.map((slot) => (
         <SearchableSetting

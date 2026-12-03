@@ -63,6 +63,10 @@ import type { FolderWorkspacesApi, SparsePresetsApi, WorktreeApi } from './api/w
 type Merged<T> = { [K in keyof T]: T[K] }
 
 export type PreloadApi = {
+  paintedBackground?: {
+    list: () => Promise<string[]>
+    read: (name: string) => Promise<string | null>
+  }
   raTasks?: RaTasksApi
   raRoutines?: RaRoutinesApi
   app: AppApi

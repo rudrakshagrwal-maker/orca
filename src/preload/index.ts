@@ -155,6 +155,10 @@ const api = {
 
   aiVault: aiVaultApi,
   raTasks: raTasksApi,
+  paintedBackground: {
+    list: () => ipcRenderer.invoke('paintedBackground:list'),
+    read: (name: string) => ipcRenderer.invoke('paintedBackground:read', name)
+  },
   raRoutines: raRoutinesApi,
   nativeChat: nativeChatApi,
   runtime: runtimeApi,

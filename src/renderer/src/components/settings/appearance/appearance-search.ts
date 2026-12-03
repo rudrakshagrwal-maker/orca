@@ -51,6 +51,13 @@ export const getCodeEditorThemeEntries = createLocalizedCatalog((): SettingsSear
   }
 ])
 
+export function getPaintedBackgroundEntry(t: Translate = translate): SettingsSearchEntry {
+  return {
+    title: t('settings.appearance.paintedBackground', 'Painted background'),
+    keywords: ['wallpaper', 'glass']
+  }
+}
+
 export const getLanguageEntries = createLocalizedCatalog((): SettingsSearchEntry[] => [
   {
     title: translate('settings.appearance.language.title', 'Language'),
@@ -249,6 +256,7 @@ export function getAppearancePaneSearchEntries(
   return [
     ...getAppearanceSectionEntries(),
     ...getThemeEntries(),
+    ...(options.showDesktopThemeImports === false ? [] : [getPaintedBackgroundEntry()]),
     ...getCodeEditorThemeEntries(),
     ...(SHOW_UI_LANGUAGE_SETTING ? getLanguageEntries() : []),
     ...getTypographyEntries(),

@@ -1,4 +1,5 @@
 import type { WebglAddon } from '@xterm/addon-webgl'
+import { isPaintedTerminal } from '@/app-shell/appearance/painted-background'
 import type { ManagedPaneInternal } from '../pane-manager-types'
 import { recordTerminalWebglDiagnostic } from '../../../../../shared/terminal/diagnostics/terminal-webgl-diagnostics'
 import { getLivePaneCensus } from '../pane-manager-registry'
@@ -106,9 +107,9 @@ export function clearTerminalWebglAttachBackoff(pane: ManagedPaneInternal): void
   pane.webglAttachFailedSinceRecovery = false
 }
 
-export function shouldUseTerminalWebgl(_pane: ManagedPaneInternal): boolean {
-  // RA: use WebGL on every device; per-pane creation/context failures alone allow DOM.
-  return true
+export function shouldUseTerminalWebgl(pane: ManagedPaneInternal): boolean {
+  // xterm WebGL #6116 paints opaque rectangles behind dim and italic text over alpha backgrounds.
+  return !isPaintedTerminal(pane.container)
 }
 
 function refreshTerminalAfterWebglAttach(pane: ManagedPaneInternal): void {
