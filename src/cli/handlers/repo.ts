@@ -1,9 +1,10 @@
-import { resolve } from 'node:path'
+import { readFile, stat } from 'node:fs/promises'
+import { basename, extname, resolve } from 'node:path'
 import type { RuntimeRepoList, RuntimeRepoSearchRefs } from '../../shared/runtime-types'
 import type { Repo } from '../../shared/repo-types'
 import { normalizeRepoBadgeColor } from '../../shared/repo-badge-color'
-import { sanitizeRepoIcon } from '../../shared/repo-icon'
-import { readRepoIconUpload } from '../../main/repository-icons/repo-icon-upload'
+import { MAX_REPO_ICON_UPLOAD_BYTES, sanitizeRepoIcon } from '../../shared/repo-icon'
+import { buildImageDataUri } from '../../shared/file-preview/image-data-uri'
 import type { CommandHandler } from '../dispatch'
 import { formatRepoList, formatRepoRefs, formatRepoShow, printResult } from '../format'
 import {
@@ -14,6 +15,22 @@ import {
 import { resolveRepoPathArgument } from '../repo-path-arguments'
 import { RuntimeClientError } from '../runtime/types'
 import { attachCliErrorData } from './worktree-setup-decision-recovery'
+
+const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
+
+// The CLI bundle cannot load main-process modules, so it reads the PNG itself.
+async function readPngIcon(filePath: string): Promise<{ dataUrl: string; fileName: string }> {
+  const fail = (message: string): never => {
+    throw new RuntimeClientError('invalid_argument', message)
+  }
+  if (extname(filePath).toLowerCase() !== '.png') fail('Project icon must be a PNG file.')
+  const size = (await stat(filePath).catch(() => fail('Could not read the project icon PNG.'))).size
+  if (size > MAX_REPO_ICON_UPLOAD_BYTES) fail('Project icon PNG is too large.')
+  const bytes = await readFile(filePath)
+  if (!bytes.subarray(0, 8).equals(PNG_SIGNATURE)) fail('Project icon must be a PNG file.')
+  const dataUrl = buildImageDataUri('image/png', bytes.toString('base64'))
+  return dataUrl ? { dataUrl, fileName: basename(filePath) } : fail('Project icon PNG is too large.')
+}
 
 const REPO_EMOJI_PATTERN = new RegExp('^(?:\\p{RGI_Emoji}|\\p{Extended_Pictographic})$', 'v')
 
@@ -104,12 +121,7 @@ export const REPO_HANDLERS: Record<string, CommandHandler> = {
         }
         return { repoIcon }
       }
-      const result = await readRepoIconUpload(resolve(cwd, value)).catch(() => {
-        throw new RuntimeClientError('invalid_argument', 'Could not read the project icon PNG.')
-      })
-      if ('error' in result) {
-        throw new RuntimeClientError('invalid_argument', result.error)
-      }
+      const result = await readPngIcon(resolve(cwd, value))
       return {
         repoIcon: { type: 'image', src: result.dataUrl, source: 'upload', label: result.fileName }
       }
