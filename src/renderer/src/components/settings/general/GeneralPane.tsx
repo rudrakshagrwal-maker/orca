@@ -4,9 +4,8 @@ import type { GlobalSettings } from '../../../../../shared/global-settings-types
 import { useAppStore } from '../../../store/index'
 import { CliSection } from '../cli/install/CliSection'
 import { GeneralWorkspaceSettingsSection } from './GeneralWorkspaceSettingsSection'
-import { getGeneralCliSearchEntries, getGeneralNavigationSearchEntries } from './general-search'
+import { getGeneralCliSearchEntries } from './general-search'
 import { getGeneralProjectRuntimeSearchEntries } from './project-runtime/general-project-runtime-search'
-import { RecentTabOrderControl } from '../appearance/RecentTabOrderControl'
 import { matchesSettingsSearch, type SettingsSearchEntry } from '../search/settings-search'
 import { SettingsNavigationRow } from '../form-controls/SettingsNavigationRow'
 import { useTranslate } from '@/i18n/use-translate'
@@ -34,13 +33,6 @@ export function shouldShowProjectRuntimeSection(
   entries: SettingsSearchEntry[]
 ): boolean {
   return Boolean(wslSupportedPlatform) && matchesSettingsSearch(searchQuery, entries)
-}
-
-export function getTabOrderControlSearchKeywords(
-  entries = getGeneralNavigationSearchEntries()
-): string[] {
-  const entry = entries[0]
-  return entry ? [entry.title, entry.description ?? '', ...(entry.keywords ?? [])] : []
 }
 
 const EMPTY_WSL_DISTROS: string[] = []
@@ -120,7 +112,6 @@ function GeneralRootSettings({
   wslDistros = EMPTY_WSL_DISTROS
 }: GeneralPaneProps & { query: string; showNavigation: boolean }): React.JSX.Element {
   const t = useTranslate()
-  const tabsEntries = getGeneralNavigationSearchEntries()
   const runtimeEntries = getGeneralProjectRuntimeSearchEntries()
   const showRuntime = shouldShowProjectRuntimeSection(wslSupportedPlatform, query, runtimeEntries)
   const worktreeDefaults = settings.worktreeVisibilityDefaults
@@ -136,16 +127,6 @@ function GeneralRootSettings({
     <>
       <GeneralWorkerSettings settings={settings} updateSettings={updateSettings} query={query} />{' '}
       {/* RA: no heavy feature subscriptions. */}
-      {matchesSettingsSearch(query, tabsEntries) ? (
-        <SettingsGroup title={t('settings.general.tabs.title', 'Tabs')}>
-          <RecentTabOrderControl
-            ctrlTabOrderMode={settings.ctrlTabOrderMode ?? 'mru'}
-            keywords={getTabOrderControlSearchKeywords(tabsEntries)}
-            updateSettings={updateSettings}
-          />
-          {/* RA: preview/editor tab controls are retired with the editor. */}
-        </SettingsGroup>
-      ) : null}
       {showNavigation || showRuntime ? (
         <SettingsGroup title={t('settings.general.workspaces.title', 'Workspaces')}>
           {showNavigation ? (

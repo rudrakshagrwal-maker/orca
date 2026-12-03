@@ -7,150 +7,38 @@ import { SearchableSetting } from '../section-layout/SearchableSetting'
 import { AppearanceAdvancedDisclosure } from './AppearanceAdvancedDisclosure'
 import { useAppStore } from '../../../store/index'
 import {
-  SettingsRow,
-  SettingsSegmentedControl,
   SettingsSubsectionHeader,
   SettingsSwitchRow
 } from '../form-controls/SettingsFormControls'
 
 import { getLayoutEntries, getFollowSymlinkedDirectoriesEntry } from './appearance-search'
-import {
-  getSidebarEntries,
-  getLeftSidebarAppearanceEntry,
-  getShowPinnedWorktreesInGroupsEntry,
-  getWorkspaceCardLayoutEntry
-} from './appearance-sidebar-search'
-
-import { LeftSidebarAppearanceSetting } from './LeftSidebarAppearanceSetting'
-
 import { useTranslate } from '@/i18n/use-translate'
 import { matchesSettingsSearch, normalizeSettingsSearchQuery } from '../search/settings-search'
 
 type AppearanceWindowSidebarSectionProps = {
   settings: GlobalSettings
   updateSettings: (updates: Partial<GlobalSettings>) => void
-  forceVisiblePrimary?: boolean
 }
 
 /** Window & Sidebar appearance section: sidebar/chrome appearance, status bar controls, and layout advanced settings. */
 export function AppearanceWindowSidebarSection({
   settings,
-  updateSettings,
-  forceVisiblePrimary = false
+  updateSettings
 }: AppearanceWindowSidebarSectionProps): React.JSX.Element {
   const t = useTranslate()
   const searchQuery = useAppStore((state) => state.settingsSearchQuery)
   const isSearching = normalizeSettingsSearchQuery(searchQuery).length > 0
 
-  const setWorktreeCardMode = useAppStore((state) => state.setWorktreeCardMode)
-
-  const leftSidebarAppearanceEntry = getLeftSidebarAppearanceEntry()
-  const sidebarEntries = getSidebarEntries()
-  const workspaceCardLayoutEntry = getWorkspaceCardLayoutEntry()
   const layoutEntries = getLayoutEntries()
   const followSymlinkEntry = getFollowSymlinkedDirectoriesEntry(t)
 
-  const sidebarAdvancedMatches = matchesSettingsSearch(searchQuery, [
-    workspaceCardLayoutEntry,
-    ...sidebarEntries
-  ])
-  const fileExplorerAdvancedMatches = matchesSettingsSearch(searchQuery, layoutEntries)
-
-  const showSidebarAdvanced = !isSearching || sidebarAdvancedMatches
-  const showFileExplorerAdvanced = !isSearching || fileExplorerAdvancedMatches
-  const showAdvanced = showSidebarAdvanced || showFileExplorerAdvanced
+  const showAdvanced = !isSearching || matchesSettingsSearch(searchQuery, layoutEntries)
 
   return (
     <div className="space-y-2">
-      <div className="divide-y divide-border/40">
-        <SearchableSetting
-          title={leftSidebarAppearanceEntry.title}
-          description={leftSidebarAppearanceEntry.description}
-          keywords={leftSidebarAppearanceEntry.keywords}
-          className="space-y-2"
-          forceVisible={forceVisiblePrimary}
-        >
-          <LeftSidebarAppearanceSetting settings={settings} updateSettings={updateSettings} />
-        </SearchableSetting>
-      </div>
-
       {showAdvanced ? (
         <AppearanceAdvancedDisclosure contentClassName="ml-4 pt-4">
           <div className="space-y-4">
-            {showSidebarAdvanced ? (
-              <div className="space-y-3">
-                <SettingsSubsectionHeader
-                  title={t('auto.components.settings.AppearancePane.dc29f3cc0d', 'Sidebar')}
-                />
-                <div className="ml-4 divide-y divide-border/40">
-                  <SearchableSetting
-                    title={workspaceCardLayoutEntry.title}
-                    description={workspaceCardLayoutEntry.description}
-                    keywords={workspaceCardLayoutEntry.keywords}
-                  >
-                    <SettingsRow
-                      label={workspaceCardLayoutEntry.title}
-                      description={workspaceCardLayoutEntry.description}
-                      control={
-                        <SettingsSegmentedControl
-                          value={settings.compactWorktreeCards ? 'compact' : 'detailed'}
-                          onChange={(value) =>
-                            setWorktreeCardMode(value === 'compact' ? 'Compact' : 'Default')
-                          }
-                          ariaLabel={workspaceCardLayoutEntry.title}
-                          options={[
-                            {
-                              value: 'detailed',
-                              label: t(
-                                'auto.components.sidebar.SidebarWorkspaceOptionsMenu.cc17bd443b',
-                                'Detailed'
-                              )
-                            },
-                            {
-                              value: 'compact',
-                              label: t(
-                                'auto.components.sidebar.SidebarWorkspaceOptionsMenu.25105b28cb',
-                                'Compact'
-                              )
-                            }
-                          ]}
-                        />
-                      }
-                    />
-                  </SearchableSetting>
-
-                  {/* RA: no Orca Mobile control without a relay. */}
-
-                  <SearchableSetting
-                    title={getShowPinnedWorktreesInGroupsEntry().title}
-                    description={getShowPinnedWorktreesInGroupsEntry().description}
-                    keywords={getShowPinnedWorktreesInGroupsEntry().keywords}
-                  >
-                    <SettingsSwitchRow
-                      label={t(
-                        'auto.components.settings.AppearancePane.showPinnedWorktreesInGroups.title',
-                        'Also show pinned worktrees in their original lists'
-                      )}
-                      // This opt-in duplicates pinned worktrees into natural groups while preserving Pinned.
-                      description={t(
-                        'auto.components.settings.AppearancePane.showPinnedWorktreesInGroups.description',
-                        'Pinned worktrees stay in Pinned and also appear in All, Project, Status, and PR.'
-                      )}
-                      checked={settings.showPinnedWorktreesInGroups === true}
-                      onChange={() =>
-                        updateSettings({
-                          showPinnedWorktreesInGroups: !(
-                            settings.showPinnedWorktreesInGroups === true
-                          )
-                        })
-                      }
-                    />
-                  </SearchableSetting>
-                </div>
-              </div>
-            ) : null}
-
-            {showFileExplorerAdvanced ? (
               <div className="space-y-3">
                 <SettingsSubsectionHeader
                   title={t('auto.components.settings.AppearancePane.8e374ce9a3', 'File explorer')}
@@ -198,7 +86,6 @@ export function AppearanceWindowSidebarSection({
                   </SearchableSetting>
                 </div>
               </div>
-            ) : null}
           </div>
         </AppearanceAdvancedDisclosure>
       ) : null}

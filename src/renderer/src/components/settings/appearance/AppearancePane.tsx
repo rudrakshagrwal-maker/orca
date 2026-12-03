@@ -19,16 +19,10 @@ import {
   getLayoutEntries,
   getStatusBarEntries,
   getThemeEntries,
-  getTitlebarEntries,
   getTypographyEntries,
   getZoomEntries
 } from './appearance-search'
 import { getMenuBarIconEntries, getSystemTrayEntries } from './appearance-system-presence-search'
-import {
-  getSidebarEntries,
-  getLeftSidebarAppearanceEntry,
-  getWorkspaceCardLayoutEntry
-} from './appearance-sidebar-search'
 import { getReduceVisualEffectsEntries } from './appearance-reduce-visual-effects-search'
 import { getTerminalAppearanceSearchEntries } from '../terminal/terminal-search'
 import { TerminalAppearanceSection } from '../terminal/appearance/TerminalAppearanceSection'
@@ -133,7 +127,6 @@ export function AppearancePane({
     ...getZoomEntries(),
     ...getTypographyEntries(),
     ...(SHOW_UI_LANGUAGE_SETTING ? getLanguageEntries() : []),
-    ...getTitlebarEntries(),
     ...getReduceVisualEffectsEntries(),
     ...getSystemTrayEntries({ showSystemTray: isDesktopWindows }),
     ...getMenuBarIconEntries({ showMenuBarIcon: isDesktopMac })
@@ -150,10 +143,7 @@ export function AppearancePane({
       description: windowSidebarSummary
     },
     ...getStatusBarEntries(),
-    ...getSidebarEntries(),
-    ...getLayoutEntries(),
-    getLeftSidebarAppearanceEntry(),
-    getWorkspaceCardLayoutEntry()
+    ...getLayoutEntries()
   ]
 
   const interfaceMatches = matchesSettingsSearch(searchQuery, interfaceSearchEntries)
@@ -161,10 +151,6 @@ export function AppearancePane({
   const windowMatches = matchesSettingsSearch(searchQuery, windowSearchEntries)
   const interfaceLabelMatches = matchesSettingsSearch(searchQuery, { title: interfaceTitle })
   const terminalLabelMatches = matchesSettingsSearch(searchQuery, { title: terminalTitle })
-  const windowLabelMatches = matchesSettingsSearch(searchQuery, {
-    title: windowSidebarTitle,
-    description: windowSidebarSummary
-  })
   const appIconMatches = matchesSettingsSearch(searchQuery, getAppIconEntries())
 
   // Search reveals matching sections, including advanced controls, without replacing saved disclosure state.
@@ -258,7 +244,6 @@ export function AppearancePane({
           <AppearanceWindowSidebarSection
             settings={settings}
             updateSettings={updateSettings}
-            forceVisiblePrimary={windowLabelMatches}
           />
         </AppearanceSection>
       ) : null}

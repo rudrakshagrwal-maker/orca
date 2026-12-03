@@ -11,13 +11,19 @@ $definition = $ast.Find({ param($node)
 }, $true)
 . ([scriptblock]::Create($definition.Extent.Text))
 
-$releaseTag = $ast.EndBlock.Statements | Where-Object {
+$heapArgument = $ast.EndBlock.Statements | Where-Object {
     $_ -is [System.Management.Automation.Language.AssignmentStatementAst] -and
-        $_.Left.Extent.Text -eq '$releaseTag'
+    $_.Left.Extent.Text -eq '$orcaHeapArgument'
 }
-$releaseDownload = $ast.EndBlock.Statements | Where-Object {
-    $_.Extent.Text.StartsWith('gh release download ')
-}
+. ([scriptblock]::Create($heapArgument.Extent.Text))
+$releaseTag = $ast.Find({ param($node)
+    $node -is [System.Management.Automation.Language.AssignmentStatementAst] -and
+    $node.Left.Extent.Text -eq '$releaseTag'
+}, $true)
+$releaseDownload = $ast.Find({ param($node)
+    $node -is [System.Management.Automation.Language.CommandAst] -and
+    $node.Extent.Text.StartsWith('gh release download ')
+}, $true)
 if (-not $ast.ParamBlock -or -not $releaseTag -or -not $releaseDownload) {
     throw 'Installer release command or parameters are missing.'
 }
@@ -54,8 +60,17 @@ function Assert-Target($Path, $Expected) {
 }
 try {
     $plain = Join-Path $testRoot 'plain'
+    $legacyShortcut = Join-Path $plain 'Orca RA\Orca.lnk'
+    New-Item -ItemType Directory -Path (Split-Path -Parent $legacyShortcut) -Force | Out-Null
+    $shortcut = $shell.CreateShortcut($legacyShortcut)
+    $shortcut.TargetPath = $forkPath
+    $shortcut.Save()
     Set-OrcaInstallShortcut -Shell $shell -Folder $plain -AppPath $forkPath
     Assert-Target (Join-Path $plain 'Orca.lnk') $forkPath
+    if (Test-Path -LiteralPath $legacyShortcut) { throw 'Legacy fork shortcut was left behind' }
+    if ($shell.CreateShortcut((Join-Path $plain 'Orca.lnk')).Arguments -ne '--js-flags=--max-old-space-size=768') {
+        throw 'Orca shortcut dropped the heap cap'
+    }
     Set-OrcaInstallShortcut -Shell $shell -Folder $plain -AppPath $forkPath
     if (Test-Path -LiteralPath (Join-Path $plain 'Orca-RA')) { throw 'Fork-only installs must keep plain shortcuts' }
 

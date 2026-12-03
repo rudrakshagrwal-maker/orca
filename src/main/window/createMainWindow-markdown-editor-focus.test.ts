@@ -327,8 +327,8 @@ describe('createMainWindow', () => {
       } as never
     )
 
-    expect(newWorkspacePreventDefault).toHaveBeenCalledTimes(1)
-    expect(webContents.send).toHaveBeenCalledWith('ui:openNewWorkspace')
+    expect(newWorkspacePreventDefault).not.toHaveBeenCalled()
+    expect(webContents.send).not.toHaveBeenCalledWith('ui:openNewWorkspace')
   })
 
   it('retires the edit menu with its document but not on same-document navigation', () => {

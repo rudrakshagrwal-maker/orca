@@ -38,7 +38,7 @@ export function ShortcutTerminalPolicyControl({
         )}
         description={t(
           'settings.shortcuts.terminalControlKeys',
-          'Ctrl+B, Ctrl+T, Ctrl+O and Ctrl+R always go to the terminal. Use Ctrl+Shift with those letters for Orca; other shortcuts follow this policy.'
+          'Ctrl+B, Ctrl+O and Ctrl+R go to the terminal. Ctrl+T opens a terminal tab. Other shortcuts follow this policy.'
         )}
         control={
           <Select

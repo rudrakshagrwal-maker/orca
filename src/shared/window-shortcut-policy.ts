@@ -37,10 +37,8 @@ export type WindowShortcutAction =
   | { type: 'toggleRightSidebar' }
   | { type: 'openQuickOpen' }
   | { type: 'toggleQuickCommandsMenu' }
-  | { type: 'openNewWorkspace' }
   | { type: 'deleteCurrentWorkspace' }
   | { type: 'openWorkspaceBoard' }
-  | { type: 'openTasks' }
   | { type: 'toggleAgentDashboard' }
   | { type: 'switchRecentTab' }
   | { type: 'jumpToWorktreeIndex'; index: number }
@@ -212,11 +210,6 @@ export function resolveWindowShortcutAction(
     return { type: 'openQuickOpen' }
   }
 
-  // Route workspace-create through main so contentEditable/browser guests cannot bypass it. Keep Shift for the former Create-from chord.
-  if (keybindingMatchesAction('workspace.create', input, platform, keybindings, options)) {
-    return { type: 'openNewWorkspace' }
-  }
-
   if (keybindingMatchesAction('workspace.delete', input, platform, keybindings, options)) {
     return { type: 'deleteCurrentWorkspace' }
   }
@@ -227,10 +220,6 @@ export function resolveWindowShortcutAction(
 
   if (keybindingMatchesAction('voice.dictation', input, platform, keybindings, options)) {
     return { type: 'dictationKeyDown' }
-  }
-
-  if (keybindingMatchesAction('view.tasks', input, platform, keybindings, options)) {
-    return { type: 'openTasks' }
   }
 
   if (keybindingMatchesAction('dashboard.toggle', input, platform, keybindings, options)) {
@@ -296,14 +285,10 @@ export function getWindowShortcutActionId(action: WindowShortcutAction): Keybind
       return 'worktree.quickOpen'
     case 'toggleQuickCommandsMenu':
       return 'tab.openQuickCommandsMenu'
-    case 'openNewWorkspace':
-      return 'workspace.create'
     case 'deleteCurrentWorkspace':
       return 'workspace.delete'
     case 'openWorkspaceBoard':
       return 'workspace.openBoard'
-    case 'openTasks':
-      return 'view.tasks'
     case 'toggleAgentDashboard':
       return 'dashboard.toggle'
     case 'switchRecentTab':

@@ -54,6 +54,7 @@ export const KEYBINDING_DEFINITION_CORE_2: readonly KeybindingDefinition[] = [
     title: 'New terminal tab',
     group: 'Tabs',
     scope: 'tabs',
+    allowInTerminal: true,
     searchKeywords: ['shortcut', 'tab', 'terminal', 'new'],
     defaultBindings: platformBindings(['Mod+T'])
   },

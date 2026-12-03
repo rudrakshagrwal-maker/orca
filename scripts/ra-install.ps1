@@ -3,6 +3,7 @@ param([switch]$Rollback)
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
+$orcaHeapArgument = '--js-flags=--max-old-space-size=768'
 
 # RA: use the plain shortcut only while it cannot replace another Orca installation.
 function Set-OrcaInstallShortcut {
@@ -29,6 +30,7 @@ function Set-OrcaInstallShortcut {
     New-Item -ItemType Directory -Path (Split-Path -Parent $shortcutPath) -Force | Out-Null
     $shortcut = $Shell.CreateShortcut($shortcutPath)
     $shortcut.TargetPath = $AppPath
+    $shortcut.Arguments = $orcaHeapArgument
     $shortcut.WorkingDirectory = Split-Path -Parent $AppPath
     # RA: a fixed .ico outside the install folder; an exe icon goes blank in the shell cache after each install.
     $icon = Join-Path $env:LOCALAPPDATA 'orca-ra-builds\orca.ico'
@@ -36,6 +38,14 @@ function Set-OrcaInstallShortcut {
     $shortcut.Save()
     if (-not (Test-Path -LiteralPath $shortcutPath -PathType Leaf)) {
         throw "Could not create shortcut $shortcutPath."
+    }
+    foreach ($name in @('Orca.lnk', 'Orca RA\Orca.lnk', 'Orca-RA\Orca.lnk')) {
+        $candidate = Join-Path $Folder $name
+        if ($candidate -ne $shortcutPath -and
+            (Test-Path -LiteralPath $candidate -PathType Leaf) -and
+            $Shell.CreateShortcut($candidate).TargetPath -eq $AppPath) {
+            Remove-Item -LiteralPath $candidate
+        }
     }
 }
 
@@ -46,30 +56,47 @@ if (-not (Get-Command gh -ErrorAction SilentlyContinue)) {
     throw 'GitHub CLI (gh) must be installed and authenticated.'
 }
 
-$tempDir = Join-Path ([System.IO.Path]::GetTempPath()) ('orca-ra-' + [guid]::NewGuid().ToString('N'))
+$tempParent = [IO.Path]::GetFullPath([IO.Path]::GetTempPath()).TrimEnd('\') + '\'
+$tempDir = [IO.Path]::GetFullPath((Join-Path $tempParent ('orca-ra-' + [guid]::NewGuid().ToString('N'))))
+if (-not $tempDir.StartsWith($tempParent, [StringComparison]::OrdinalIgnoreCase)) {
+    throw "Installer staging directory is outside the Windows temp folder."
+}
 New-Item -ItemType Directory -Path $tempDir | Out-Null
-# RA: Download only this fork's versioned installer.
-$releaseTag = if ($Rollback) { 'ra-prev' } else { 'ra-latest' }
-gh release download $releaseTag -R rudrakshagrwal-maker/orca -p 'Orca-RA-Setup-*.exe' -D $tempDir --clobber
-if ($LASTEXITCODE -ne 0) {
-    throw "Installer download from '$releaseTag' failed with exit code $LASTEXITCODE."
-}
-$installers = @(Get-ChildItem -LiteralPath $tempDir -Filter 'Orca-RA-Setup-*.exe' -File)
-if ($installers.Count -ne 1 -or $installers[0].Length -eq 0) {
-    throw 'Expected one non-empty Orca installer in the release.'
-}
-
-# RA: Stop only this fork and install beside official Orca.
 $installDir = Join-Path $env:LOCALAPPDATA 'Programs\Orca-RA'
 $appPath = Join-Path $installDir 'Orca.exe'
-Get-Process -Name Orca -ErrorAction SilentlyContinue |
-    Where-Object { $_.Path -eq $appPath } |
-    Stop-Process -Force -ErrorAction Stop
-$installer = Start-Process -FilePath $installers[0].FullName -ArgumentList "/S /currentuser /D=$installDir" -WindowStyle Hidden -Wait -PassThru
-if ($installer.ExitCode -ne 0) {
-    throw "Orca installer failed with exit code $($installer.ExitCode)."
+try {
+    # RA: Download only this fork's versioned installer.
+    $releaseTag = if ($Rollback) { 'ra-prev' } else { 'ra-latest' }
+    gh release download $releaseTag -R rudrakshagrwal-maker/orca -p 'Orca-RA-Setup-*.exe' -D $tempDir --clobber
+    if ($LASTEXITCODE -ne 0) {
+        throw "Installer download from '$releaseTag' failed with exit code $LASTEXITCODE."
+    }
+    $installers = @(Get-ChildItem -LiteralPath $tempDir -Filter 'Orca-RA-Setup-*.exe' -File)
+    if ($installers.Count -ne 1 -or $installers[0].Length -eq 0) {
+        throw 'Expected one non-empty Orca installer in the release.'
+    }
+
+    $orcaProcesses = @(Get-Process -Name Orca -ErrorAction SilentlyContinue |
+        Where-Object { $_.Path -eq $appPath })
+    # Let Electron flush while its renderer is still alive.
+    foreach ($process in $orcaProcesses) {
+        if (-not $process.HasExited -and $process.MainWindowHandle -ne 0 -and $process.CloseMainWindow()) {
+            [void]$process.WaitForExit(5000)
+        }
+    }
+    foreach ($process in $orcaProcesses) {
+        if (-not $process.HasExited) {
+            Stop-Process -InputObject $process -Force -ErrorAction Stop
+        }
+    }
+    $installer = Start-Process -FilePath $installers[0].FullName -ArgumentList "/S /currentuser /D=$installDir" -WindowStyle Hidden -Wait -PassThru
+    if ($installer.ExitCode -ne 0) {
+        throw "Orca installer failed with exit code $($installer.ExitCode)."
+    }
+} finally {
+    # The directory was created exclusively by this invocation.
+    Remove-Item -LiteralPath $tempDir -Recurse -Force
 }
-$appPath = Join-Path $installDir 'Orca.exe'
 if (-not (Test-Path -LiteralPath $appPath -PathType Leaf)) {
     throw "Orca executable was not installed at $appPath."
 }
@@ -104,4 +131,4 @@ foreach ($folder in $shortcutFolders) {
 
 Write-Host "Orca installed at $appPath"
 # RA: reopen Orca after the silent install so agents reattach without a manual start.
-Start-Process -FilePath $appPath
+Start-Process -FilePath $appPath -ArgumentList $orcaHeapArgument

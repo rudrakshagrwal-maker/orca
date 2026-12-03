@@ -1,12 +1,7 @@
 import { useAppStore } from '@/store/index'
-import {
-  getClaudeSubagentNavigationTitle,
-  getClaudeSubagentNavigationDescription
-} from './behavior/claude-subagent-navigation-copy'
 import type { GlobalSettings } from '../../../../../shared/global-settings-types'
 import { translateLocalExecutionHostLabel } from '../../sidebar/execution-host-label'
 import { AgentAwakeSetting } from './behavior/AgentAwakeSetting'
-import { AgentCacheTimerSection } from './behavior/AgentCacheTimerSection'
 import { AgentRuntimeSetting } from './runtime/AgentRuntimeSetting'
 import { CodexTerminalServerIsolationSetting } from './runtime/CodexTerminalServerIsolationSetting'
 import { CodexHistorySharingSetting } from './behavior/CodexHistorySharingSetting'
@@ -53,7 +48,6 @@ export function AgentsPane({
   wslDistros,
   wslCapabilitiesLoading
 }: AgentsPaneProps): React.JSX.Element {
-  const t = useTranslate()
   return (
     <div className="space-y-8">
       <AgentLaunchSettingsSection
@@ -82,17 +76,6 @@ export function AgentsPane({
           wslCapabilitiesLoading={wslCapabilitiesLoading}
         />
         <AgentStatusHooksSetting settings={settings} updateSettings={updateSettings} />
-        <SettingsSwitchRow
-          label={getClaudeSubagentNavigationTitle(t)}
-          description={getClaudeSubagentNavigationDescription(t)}
-          checked={settings.claudeSubagentNavigationEnabled !== false}
-          onChange={() =>
-            updateSettings({
-              claudeSubagentNavigationEnabled: settings.claudeSubagentNavigationEnabled === false
-            })
-          }
-          ariaLabel={getClaudeSubagentNavigationTitle(t)}
-        />
         {!isPairedWebClientWindow() ? (
           <>
             <AgentWorkspaceTrustSetting settings={settings} updateSettings={updateSettings} />
@@ -107,7 +90,6 @@ export function AgentsPane({
           <AgentAwakeSetting settings={settings} updateSettings={updateSettings} />
         ) : null}
       </SettingsGroup>
-      <AgentCacheTimerSection settings={settings} updateSettings={updateSettings} />
     </div>
   )
 }

@@ -9,6 +9,16 @@ import {
 import type { KeybindingOverrides } from './keybindings'
 
 describe('resolveWindowShortcutAction', () => {
+  it('leaves a custom Tasks binding for the renderer drawer', () => {
+    expect(
+      resolveWindowShortcutAction(
+        { code: 'KeyY', key: 'y', meta: false, control: true, alt: false, shift: true },
+        'win32',
+        { 'view.tasks': ['Mod+Shift+Y'] }
+      )
+    ).toBeNull()
+  })
+
   it('keeps ctrl/cmd+r and unrelated readline control chords out of the allowlist', () => {
     const macCases: WindowShortcutInput[] = [
       { code: 'KeyR', key: 'r', meta: true, control: false, alt: false, shift: false },
@@ -363,10 +373,6 @@ describe('resolveWindowShortcutAction', () => {
       ],
       [{ code: 'KeyR', key: 'p', meta: true, alt: false, shift: false }, { type: 'openQuickOpen' }],
       [
-        { code: 'KeyL', key: 'n', meta: true, alt: false, shift: false },
-        { type: 'openNewWorkspace' }
-      ],
-      [
         { code: 'KeyV', key: 'k', meta: true, alt: false, shift: false },
         { type: 'toggleWorktreePalette' }
       ]
@@ -388,10 +394,6 @@ describe('resolveWindowShortcutAction', () => {
       [
         { code: 'KeyB', key: '', meta: true, alt: false, shift: false },
         { type: 'toggleLeftSidebar' }
-      ],
-      [
-        { code: 'KeyN', key: 'Dead', meta: true, alt: false, shift: false },
-        { type: 'openNewWorkspace' }
       ],
       [{ code: 'KeyP', meta: true, alt: false, shift: false }, { type: 'openQuickOpen' }]
     ]

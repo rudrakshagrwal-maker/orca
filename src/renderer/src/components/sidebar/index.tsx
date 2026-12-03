@@ -3,6 +3,13 @@ import { useAppStore } from '@/store/index'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { useSidebarResize } from '@/hooks/useSidebarResize'
 import { RaProjectCards } from './RaProjectCards'
+import { resolveRaProjectWorkspace } from './ra-project-rows'
+import { keybindingMatchesAction } from '../../../../shared/keybindings'
+import { getShortcutPlatform } from '@/lib/keyboard/shortcut-platform'
+import { addAppKeyListener, removeAppKeyListener } from '@/lib/keyboard/app-keyboard-router'
+import { textFieldClaimsActionKey } from '@/lib/keyboard/text-field-shortcut-policy'
+import { hasVisibleOverlay } from '@/lib/overlay-interaction/visible-overlay'
+import { activateAndRevealWorkspace } from '@/lib/workspace/activation/worktree-activation'
 import './ra-sidebar.css'
 
 import { setSidebarLiveWidth } from './sidebar-live-width'
@@ -62,6 +69,29 @@ function Sidebar(): React.JSX.Element {
   const leftSidebarStyle = useMemo(() => resolveLeftSidebarStyleVariables(settings), [settings])
   const { dropOwnerRef, dropHandlers, affordance } = useSidebarProjectDrop()
 
+  useEffect(() => {
+    const navigate = (event: KeyboardEvent): void => {
+      const state = useAppStore.getState()
+      if (event.defaultPrevented || event.isComposing || state.activeView !== 'terminal' ||
+        state.activeModal !== 'none' || hasVisibleOverlay()) return
+      const platform = getShortcutPlatform()
+      const direction = keybindingMatchesAction('worktree.navigateUp', event, platform, state.keybindings)
+        ? 'up'
+        : keybindingMatchesAction('worktree.navigateDown', event, platform, state.keybindings)
+          ? 'down' : null
+      if (!direction) return
+      const action = direction === 'up' ? 'worktree.navigateUp' : 'worktree.navigateDown'
+      if (textFieldClaimsActionKey(event, action)) return
+      const target = resolveRaProjectWorkspace(state, direction)
+      if (!target) return
+      event.preventDefault()
+      event.stopPropagation()
+      if (!event.repeat) activateAndRevealWorkspace(target, { navigationIntent: 'user-open' })
+    }
+    addAppKeyListener('keydown', navigate)
+    return () => removeAppKeyListener('keydown', navigate)
+  }, [])
+
   const repoCount = repos.length
   const previousRepoCountRef = React.useRef(repoCount)
   useEffect(() => {
@@ -77,6 +107,7 @@ function Sidebar(): React.JSX.Element {
   const [contentMounted, setContentMounted] = useState(sidebarOpen)
   useEffect(() => {
     if (sidebarOpen) setContentMounted(true)
+    else if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) setContentMounted(false)
   }, [sidebarOpen])
   const { containerRef, onResizeStart, isResizing } = useSidebarResize<HTMLDivElement>({
     isOpen: sidebarOpen,

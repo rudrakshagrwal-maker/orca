@@ -14,6 +14,13 @@ const {
 } = require('../../../packaged-runtime-node-modules.cjs')
 
 describe('packaged runtime resources', () => {
+  it('packages the Windows agent hook at the runtime lookup path', () => {
+    expect(electronBuilderConfig.win.extraResources).toContainEqual({
+      from: 'native/windows-agent-hook/.build/orca-agent-hook.exe',
+      to: 'bin/orca-agent-hook.exe'
+    })
+  })
+
   it('verifies literal dynamic imports from the packaged main bundle', async () => {
     const resourcesDir = await mkdtemp(join(tmpdir(), 'orca-runtime-dynamic-imports-'))
     try {

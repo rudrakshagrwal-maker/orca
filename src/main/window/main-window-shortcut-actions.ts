@@ -39,17 +39,11 @@ export function sendResolvedWindowShortcutAction(
     case 'toggleQuickCommandsMenu':
       mainWindow.webContents.send('ui:toggleQuickCommandsMenu')
       return
-    case 'openNewWorkspace':
-      mainWindow.webContents.send('ui:openNewWorkspace')
-      return
     case 'deleteCurrentWorkspace':
       mainWindow.webContents.send('ui:deleteCurrentWorkspace')
       return
     case 'openWorkspaceBoard':
       mainWindow.webContents.send('ui:openWorkspaceBoard')
-      return
-    case 'openTasks':
-      mainWindow.webContents.send('ui:openTasks')
       return
     case 'toggleAgentDashboard':
       mainWindow.webContents.send('ui:toggleAgentDashboard')

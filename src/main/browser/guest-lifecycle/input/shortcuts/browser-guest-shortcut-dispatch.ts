@@ -51,6 +51,11 @@ export function forwardGuestShortcutInput(
   } = ctx
   const page = ctx.browserPage !== false
   const keybindings = getKeybindings?.()
+  const matchesRendererShortcut = (): boolean =>
+    keybindingMatchesAction('view.tasks', input, process.platform, keybindings) ||
+    keybindingMatchesAction('worktree.navigateUp', input, process.platform, keybindings) ||
+    keybindingMatchesAction('worktree.navigateDown', input, process.platform, keybindings) ||
+    matchesGuestTabShortcut(input, process.platform, keybindings, isMobileEmulatorEnabled?.() ?? true)
   // An IME composition keeps the key, as in the main window.
   const forwardsDictation =
     action?.type === 'dictationKeyDown' &&
@@ -71,12 +76,7 @@ export function forwardGuestShortcutInput(
       forwardsDictation ||
       action?.type === 'deleteCurrentWorkspace' ||
       // Why: Orca claims a held tab chord on every repeat but acts once, so repeats never reach the page.
-      matchesGuestTabShortcut(
-        input,
-        process.platform,
-        keybindings,
-        isMobileEmulatorEnabled?.() ?? true
-      )
+      matchesRendererShortcut()
     ) {
       event.preventDefault()
       return true
@@ -186,14 +186,10 @@ export function forwardGuestShortcutInput(
     renderer.send('ui:openQuickOpen')
   } else if (action?.type === 'toggleQuickCommandsMenu') {
     renderer.send('ui:toggleQuickCommandsMenu')
-  } else if (action?.type === 'openNewWorkspace') {
-    renderer.send('ui:openNewWorkspace')
   } else if (action?.type === 'deleteCurrentWorkspace') {
     renderer.send('ui:deleteCurrentWorkspace')
   } else if (action?.type === 'openWorkspaceBoard') {
     renderer.send('ui:openWorkspaceBoard')
-  } else if (action?.type === 'openTasks') {
-    renderer.send('ui:openTasks')
   } else if (action?.type === 'toggleAgentDashboard') {
     renderer.send('ui:toggleAgentDashboard')
   } else if (action?.type === 'openSettings') {
@@ -217,15 +213,8 @@ export function forwardGuestShortcutInput(
       return false
     }
     renderer.send('ui:dictationKeyDown')
-  } else if (
-    matchesGuestTabShortcut(
-      input,
-      process.platform,
-      keybindings,
-      isMobileEmulatorEnabled?.() ?? true
-    )
-  ) {
-    // Why: replay into the renderer's own tab-shortcut handler so a page answers tab chords exactly as the rest of Orca does.
+  } else if (matchesRendererShortcut()) {
+    // Replay through the same app shortcut owners as a key pressed in Orca's UI.
     const { key, code, alt, meta, control, shift, doubleTapModifier } = input
     const shortcut: BrowserPageTabShortcut = {
       key,

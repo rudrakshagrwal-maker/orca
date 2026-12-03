@@ -30,18 +30,18 @@ export function useTerminalCreateActions(controller: TerminalColdActivationContr
     setActiveTabType
   } = controller
   const handleNewTab = useCallback(
-    (shellOverride?: string) => {
-      if (!activeWorktreeId) {
+    (shellOverride?: string, worktreeId = activeWorktreeId) => {
+      if (!worktreeId) {
         return
       }
       const targetGroupId =
-        useAppStore.getState().activeGroupIdByWorktree[activeWorktreeId] ??
-        useAppStore.getState().groupsByWorktree[activeWorktreeId]?.[0]?.id
-      const runtimeEnvironmentId = getActiveWorktreeRuntimeEnvironmentId(activeWorktreeId)
+        useAppStore.getState().activeGroupIdByWorktree[worktreeId] ??
+        useAppStore.getState().groupsByWorktree[worktreeId]?.[0]?.id
+      const runtimeEnvironmentId = getActiveWorktreeRuntimeEnvironmentId(worktreeId)
       if (isWebRuntimeSessionActive(runtimeEnvironmentId)) {
         void createWebRuntimeSessionTerminal(
           {
-            worktreeId: activeWorktreeId,
+            worktreeId,
             environmentId: runtimeEnvironmentId,
             targetGroupId,
             shell: shellOverride,
@@ -56,9 +56,9 @@ export function useTerminalCreateActions(controller: TerminalColdActivationContr
         return
       }
       const tabId = createBrowserUuid()
-      createTab(activeWorktreeId, undefined, shellOverride, { id: tabId })
-      setActiveTabType('terminal', activeWorktreeId)
-      persistAgentLaunchTabOrder(activeWorktreeId, tabId)
+      createTab(worktreeId, undefined, shellOverride, { id: tabId })
+      setActiveTabType('terminal', worktreeId)
+      persistAgentLaunchTabOrder(worktreeId, tabId)
       focusTerminalTabSurface(tabId)
     },
     [activeWorktreeId, createTab, openNewTerminalTabInActiveWorkspace, setActiveTabType]

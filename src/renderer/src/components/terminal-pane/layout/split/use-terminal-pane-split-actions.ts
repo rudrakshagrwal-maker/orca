@@ -9,6 +9,7 @@ import {
 } from '@/constants/terminal'
 import { splitTerminalPaneWithInheritedCwd } from './terminal-pane-split-with-inherited-cwd'
 import { useAppStore } from '@/store/index'
+import { takePendingTerminalPaneSplit } from '@/components/tab-bar/request-active-terminal-pane-split'
 
 type UseTerminalPaneSplitActionsDeps = {
   managerRef: React.RefObject<PaneManager | null>
@@ -66,15 +67,21 @@ export function useTerminalPaneSplitActions({
   const onSplitDown = (): void => splitWithInheritedCwd('horizontal')
 
   useEffect(() => {
+    const splitRequestedPane = (detail?: RequestActiveTerminalPaneSplitDetail): void => {
+      contextPaneIdRef.current = null
+      splitWithInheritedCwd(detail?.direction ?? 'vertical', getRequestedSplitTelemetrySource())
+    }
     const onRequestSplit = (event: Event): void => {
       const detail = (event as CustomEvent<RequestActiveTerminalPaneSplitDetail>).detail
       if (detail?.tabId && detail.tabId !== tabId) {
         return
       }
-      contextPaneIdRef.current = null
-      splitWithInheritedCwd(detail?.direction ?? 'vertical', getRequestedSplitTelemetrySource())
+      if (detail?.tabId) takePendingTerminalPaneSplit(tabId)
+      splitRequestedPane(detail)
     }
     window.addEventListener(REQUEST_ACTIVE_TERMINAL_PANE_SPLIT_EVENT, onRequestSplit)
+    const pending = takePendingTerminalPaneSplit(tabId)
+    if (pending) splitRequestedPane(pending)
     return () =>
       window.removeEventListener(REQUEST_ACTIVE_TERMINAL_PANE_SPLIT_EVENT, onRequestSplit)
     // Re-register the tour action so splitWithInheritedCwd uses the current pane and fallback cwd.

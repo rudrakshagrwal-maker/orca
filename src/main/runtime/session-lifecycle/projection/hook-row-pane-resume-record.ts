@@ -16,6 +16,10 @@ export function isPaneLocalHookRow(row: AgentStatusIpcPayload, worktreeId: strin
   )
 }
 
+export function hookRowResumeObservedAt(row: AgentStatusIpcPayload): number {
+  return row.evidenceObservedAt ?? row.receivedAt
+}
+
 /**
  * The resume record a pane's own hook rows imply after a restart. The execution host's hook
  * store can name a conversation newer than the layout's saved record.
@@ -30,14 +34,20 @@ export function hookRowPaneResumeRecord(args: {
     .filter((candidate) => candidate.providerSession && isPaneLocalHookRow(candidate, worktreeId))
     .reduce<AgentStatusIpcPayload | null>(
       (latest, candidate) =>
-        !latest || candidate.receivedAt > latest.receivedAt ? candidate : latest,
+        !latest || hookRowResumeObservedAt(candidate) > hookRowResumeObservedAt(latest)
+          ? candidate
+          : latest,
       null
     )
   if (!row || !tab) {
     return null
   }
   // An exited agent leaves only its resume identity, which is what a restore resumes.
-  const status = resumeStatusFromHookRow({ ...row, providerSessionOnly: false }, undefined)
+  const observedAt = hookRowResumeObservedAt(row)
+  const status = resumeStatusFromHookRow(
+    { ...row, receivedAt: observedAt, providerSessionOnly: false },
+    undefined
+  )
   if (!status?.providerSession) {
     return null
   }

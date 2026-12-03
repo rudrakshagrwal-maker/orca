@@ -1,7 +1,11 @@
 // Share recorded-session ownership checks and in-flight claims between pane reopen and targeted resume.
 
 import { findPaneSleepingRecord } from './pane-sleeping-record'
-import { hookRowPaneResumeRecord, isPaneLocalHookRow } from './hook-row-pane-resume-record'
+import {
+  hookRowPaneResumeRecord,
+  hookRowResumeObservedAt,
+  isPaneLocalHookRow
+} from './hook-row-pane-resume-record'
 import { makePaneKey } from '../../../../shared/workspace-layout/stable-pane-id'
 import { OrcaRuntimeWithApplyMobileSessionTabNavigation } from './apply-mobile-session-tab-navigation'
 import type { RuntimeMobileSessionTerminalTab } from '../../../../shared/runtime-mobile-session-tab-contracts'
@@ -80,7 +84,7 @@ export abstract class OrcaRuntimeWithAgentSessionResumeOwnership extends OrcaRun
       return undefined
     }
     const hookRecord =
-      !stored || (stored.agent === 'claude' && !stored.connectionId)
+      !stored?.connectionId
         ? hookRowPaneResumeRecord({
             rows: this.getAgentProviderSessionRowsForPaneFn?.(paneKey) ?? [],
             worktreeId,
@@ -92,10 +96,10 @@ export abstract class OrcaRuntimeWithAgentSessionResumeOwnership extends OrcaRun
     const record =
       hookRecord &&
       (!stored ||
-        (hookRecord.agent === 'claude' &&
+        (hookRecord.agent === stored.agent &&
           hookRecord.updatedAt >= stored.updatedAt &&
           !agentProviderSessionsEqual(
-            'claude',
+            stored.agent,
             hookRecord.providerSession,
             stored.providerSession
           )))
@@ -122,10 +126,16 @@ export abstract class OrcaRuntimeWithAgentSessionResumeOwnership extends OrcaRun
       return vetoed
     }
     // Unresumable here (including a WSL host's Windows-only CLI) restores a plain shell.
+    const matchingHookTime =
+      hookRecord?.agent === record.agent &&
+      agentProviderSessionsEqual(record.agent, hookRecord.providerSession, record.providerSession)
+        ? hookRecord.updatedAt
+        : record.updatedAt
     const resume = await this.preparePaneOwnedResume(
       worktreeId,
       record,
       record === hookRecord,
+      Math.max(record.updatedAt, matchingHookTime),
       inWorkspaceRoot
     ).catch(() => null)
     if (!resume) {
@@ -139,11 +149,12 @@ export abstract class OrcaRuntimeWithAgentSessionResumeOwnership extends OrcaRun
     worktreeId: string,
     record: SleepingAgentSessionRecord,
     fromHookRows: boolean,
+    currentSince: number,
     inWorkspaceRoot?: true
   ): Promise<MobileTerminalResumeCommand | null> {
     if (
       (await this.isProviderSessionLiveInAnotherPane(record, record.paneKey)) ||
-      this.hookStoreNamesAnotherSessionForPane(record, fromHookRows)
+      this.hookStoreNamesAnotherSessionForPane(record, fromHookRows, currentSince)
     ) {
       return null
     }
@@ -213,14 +224,13 @@ export abstract class OrcaRuntimeWithAgentSessionResumeOwnership extends OrcaRun
   /** The pane moved on to another conversation after the record was saved; the hook store is authoritative. */
   private hookStoreNamesAnotherSessionForPane(
     record: SleepingAgentSessionRecord,
-    fromHookRows: boolean
+    fromHookRows: boolean,
+    currentSince: number
   ): boolean {
     return (this.getAgentProviderSessionRowsForPaneFn?.(record.paneKey) ?? []).some(
       (row) =>
         row.providerSession !== undefined &&
-        (record.agent !== 'claude' ||
-          row.agentType !== 'claude' ||
-          (row.evidenceObservedAt ?? row.receivedAt) >= record.updatedAt) &&
+        hookRowResumeObservedAt(row) >= currentSince &&
         // Judge a hook-read record by the rows it was read from.
         (!fromHookRows || isPaneLocalHookRow(row, record.worktreeId)) &&
         !agentProviderSessionsEqual(record.agent, row.providerSession, record.providerSession)

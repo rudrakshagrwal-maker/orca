@@ -5,7 +5,8 @@ import type { TerminalLayoutSnapshot } from '../../../../shared/workspace-layout
 import { applyTerminalScrollbackRefs } from './snapshots/terminal-scrollback-ref-hydration'
 import TerminalPane from './TerminalPane'
 
-const { layout } = vi.hoisted(() => ({
+const { layout, loaded } = vi.hoisted(() => ({
+  loaded: { buffers: undefined as ReadonlyMap<string, string> | undefined },
   layout: {
     root: null,
     activeLeafId: 'disk-leaf',
@@ -25,10 +26,16 @@ vi.mock('./snapshots/use-host-terminal-scrollback-hold', () => ({
 vi.mock('./mounting/TerminalRestoringPlaceholder', () => ({
   TerminalRestoringPlaceholder: () => <div role="status">Restoring terminal</div>
 }))
-vi.mock('./controller/use-terminal-pane-controller', () => ({
-  useTerminalPaneController: (_props: unknown, buffers: ReadonlyMap<string, string>) =>
-    applyTerminalScrollbackRefs(layout, buffers).buffersByLeafId
-}))
+vi.mock('./controller/use-terminal-pane-controller', async () => {
+  const { useState } = await import('react')
+  return {
+    useTerminalPaneController: (_props: unknown, buffers: ReadonlyMap<string, string> | undefined) =>
+      useState(() => {
+        loaded.buffers = buffers
+        return applyTerminalScrollbackRefs(layout, buffers).buffersByLeafId
+      })[0]
+  }
+})
 vi.mock('./controller/TerminalPaneSurface', () => ({
   TerminalPaneSurface: ({ controller }: { controller: Record<string, string> }) => (
     <pre>{Object.values(controller).join('\n')}</pre>
@@ -63,4 +70,5 @@ it('mounts with disk and inline history after saved reads settle, despite a miss
   await act(async () => snapshot.resolve('disk history'))
   expect(screen.queryByRole('status')).toBeNull()
   expect(screen.getByText('inline history disk history')).toBeTruthy()
+  expect(loaded.buffers?.get('saved')).toBe('disk history')
 })

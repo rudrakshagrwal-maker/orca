@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { useAppStore } from '@/store/index'
 import { TerminalPaneSurface } from './controller/TerminalPaneSurface'
 import { useWorkerTabHidden } from '../terminal/use-worker-tab-visibility' // RA: no xterm until row click.
@@ -10,41 +10,45 @@ import type { TerminalPaneProps } from './controller/terminal-pane-types'
 
 function MountedTerminalPane({
   scrollbackByRef,
+  onScrollbackReplayed,
   ...props
 }: TerminalPaneProps & {
   scrollbackByRef: Map<string, string> | undefined
+  onScrollbackReplayed: () => void
 }): React.JSX.Element {
   const controller = useTerminalPaneController(props, scrollbackByRef)
   useEffect(() => {
     // Let the mount effects replay before releasing the pre-mount copy.
     if (scrollbackByRef) {
-      queueMicrotask(() => scrollbackByRef.clear())
+      queueMicrotask(onScrollbackReplayed)
     }
-  }, [scrollbackByRef])
+  }, [scrollbackByRef, onScrollbackReplayed])
   return <TerminalPaneSurface controller={controller} />
 }
 
 function VisibleTerminalPane(props: TerminalPaneProps): React.JSX.Element {
   const holdForHostScrollback = useHostTerminalScrollbackHold(props.tabId, props.worktreeId)
-  const [pending] = useState(() =>
+  const [pending, setPending] = useState(() =>
     readTerminalScrollbackRefs(useAppStore.getState().terminalLayoutsByTabId[props.tabId])
   )
   const [scrollbackByRef, setScrollbackByRef] = useState<Map<string, string>>()
+  const releaseScrollback = useCallback(() => setScrollbackByRef(undefined), [])
   useEffect(() => {
     let live = true
     void pending?.then((buffers) => {
       if (live) {
         setScrollbackByRef(buffers)
+        setPending(null)
       }
     })
     return () => {
       live = false
     }
   }, [pending])
-  return holdForHostScrollback || (pending !== null && scrollbackByRef === undefined) ? (
+  return holdForHostScrollback || pending !== null ? (
     <TerminalRestoringPlaceholder />
   ) : (
-    <MountedTerminalPane {...props} scrollbackByRef={scrollbackByRef} />
+    <MountedTerminalPane {...props} scrollbackByRef={scrollbackByRef} onScrollbackReplayed={releaseScrollback} />
   )
 }
 

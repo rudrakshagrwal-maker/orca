@@ -3,7 +3,7 @@ import { TOGGLE_QUICK_COMMANDS_MENU_EVENT } from '@/lib/terminal/quick-commands/
 
 import { activateTabNumberShortcut } from '@/lib/keyboard/tab-number-shortcuts'
 
-import { getVisibleWorktreeShortcutTargets } from '@/components/sidebar/worktree-list/listing/visible-worktrees'
+import { resolveRaProjectWorkspace } from '@/components/sidebar/ra-project-rows'
 import { activateAndRevealWorkspace } from '@/lib/workspace/activation/worktree-activation'
 import { deleteActiveWorkspaceFromShortcut } from '@/components/sidebar/workspace-actions/deletion/active-workspace-delete'
 
@@ -41,14 +41,12 @@ export function registerWorkspaceShortcutIpcBridge(unsubs: (() => void)[]): void
       if (store.activeView !== 'terminal') {
         return
       }
-      const visibleTargets = getVisibleWorktreeShortcutTargets()
-      const target = visibleTargets[index]
+      const target = resolveRaProjectWorkspace(store, index)
       if (target) {
-        activateAndRevealWorkspace(target.id, {
+        activateAndRevealWorkspace(target, {
           navigationIntent: 'user-open',
           // Why: the digit addresses a workspace-list row, so show the list it acted on.
-          showWorkspaceList: true,
-          ...(target.executionHostId ? { executionHostId: target.executionHostId } : {})
+          showWorkspaceList: true
         })
       }
     })

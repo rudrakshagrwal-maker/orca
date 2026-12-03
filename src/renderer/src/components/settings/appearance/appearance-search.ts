@@ -1,6 +1,5 @@
 import type { SettingsSearchEntry } from '../search/settings-search'
 import { getTerminalAppearanceSearchEntries } from '../terminal/terminal-search'
-import { getSidebarEntries } from './appearance-sidebar-search'
 import { createLocalizedCatalog } from '@/i18n/localized-catalog'
 import { translate } from '@/i18n/i18n'
 import type { Translate } from '@/i18n/use-translate'
@@ -211,26 +210,6 @@ export const getLayoutEntries = createLocalizedCatalog((): SettingsSearchEntry[]
   getFollowSymlinkedDirectoriesEntry()
 ])
 
-export const getTitlebarEntries = createLocalizedCatalog((): SettingsSearchEntry[] => [
-  {
-    title: translate('auto.components.settings.appearance.search.fb2353b8dd', 'Titlebar app name'),
-    description: translate(
-      'auto.components.settings.appearance.search.18b4c4c30b',
-      'Show Orca in the titlebar.'
-    ),
-    keywords: [
-      ...translateSearchKeyword(
-        'auto.components.settings.appearance.search.bed343b03e',
-        'titlebar'
-      ),
-      ...translateSearchKeyword('auto.components.settings.appearance.search.1f2880a9d5', 'orca'),
-      ...translateSearchKeyword('auto.components.settings.appearance.search.36e006efc1', 'app'),
-      ...translateSearchKeyword('auto.components.settings.appearance.search.51f957ce39', 'name'),
-      ...translateSearchKeyword('auto.components.settings.appearance.search.a895d0f938', 'brand')
-    ]
-  }
-])
-
 /** Search entries for every Status Bar control, including the per-provider toggles. */
 export const getStatusBarEntries = createLocalizedCatalog((): SettingsSearchEntry[] => [
   getUsagePercentageDisplayEntry(),
@@ -276,10 +255,8 @@ export function getAppearancePaneSearchEntries(
     ...getZoomEntries(),
     ...getTerminalAppearanceSearchEntries(options),
     ...getLayoutEntries(),
-    ...getTitlebarEntries(),
     ...getReduceVisualEffectsEntries(),
     ...getStatusBarEntries(),
-    ...getSidebarEntries(),
     ...getAppIconEntries(),
     ...getSystemTrayEntries(options),
     ...getMenuBarIconEntries(options)

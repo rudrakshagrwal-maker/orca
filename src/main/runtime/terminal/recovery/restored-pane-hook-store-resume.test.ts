@@ -88,6 +88,34 @@ async function restore(runtime: InstanceType<typeof OrcaRuntimeService>): Promis
 }
 
 describe('restoring a pane its host recorded an agent in', () => {
+  it('resumes the newest Codex conversation across stored and hook records', async () => {
+    const storedId = '53afe764-b220-4a4b-a8f6-8d7026f83bd8'
+    for (const [observedAt, expectedId] of [[9, storedId], [11, SESSION_ID]] as const) {
+      const { runtime, spawn } = makeRuntime([codexRow({
+        evidenceObservedAt: observedAt, receivedAt: 15
+      })], 'codex', {
+        session: {
+          sleepingAgentSessionsByPaneKey: {
+            [PANE_KEY]: {
+              paneKey: PANE_KEY,
+              worktreeId: TEST_WORKTREE_ID,
+              tabId: 'host-tab',
+              agent: 'codex',
+              providerSession: { key: 'session_id', id: storedId },
+              state: 'done',
+              prompt: '',
+              capturedAt: 10,
+              updatedAt: 10,
+              origin: 'live'
+            }
+          }
+        }
+      })
+      await restore(runtime)
+      expect(spawn.mock.calls[0]?.[0].command).toMatch(new RegExp(`resume'? '?${expectedId}`))
+    }
+  })
+
   it('ignores a row from another worktree, and launches the tab’s agent fresh', async () => {
     const { runtime, spawn } = makeRuntime(
       [codexRow({ worktreeId: 'other-repo::/other' })],
@@ -99,16 +127,16 @@ describe('restoring a pane its host recorded an agent in', () => {
     expect(command).toContain('codex')
   })
 
-  it('launches the tab’s agent fresh when the pane’s own rows name two conversations', async () => {
+  it('resumes the most recently observed conversation when hook rows arrive out of order', async () => {
     const { runtime, spawn } = makeRuntime(
       [
-        codexRow({ receivedAt: 2 }),
-        codexRow({ providerSession: { key: 'session_id', id: 'another-session' }, receivedAt: 1 })
+        codexRow({ receivedAt: 2, evidenceObservedAt: 2 }),
+        codexRow({ providerSession: { key: 'session_id', id: 'another-session' }, receivedAt: 3, evidenceObservedAt: 1 })
       ],
       'codex'
     )
     await restore(runtime)
-    expectFreshLaunch(spawn.mock.calls[0]![0].command)
+    expect(spawn.mock.calls[0]?.[0].command).toMatch(RESUMES)
   })
 
   it('launches the tab’s agent fresh when another pane’s stored record holds the conversation', async () => {

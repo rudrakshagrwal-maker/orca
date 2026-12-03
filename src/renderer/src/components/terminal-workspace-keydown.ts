@@ -15,6 +15,8 @@ import { getKeybindingContext } from './terminal-workspace-model'
 import { resolveTerminalAgentTabShortcut } from './terminal-agent-tab-shortcut'
 import { getDetectionTargetIdentityForWorktree } from '@/lib/agent-session/launch/inventory/agent-detection-target-inventory'
 import { launchAgentTabShortcut } from './agent-tab-shortcut-launch'
+import { resolveRaProjectWorkspace } from './sidebar/ra-project-rows'
+import { activateAndRevealWorkspaceWithOutcome } from '@/lib/workspace/activation/worktree-activation'
 
 import type { TerminalActivationController } from './use-terminal-activation-actions'
 
@@ -34,9 +36,6 @@ export function handleTerminalWorkspaceKeyDown(
 
     terminalShortcutPolicy
   } = controller
-  if (!activeWorktreeId) {
-    return
-  }
   const context = getKeybindingContext(event.target)
 
   const matchShortcut = (actionId: KeybindingActionId): boolean =>
@@ -44,6 +43,35 @@ export function handleTerminalWorkspaceKeyDown(
       context,
       terminalShortcutPolicy
     })
+  if (event.repeat && (
+    matchShortcut('tab.newTerminal') || matchShortcut('tab.close') ||
+    matchShortcut('tab.reopenClosed') || matchShortcut('tab.newBrowser') ||
+    matchShortcut('tab.newBrowserSplitRight') || matchShortcut('tab.closeAll')
+  )) {
+    event.preventDefault()
+    return
+  }
+  if (!activeWorktreeId) {
+    const store = useAppStore.getState()
+    if (event.defaultPrevented || store.activeView !== 'terminal' || store.activeModal !== 'none') return
+    const reopen = matchShortcut('tab.reopenClosed')
+    if (!reopen && !matchShortcut('tab.newTerminal')) return
+    event.preventDefault()
+    const workspace = resolveRaProjectWorkspace(store, 'recent')
+    if (!workspace) return
+    try {
+      if (reopen && !store.recentlyClosedTabKindsByWorktree[workspace]?.length) return
+      const result = activateAndRevealWorkspaceWithOutcome(workspace, {
+        navigationIntent: 'user-open', providesInitialSurface: true
+      })
+      if (!result.opened) return
+      if (reopen) store.reopenClosedTab(workspace)
+      else handleNewTab(undefined, workspace)
+    } catch (error) {
+      showClientCreationActionError(error)
+    }
+    return
+  }
   const notifyTerminalCapture = (actionId: KeybindingActionId): void => {
     if (context !== 'terminal' || terminalShortcutPolicy !== 'orca-first') {
       return
@@ -65,9 +93,7 @@ export function handleTerminalWorkspaceKeyDown(
       event.preventDefault()
       notifyTerminalCapture(agentShortcut.actionId)
       if (agentShortcut.actionId === 'tab.newTerminal') {
-        {
-          handleNewTab()
-        }
+        handleNewTab()
         return
       }
 

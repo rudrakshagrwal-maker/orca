@@ -35,6 +35,8 @@ vi.mock('./confirmation-dialog-context', () => ({
 
 const mocks = vi.hoisted(() => ({
   state: {} as Record<string, unknown>,
+  resolveProjectWorkspace: vi.fn(),
+  activateProjectWorkspace: vi.fn(),
   closeTerminalTab: vi.fn(),
   closeStructuredAgentSession: vi.fn(async () => 'closed'),
   callRuntimeRpc: vi.fn(async () => ({ ok: true })),
@@ -58,6 +60,12 @@ vi.mock('@/lib/agent-session/structured-agent-session-busy', async () => ({
 }))
 
 vi.mock('../store/index', () => ({ useAppStore: { getState: () => mocks.state } }))
+vi.mock('./sidebar/ra-project-rows', () => ({
+  resolveRaProjectWorkspace: mocks.resolveProjectWorkspace
+}))
+vi.mock('@/lib/workspace/activation/worktree-activation', () => ({
+  activateAndRevealWorkspaceWithOutcome: mocks.activateProjectWorkspace
+}))
 vi.mock('../hooks/ipc-tab-switch', () => ({
   handleSwitchRecentTab: vi.fn(),
   handleSwitchTab: vi.fn(),
@@ -118,6 +126,58 @@ const controller = {
   mobileEmulatorEnabled: false,
   terminalShortcutPolicy: 'orca-first'
 } as unknown as TerminalActivationController
+
+it('opens and reopens tabs in the recent project from the empty workspace', () => {
+  const handleNewTab = vi.fn()
+  const reopenClosedTab = vi.fn()
+  mocks.state = {
+    activeView: 'terminal',
+    activeModal: 'none',
+    recentlyClosedTabKindsByWorktree: { recent: ['terminal'] },
+    reopenClosedTab
+  }
+  mocks.resolveProjectWorkspace.mockReturnValue('recent')
+  mocks.activateProjectWorkspace.mockReturnValue({ opened: { primaryTabId: null } })
+  const empty = { ...controller, activeWorktreeId: null, handleNewTab }
+  for (const shiftKey of [false, true]) {
+    const event = new KeyboardEvent('keydown', { key: 't', code: 'KeyT', ctrlKey: true, shiftKey, cancelable: true })
+    handleTerminalWorkspaceKeyDown(event, empty, 'win32')
+    expect(event.defaultPrevented).toBe(true)
+  }
+  expect(handleNewTab).toHaveBeenCalledWith(undefined, 'recent')
+  expect(reopenClosedTab).toHaveBeenCalledWith('recent')
+})
+
+it('consumes held tab shortcuts and honors Ctrl+T in terminal-first mode', () => {
+  const handleNewTab = vi.fn()
+  const terminal = document.createElement('textarea')
+  terminal.className = 'xterm-helper-textarea'
+  const terminalKey = (key: string, repeat: boolean) => {
+    const event = new KeyboardEvent('keydown', { key, ctrlKey: true, repeat, cancelable: true })
+    Object.defineProperty(event, 'target', { value: terminal })
+    return event
+  }
+  for (const key of ['t', 'w']) {
+    const event = terminalKey(key, true)
+    handleTerminalWorkspaceKeyDown(event, { ...controller, handleNewTab }, 'win32')
+    expect(event.defaultPrevented).toBe(true)
+  }
+  const repeatedClose = terminalKey('w', true)
+  handleTerminalWorkspaceKeyDown(repeatedClose, { ...controller, activeWorktreeId: null }, 'win32')
+  expect(repeatedClose.defaultPrevented).toBe(true)
+  expect(handleNewTab).not.toHaveBeenCalled()
+
+  mocks.resolveAgentShortcut.mockImplementationOnce(({ matchShortcut }) =>
+    matchShortcut('tab.newTerminal')
+      ? { actionId: 'tab.newTerminal', agent: null }
+      : { actionId: null, agent: null })
+  const event = terminalKey('t', false)
+  handleTerminalWorkspaceKeyDown(event, {
+    ...controller, handleNewTab, terminalShortcutPolicy: 'terminal-first'
+  }, 'win32')
+  expect(event.defaultPrevented).toBe(true)
+  expect(handleNewTab).toHaveBeenCalledTimes(1)
+})
 
 function pressCmdS(): (EditorRequestCmdSaveDetail | undefined)[] {
   const details: (EditorRequestCmdSaveDetail | undefined)[] = []
