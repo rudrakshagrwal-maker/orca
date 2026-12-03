@@ -9,7 +9,7 @@ import {
   type ReactNode,
   type RefObject
 } from 'react'
-import { ChevronRight, Plus } from 'lucide-react'
+import { ChevronRight } from 'lucide-react'
 import { AgentStateDot } from '@/components/AgentStateDot'
 import { useShallow } from 'zustand/react/shallow'
 import { useAppStore } from '@/store'
@@ -162,7 +162,7 @@ export function RaProjectCards(): React.JSX.Element {
       >
         <span className="ra-tile" aria-hidden>{projectInitials(project.name)}</span>
         <span className="ra-label ra-project-name">{project.name}</span>
-        {project.agents.length ? <span className="ra-count">{`${project.agents.length} agent${project.agents.length === 1 ? '' : 's'}`}</span> : null}
+        {project.agents.length ? <span className="ra-count">{project.agents.length}</span> : null}
         <ChevronRight className="ra-chevron" />
       </button>
       <div className="ra-fold" inert={!open.has(project.id)}>
@@ -171,7 +171,9 @@ export function RaProjectCards(): React.JSX.Element {
             {project.agents.map((row) => {
               const activationKey = row.activationPaneKey ?? row.paneKey
               const paneTitle = resolveAgentRowPaneLiveTitle(inputs.terminalLayoutsByTabId[row.tab.id], inputs.runtimePaneTitlesByTabId[row.tab.id], parsePaneKey(activationKey)?.leafId, row.runtimePaneId)
-              const title = paneTitle === undefined
+              // A worker's dispatch name ("codex: orca fixes") beats its generated terminal title.
+              const named = row.entry.orchestration?.displayName ?? row.entry.orchestration?.taskTitle
+              const title = named ? named : paneTitle === undefined
                 ? resolveAgentSessionTitle(row.tab, row.entry.terminalTitle, 'Untitled session', row.entry.providerSession?.id)
                 : meaningfulAgentSessionTitle(paneTitle ?? '') || 'Untitled session'
               const age = Math.max(0, now - row.entry.updatedAt)
@@ -195,12 +197,6 @@ export function RaProjectCards(): React.JSX.Element {
         </div>
       </div>
     </ProjectCardSection>)}
-    <div className="ra-head">
-      <span>Bots</span>
-      <button type="button" className="ra-icon-button" aria-label="New bot (coming in pass 2)">
-        <Plus size={16} />
-      </button>
-    </div>
-    <p className="ra-empty">No bots yet. Press + to make one.</p>
+    {/* RA: Bots come back with the bot system; no dead + button until then. */}
   </>
 }
