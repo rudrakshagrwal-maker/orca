@@ -16,7 +16,13 @@
 }
 .ra-chrome button { cursor: default; }
 .ra-chrome button:focus-visible { outline: 1px solid var(--ra-muted); outline-offset: -1px; }
-.ra-sidebar { padding: 10px 8px 6px; }
+.ra-sidebar { padding: 10px 8px 6px; transition: width .42s var(--ra-ease), padding .42s var(--ra-ease); }
+/* Same morph as the Tasks drawer: width eases, content keeps its width and slides with a fade. */
+.ra-sidebar > * { min-width: calc(var(--ra-sidebar-w, 260px) - 16px); transition: transform .42s var(--ra-ease), opacity .28s ease; }
+.ra-sidebar[data-open='false'] { padding-left: 0; padding-right: 0; }
+.ra-sidebar[data-open='false'] > * { transform: translateX(-24px); opacity: 0; }
+@starting-style { .ra-sidebar[data-open='true'] > * { transform: translateX(-24px); opacity: 0; } }
+.ra-sidebar[data-resizing], .ra-sidebar[data-resizing] > * { transition: none; }
 .ra-sidebar:empty { padding: 0; }
 .ra-row { display: flex; align-items: center; gap: 10px; width: 100%; height: 30px; padding: 0 10px; border-radius: 7px; text-align: left; white-space: nowrap; flex: none; }
 .ra-row:hover { background: var(--ra-hover); }
@@ -137,7 +143,7 @@
 .ra-new-routine { margin: 6px 10px; color: var(--ra-muted); font-size: 12px; }
 .workspace-sidebar-column[data-open='true']:has(.ra-sidebar) { border-radius: 10px; border-color: rgb(255 255 255 / .07); background: #0b0b0b; }
 @media (prefers-reduced-motion: reduce) {
-  .ra-chrome *, .ra-chrome *::after, .ra-drawer { transition: none !important; animation: none !important; }
+  .ra-chrome, .ra-chrome *, .ra-chrome *::after, .ra-drawer { transition: none !important; animation: none !important; }
 }
 /* RA: the done tick uses the same green as working. */
 .ra-chrome .text-emerald-500 { color: #3fb950; }

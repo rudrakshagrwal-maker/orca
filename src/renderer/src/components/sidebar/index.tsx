@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo } from 'react'
+import React, { useEffect, useMemo, useState } from 'react'
 import { useAppStore } from '@/store/index'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { useSidebarResize } from '@/hooks/useSidebarResize'
@@ -73,6 +73,11 @@ function Sidebar(): React.JSX.Element {
     }
   }, [repoCount, startupWorktreeRefreshCompleted, fetchAllWorktrees])
 
+  // Why: keep the content mounted while the close slide plays, drop it once the width reaches 0.
+  const [contentMounted, setContentMounted] = useState(sidebarOpen)
+  useEffect(() => {
+    if (sidebarOpen) setContentMounted(true)
+  }, [sidebarOpen])
   const { containerRef, onResizeStart, isResizing } = useSidebarResize<HTMLDivElement>({
     isOpen: sidebarOpen,
     width: sidebarWidth,
@@ -100,10 +105,16 @@ function Sidebar(): React.JSX.Element {
         <div
           ref={sidebarRef}
           className="ra-chrome ra-sidebar relative min-h-0 flex-shrink-0 flex flex-col overflow-hidden"
-          style={leftSidebarStyle}
+          style={{ ...leftSidebarStyle, '--ra-sidebar-w': `${sidebarWidth}px` } as React.CSSProperties}
+          data-open={sidebarOpen}
+          inert={!sidebarOpen || undefined}
+          data-resizing={isResizing || undefined}
+          onTransitionEnd={(event) => {
+            if (!sidebarOpen && event.target === event.currentTarget && event.propertyName === 'width') setContentMounted(false)
+          }}
           {...dropHandlers}
         >
-          {sidebarOpen && (
+          {(sidebarOpen || contentMounted) && (
             <>
               <SidebarViews>
                 <SeveredTerminalDaemonBanner />

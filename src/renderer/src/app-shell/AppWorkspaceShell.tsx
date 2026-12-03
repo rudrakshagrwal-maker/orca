@@ -102,7 +102,7 @@ export function AppWorkspaceShell(props: { layout: AppChromeLayout }): React.JSX
               layout.leftTitlebarChromeLayout.shouldMount ? (
                 /* Remove the collapsed header from flex layout so panes reclaim the left edge. */
                 <div
-                  className={`workspace-sidebar-column flex min-h-0 flex-col shrink-0${layout.sidebarOpen ? '' : ' relative w-0 overflow-visible'}`}
+                  className={`workspace-sidebar-column flex min-h-0 flex-col shrink-0${layout.sidebarOpen ? '' : ' relative overflow-visible'}`}
                   data-open={layout.sidebarOpen}
                 >
                   <div
