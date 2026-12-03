@@ -64,7 +64,7 @@ export function handleTerminalWorkspaceKeyDown(
       const result = activateAndRevealWorkspaceWithOutcome(workspace, {
         navigationIntent: 'user-open', providesInitialSurface: true
       })
-      if (!result.opened) return
+      if (!('opened' in result)) return
       if (reopen) store.reopenClosedTab(workspace)
       else handleNewTab(undefined, workspace)
     } catch (error) {

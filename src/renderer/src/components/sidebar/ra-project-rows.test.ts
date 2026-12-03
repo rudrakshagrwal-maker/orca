@@ -49,7 +49,7 @@ it('keeps represented live and launching rows while dropping closed, exited and 
   const closed = makeTab({ id: 'closed', worktreeId: worktree.id })
   const state = selectRaProjectState({
     repos: [TEST_REPO], folderWorkspaces: [], projectGroups: [], filterRepoIds: [], workspaceHostScope: 'all'
-  } as AppState)
+  } as unknown as AppState)
   const projects = buildRaProjects(state, new Map([[worktree.id, worktree]]), {
     rows: [liveRow(split), liveRow(split, removedLeaf), liveRow(exited, leaf, true),
       liveRow(launch, leaf, true), liveRow(closed, leaf, true)],
@@ -82,7 +82,7 @@ it('nests workers and in-pane agents under the coordinator across worktrees', ()
   }
   const state = selectRaProjectState({
     repos: [TEST_REPO], folderWorkspaces: [], projectGroups: [], filterRepoIds: [], workspaceHostScope: 'all'
-  } as AppState)
+  } as unknown as AppState)
   const projects = buildRaProjects(state, new Map([[main.id, main], [child.id, child]]), {
     rows: [worker, subagent, parent],
     inputs: {
@@ -112,7 +112,7 @@ it('uses the project order for arrows and digits and recovers the last workspace
     folderWorkspaces: [], projectGroups: [], filterRepoIds: [], workspaceHostScope: 'all',
     projectOrderBy: 'manual', activeWorkspaceKey: null, activeWorktreeId: 'child',
     worktreeNavHistory: ['child', 'tasks'], worktreeNavHistoryIndex: 1
-  } as AppState
+  } as unknown as AppState
   vi.mocked(readSidebarAgentRows).mockReturnValue({ rows: [], inputs: emptyInputs })
   expect(resolveRaProjectWorkspace(state, 0)).toBe('other')
   expect(resolveRaProjectWorkspace(state, 1)).toBe('head')
