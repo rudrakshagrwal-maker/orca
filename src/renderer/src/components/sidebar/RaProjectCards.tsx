@@ -189,7 +189,7 @@ export function RaProjectCards(): React.JSX.Element {
               >
                 <AgentTypeIcon agentType={row.agentType} size={14} />
                 <span className="ra-label">{title}</span>
-                <AgentStateDot state={row.state} size="md" />
+                <AgentStateDot state={row.state} size="sm" />
                 <span className="ra-age">{age < 60_000 ? 'now' : formatCompactDuration(age)}</span>
                 {(() => {
                   // RA: a parent shows how many workers hang under it, like the 1 Dec sidebar.
