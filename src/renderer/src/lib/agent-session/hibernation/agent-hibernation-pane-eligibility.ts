@@ -109,10 +109,12 @@ export function getEligiblePane(args: {
   ) {
     return null
   }
-  if ((entry.agentType !== 'claude' && entry.agentType !== 'codex') || !entry.providerSession) {
+  // RA: only Claude and Codex sleep; the literal narrows away the open string branch.
+  const agentType = entry.agentType === 'claude' ? 'claude' : entry.agentType === 'codex' ? 'codex' : null
+  if (!agentType || !entry.providerSession) {
     return null
   }
-  if (!getAgentResumeArgv(entry.agentType, entry.providerSession)) {
+  if (!getAgentResumeArgv(agentType, entry.providerSession)) {
     return null
   }
   // Anchor on first done, not repaint/replay updatedAt; floor by last foreground visit, fresh PTY binding and real completion boundary.
@@ -162,7 +164,7 @@ export function getEligiblePane(args: {
     leafId,
     ptyId,
     runtimePtyId,
-    agentType: entry.agentType,
+    agentType,
     providerSessionKey: entry.providerSession.key,
     providerSessionId: entry.providerSession.id,
     providerTranscriptPath: entry.providerSession.transcriptPath ?? '',
