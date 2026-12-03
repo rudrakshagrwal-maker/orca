@@ -90,7 +90,7 @@ function TaskList({ api, expanded }: { api: RaTasksApi; expanded: boolean }): Re
       {error}
       <button type="button" onClick={() => setRevision((value) => value + 1)}>Retry</button>
     </div> : null}
-    {!snapshot ? <p className="ra-empty">{error ? 'Tasks unavailable.' : 'Loading tasks…'}</p> : <>
+    {!snapshot ? (error ? null : <p className="ra-empty">Loading tasks…</p>) : <>
       <TaskSection
         name="Waiting on you"
         tasks={tasks.filter(isWaitingOnRa)}

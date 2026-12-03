@@ -112,8 +112,9 @@
 .ra-task-section[data-waiting='true'] > .ra-section-heading .ra-count { color: inherit; }
 .ra-divider { height: 1px; background: var(--ra-border); margin: 6px 10px; }
 .ra-quick-add { color: var(--ra-muted); font-size: 12px; margin-top: 6px; }
-.ra-error { color: #e35a52; font-size: 12px; padding: 4px 10px; overflow-wrap: anywhere; }
-.ra-error button { display: block; margin-top: 4px; text-decoration: underline; }
+.ra-error { display: flex; align-items: baseline; gap: 8px; color: var(--ra-muted); font-size: 12px; padding: 6px 10px; overflow-wrap: anywhere; }
+.ra-error button { flex: none; margin-left: auto; color: var(--ra-fg); }
+.ra-error button:hover { text-decoration: underline; }
 .ra-routine { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 10px; border-radius: 7px; }
 .ra-routine:hover { background: var(--ra-hover); }
 .ra-routine-when { color: var(--ra-faint); font-size: 11px; }
