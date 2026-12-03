@@ -1,5 +1,5 @@
 # RA: Install the manual Windows release without touching agent configurations.
-param([switch]$Rollback)
+param([switch]$Rollback, [switch]$OnExit)
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
@@ -76,6 +76,12 @@ try {
         throw 'Expected one non-empty Orca installer in the release.'
     }
 
+    # RA: -OnExit stages the download now and installs only once he closes Orca himself.
+    if ($OnExit) {
+        Get-CimInstance Win32_Process -Filter "Name='Orca.exe'" |
+            Where-Object { $_.ExecutablePath -eq $appPath -and $_.CommandLine -notmatch '--type=|\.js' } |
+            ForEach-Object { Wait-Process -Id $_.ProcessId -ErrorAction SilentlyContinue }
+    }
     $orcaProcesses = @(Get-Process -Name Orca -ErrorAction SilentlyContinue |
         Where-Object { $_.Path -eq $appPath })
     # Let Electron flush while its renderer is still alive.
