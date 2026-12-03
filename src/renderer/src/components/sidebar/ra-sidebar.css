@@ -147,3 +147,4 @@
 }
 /* RA: the done tick uses the same green as working. */
 .ra-chrome .text-emerald-500 { color: #3fb950; }
+.ra-shell-icon { flex: none; color: var(--ra-muted); }

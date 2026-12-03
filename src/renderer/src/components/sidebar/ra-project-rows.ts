@@ -72,7 +72,16 @@ export function buildRaProjects(
       icon: undefined, color: undefined,
       owns: (id: string) => id === folderWorkspaceKey(folder.id)
     }))
-  ].map((project) => ({ ...project, agents: agents.filter((row) => project.owns(row.tab.worktreeId)) }))
+  ].map((project) => {
+    const projectAgents = agents.filter((row) => project.owns(row.tab.worktreeId))
+    const agentTabIds = new Set(projectAgents.map((row) => row.tab.id))
+    // RA 3 Dec: plain terminals show too, so a project lists what is open before any agent starts.
+    const shells = Object.entries(inputs.tabsByWorktree)
+      .flatMap(([id, tabs]) => (project.owns(id) ? tabs ?? [] : []))
+      .filter((tab) => !agentTabIds.has(tab.id))
+      .sort((a, b) => a.sortOrder - b.sortOrder)
+    return { ...project, agents: projectAgents, shells }
+  })
   for (const project of result) {
     project.agents.sort((a, b) => state.sortBy === 'name'
       ? resolveAgentSessionTitle(a.tab, a.entry.terminalTitle, '').localeCompare(resolveAgentSessionTitle(b.tab, b.entry.terminalTitle, ''))

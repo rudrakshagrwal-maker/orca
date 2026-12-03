@@ -9,7 +9,7 @@ import {
   type ReactNode,
   type RefObject
 } from 'react'
-import { ChevronLeft, ChevronRight } from 'lucide-react'
+import { ChevronLeft, ChevronRight, SquareTerminal } from 'lucide-react'
 import { AgentStateDot } from '@/components/AgentStateDot'
 import { RepoIconGlyph } from '@/components/repo/repo-icon'
 import type { RepoIcon } from '../../../../shared/repo-icon'
@@ -26,7 +26,8 @@ import { SCROLL_TO_CURRENT_WORKSPACE_REVEAL_REQUEST_EVENT } from '@/lib/workspac
 import { meaningfulAgentSessionTitle, resolveAgentSessionTitle } from '../../../../shared/tab-title-resolution'
 import { parsePaneKey } from '../../../../shared/workspace-layout/stable-pane-id'
 import { getActiveSidebarWorkspaceId } from '../../../../shared/workspace-scope'
-import { activateAndRevealWorkspace } from '@/lib/workspace/activation/worktree-activation'
+import { activateAndRevealWorkspace, activateAndRevealWorktree } from '@/lib/workspace/activation/worktree-activation'
+import { activateTabAndFocusPane } from '@/lib/workspace/tabs/activate-tab-and-focus-pane'
 import { formatCompactDuration } from '../../../../shared/agent-status/presentation/agent-row-decay-state'
 import { SidebarHeaderActions } from './sidebar-header-actions'
 import { buildRaProjects, selectRaProjectState } from './ra-project-rows'
@@ -89,6 +90,7 @@ export function RaProjectCards(): React.JSX.Element {
   const state = useAppStore(useShallow(selectRaProjectState))
   const focused = useAppStore((s) => s.activeWorktreeId ? getFocusedAgentPaneKeyForWorktree(s, s.activeWorktreeId) : null)
   const now = useNow(60_000)
+  const activeTabId = useAppStore((s) => s.activeTabId)
   const open = useAppStore((s) => s.openProjectCards)
   const setOpen = useAppStore((s) => s.setProjectCardOpen)
   const cards = useRef(new Map<string, HTMLElement>())
@@ -139,12 +141,9 @@ export function RaProjectCards(): React.JSX.Element {
         className="ra-row ra-project-heading"
         aria-expanded={open.has(project.id)}
         onClick={() => {
-          // An idle project has no agent rows to click, so the heading opens its workspace.
-          if (!project.agents.length && project.target) {
-            activateAndRevealWorkspace(project.target)
-            return
-          }
+          // RA 3 Dec: the heading always folds; an idle project also opens its workspace, since it has no agent row to click.
           setOpen(project.id)
+          if (!project.agents.length && project.target) activateAndRevealWorkspace(project.target)
         }}
       >
         <ProjectTile name={project.name} icon={project.icon} color={project.color} />
@@ -154,6 +153,7 @@ export function RaProjectCards(): React.JSX.Element {
       </button>
       <div className="ra-fold" inert={!open.has(project.id)}>
         <div>
+          {project.agents.length || project.shells.length ? null : <div className="ra-empty">Nothing running</div>}
           <div className="ra-agent-box">
             {project.agents.filter((row) => !foldedWorkers.has(row.lineage.parentPaneKey ?? '')).map((row) => {
               const activationKey = row.activationPaneKey ?? row.paneKey
@@ -201,6 +201,17 @@ export function RaProjectCards(): React.JSX.Element {
               </button>
             })}
           </div>
+          {project.shells.map((tab) => <button
+            key={tab.id}
+            type="button"
+            className="ra-row ra-agent"
+            data-current={activeTabId === tab.id || undefined}
+            title={tab.customTitle ?? tab.title}
+            onClick={() => { activateAndRevealWorktree(tab.worktreeId); activateTabAndFocusPane(tab.id, null) }}
+          >
+            <SquareTerminal size={14} className="ra-shell-icon" />
+            <span className="ra-label">{tab.customTitle ?? tab.title}</span>
+          </button>)}
         </div>
       </div>
     </ProjectCardSection>)}
