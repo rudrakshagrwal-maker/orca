@@ -31,7 +31,6 @@
 .workspace-main-panel:has(> .glass-surface) :is(
   [data-slot='workspace-tab-group'],
   [data-tab-group-strip-id],
-  [data-tab-group-strip-id] [data-active='true'],
   [data-terminal-landing],
   .pane.ra-terminal-card
 ) {
@@ -91,4 +90,17 @@
 
 .glass-surface[data-fallback] {
   backdrop-filter: blur(12px) saturate(1.61) brightness(1.04);
+}
+
+/* RA 3 Dec: tab strip and panel titlebar are glass too: no black bar, faint hairlines, the active tab a translucent fill. */
+.app-layout[data-painted-background] .workspace-main-panel:has(> .glass-surface) {
+  --tab-bar: transparent;
+  --bg-titlebar: transparent;
+  --tab-inactive: transparent;
+  --tab-active: rgb(255 255 255 / 8%);
+  --tab-active-indicator: rgb(255 255 255 / 45%);
+}
+
+.app-layout[data-painted-background] .workspace-main-panel:has(> .glass-surface) :is(.titlebar, [data-tab-group-strip-id]) {
+  --border: rgb(255 255 255 / 7%);
 }
