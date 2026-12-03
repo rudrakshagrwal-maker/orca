@@ -25,7 +25,8 @@ import { selectFolderWorkspaces } from '@/store/workspaces/catalog/workspace-rec
 export function RaProjectCards(): React.JSX.Element {
   // Why: agent titles and status tick many times a second; deferring lets scroll and typing win.
   const live = useSidebarAgentRows()
-  const { rows, inputs } = useDeferredValue(live)
+  const rows = useDeferredValue(live.rows)
+  const inputs = useDeferredValue(live.inputs)
   const worktrees = useWorktreeMap()
   const state = useAppStore(useShallow((s) => ({
     repos: s.repos, folders: selectFolderWorkspaces(s), groups: s.projectGroups,
