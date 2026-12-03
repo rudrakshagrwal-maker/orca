@@ -16,7 +16,8 @@ const NO_WORKSPACE_OR_WINDOW_MESSAGE =
 export async function createDesktopTerminal(
   runtime: OrcaRuntimeWithCreateTerminal,
   opts: TerminalCreateOptions,
-  presentation: RuntimeTerminalPresentation | undefined
+  presentation: RuntimeTerminalPresentation | undefined,
+  sourcePlacement?: { worktreeId: string; groupId: string; afterTabId: string }
 ): Promise<RuntimeTerminalCreate> {
   // Without a workspace there is no host on which to resolve a shell.
   if (opts.shellOverride) {
@@ -58,6 +59,13 @@ export async function createDesktopTerminal(
     getRuntimeDesktopSurface().onIpc('terminal:tabCreateReply', handler)
     rendererWebContents.send('terminal:requestTabCreate', {
       requestId,
+      ...(sourcePlacement
+        ? {
+            worktreeId: sourcePlacement.worktreeId,
+            targetGroupId: sourcePlacement.groupId,
+            afterTabId: sourcePlacement.afterTabId
+          }
+        : {}),
       command: opts.command,
       cwd: opts.cwd,
       ...(opts.env ? { env: opts.env } : {}),

@@ -1,5 +1,6 @@
 import type { RuntimeMobileSessionTabsSnapshot } from '../../../../shared/runtime-session-contracts'
 import { selectMobileSessionTab } from '../../session-tabs/mobile-session-tab-selection'
+import { insertTabIdIntoOrder } from '../../../../shared/workspace-layout/tab-order'
 
 type SessionTabGroup = NonNullable<RuntimeMobileSessionTabsSnapshot['tabGroups']>[number]
 
@@ -14,9 +15,10 @@ export function applyBrowserSessionTabSelection(args: {
   snapshot: RuntimeMobileSessionTabsSnapshot
   tabId: string
   targetGroupId?: string
+  afterTabId?: string
   focusesHost: boolean
 }): BrowserSessionTabSelectionResult {
-  const { snapshot, tabId, targetGroupId, focusesHost } = args
+  const { snapshot, tabId, targetGroupId, afterTabId, focusesHost } = args
   const groups = snapshot.tabGroups ?? []
   const placedInTargetGroup =
     targetGroupId !== undefined && groups.some((group) => group.id === targetGroupId)
@@ -27,7 +29,9 @@ export function applyBrowserSessionTabSelection(args: {
         if (group.id === targetGroupId) {
           return {
             ...group,
-            tabOrder: [...withoutTab, tabId],
+            tabOrder: afterTabId
+              ? insertTabIdIntoOrder(withoutTab, snapshot.tabs, tabId, false, afterTabId)
+              : [...withoutTab, tabId],
             ...(focusesHost ? { activeTabId: tabId } : {})
           }
         }

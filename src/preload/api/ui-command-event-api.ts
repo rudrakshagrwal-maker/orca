@@ -1,6 +1,7 @@
 import type {
-  RuntimeEditorTabReveal,
-  RuntimeFileOpenPosition
+  RuntimeEditorDiffOpen,
+  RuntimeEditorFileOpen,
+  RuntimeEditorTabReveal
 } from '../../shared/file-access/runtime-editor-file-open'
 import type { JiraQuickFilterState } from '../../shared/jira/jira-quick-filters'
 import type {
@@ -10,7 +11,10 @@ import type {
 import type { BrowserTabCreateRequest } from '../../shared/browser-tab-create-request'
 import type { MarkdownDocument } from '../../shared/file-listing/file-document'
 import type { PersistedUIState } from '../../shared/persisted-ui-state-types'
-import type { DesktopSettingsTarget, ProjectFold } from '../../shared/rpc-contract/desktop-action-params'
+import type {
+  DesktopSettingsTarget,
+  ProjectFold
+} from '../../shared/rpc-contract/desktop-action-params'
 import type { TuiAgent } from '../../shared/agent-launch/catalog/tui-agent'
 import type {
   AgentLaunchTabPublishReply,
@@ -31,7 +35,6 @@ import type {
   AgentPaneActivityReply,
   AgentPaneActivityRequest
 } from '../../shared/agent-status/presentation/agent-list-status'
-import type { RuntimeNavigationTarget } from '../../shared/runtime-navigation'
 import type {
   ProjectMovePauseRequest,
   ProjectMovePauseResponse
@@ -279,28 +282,9 @@ export type UiCommandEventApi = {
     callback: (request: TerminalPaneMoveToNewTabRequest) => void
   ) => () => void
   replyTerminalPaneMoveToNewTab?: (reply: TerminalPaneMoveToNewTabReply) => void
-  onOpenFileFromMobile: (
-    callback: (data: {
-      worktreeId: string
-      filePath: string
-      relativePath: string
-      runtimeEnvironmentId?: string | null
-      navigation?: RuntimeNavigationTarget
-      position?: RuntimeFileOpenPosition
-    }) => void
-  ) => () => void
+  onOpenFileFromMobile: (callback: (data: RuntimeEditorFileOpen) => void) => () => void
   onRevealEditorTabFromRuntime: (callback: (data: RuntimeEditorTabReveal) => void) => () => void
-  onOpenDiffFromMobile: (
-    callback: (data: {
-      worktreeId: string
-      filePath: string
-      relativePath: string
-      staged: boolean
-      oldPath?: string
-      runtimeEnvironmentId?: string | null
-      navigation?: RuntimeNavigationTarget
-    }) => void
-  ) => () => void
+  onOpenDiffFromMobile: (callback: (data: RuntimeEditorDiffOpen) => void) => () => void
   onCloseTerminal: (callback: (target: TerminalSurfaceCloseTarget) => void) => () => void
   onTerminalTabCloseRequest: (callback: (request: TerminalTabCloseRequest) => void) => () => void
   respondTerminalTabClose: (response: TerminalTabCloseResponse) => void

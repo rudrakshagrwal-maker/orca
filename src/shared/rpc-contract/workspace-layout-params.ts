@@ -111,6 +111,7 @@ const OpenEditorTabCommand = z.object({
   file: EditorFileRecord.optional(),
   view: EditorViewRecord.optional(),
   groupId: z.string().min(1).optional(),
+  afterTabId: z.string().min(1).optional(),
   /** Where in the group a reopened tab goes back to. */
   index: z.number().int().nonnegative().optional(),
   preview: z.literal(true).optional(),

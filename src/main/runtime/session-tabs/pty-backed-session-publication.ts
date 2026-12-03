@@ -7,6 +7,7 @@ import { getLatestPtyTitle } from '../workspaces/process-listing/runtime-worktre
 import type { OrcaRuntimeWithBuildPtyTerminalSummary as PtyTerminalSummaryMethods } from '../terminal/query/pty-terminal-summary'
 import type { RuntimeMobileSessionTabsSnapshot } from '../../../shared/runtime-session-contracts'
 import type { RuntimeMobileSessionTerminalTab } from '../../../shared/runtime-mobile-session-tab-contracts'
+import { insertTabIdIntoOrder } from '../../../shared/workspace-layout/tab-order'
 import {
   buildMaterializedHeadlessParentLayout,
   getHeadlessMobileSessionGroupId
@@ -47,6 +48,7 @@ export abstract class OrcaRuntimeWithPublishPtyBackedMobileSessionTerminal exten
       title: string | null
       activate: boolean
       selectIfNoActiveTab?: boolean
+      sourcePlacement?: { groupId: string; afterTabId: string }
       startupCwd?: string
       viewMode?: 'terminal' | 'chat'
       split?: { splitFromLeafId: string; direction: 'horizontal' | 'vertical' }
@@ -175,6 +177,29 @@ export abstract class OrcaRuntimeWithPublishPtyBackedMobileSessionTerminal exten
       ),
       ...(existing?.tabGroupLayout ? { tabGroupLayout: existing.tabGroupLayout } : {}),
       tabs
+    }
+    const placement = args.sourcePlacement
+    const sourceGroup = placement
+      ? next.tabGroups?.find(
+          (group) => group.id === placement.groupId && group.tabOrder.includes(placement.afterTabId)
+        )
+      : undefined
+    if (!existingTab && sourceGroup && placement && next.tabGroups) {
+      const savedTabs = this.getWorkspaceSessionForWorktree(worktreeId)?.unifiedTabs?.[worktreeId]
+      next.tabGroups = next.tabGroups.map((group) => ({
+        ...group,
+        ...(group !== sourceGroup && group.activeTabId === args.tabId ? { activeTabId: null } : {}),
+        tabOrder:
+          group === sourceGroup
+            ? insertTabIdIntoOrder(
+                group.tabOrder,
+                savedTabs ?? [],
+                args.tabId,
+                false,
+                placement.afterTabId
+              )
+            : group.tabOrder.filter((id) => id !== args.tabId)
+      }))
     }
     if (tab.isActive) {
       const group = next.tabGroups?.find((candidate) => candidate.tabOrder.includes(args.tabId))

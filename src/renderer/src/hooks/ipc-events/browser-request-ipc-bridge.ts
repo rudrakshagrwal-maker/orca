@@ -82,7 +82,7 @@ export function registerBrowserRequestIpcBridge(unsubs: (() => void)[]): void {
           })
           return
         }
-        // Why: CLI-created tabs should land in the active browser tab's group, not the terminal's UI-active group.
+        // A source-less background open can reuse the active browser's group.
         const activeBrowserTabId = store.activeBrowserTabIdByWorktree[worktreeId]
         const activeBrowserUnifiedTab = activeBrowserTabId
           ? (store.unifiedTabsByWorktree[worktreeId] ?? []).find(
@@ -98,6 +98,10 @@ export function registerBrowserRequestIpcBridge(unsubs: (() => void)[]): void {
               activeBrowserUnifiedTab?.groupId
             )
           : undefined
+        const afterTabId = data.sourcePlacement?.afterTabId
+        const sourceAnchor = afterTabId
+          ? store.unifiedTabsByWorktree[worktreeId]?.find((tab) => tab.id === afterTabId)
+          : undefined
 
         // Foreground explicit user opens; agent/automation/paired-device background opens stay in the browser group without moving this host’s view.
         const workspace = store.createBrowserTab(worktreeId, data.url, {
@@ -105,11 +109,13 @@ export function registerBrowserRequestIpcBridge(unsubs: (() => void)[]): void {
           browserPageId: data.browserPageId,
           ...(data.split && !browserPaneGroupId
             ? { split: browserTabSplitTarget(store, worktreeId, data.split, data.splitFromTabId) }
-            : {
-                targetGroupId:
-                  browserPaneGroupId ??
-                  (data.activate ? undefined : activeBrowserUnifiedTab?.groupId)
-              }),
+            : sourceAnchor
+              ? { afterTabId: sourceAnchor.id }
+              : {
+                  targetGroupId:
+                    browserPaneGroupId ??
+                    (data.activate ? undefined : activeBrowserUnifiedTab?.groupId)
+                }),
           // A split open asked to see the page beside the caller: show it there, keeping focus.
           ...(browserPaneGroupId ? { showInGroup: true } : {}),
           sessionProfileId: data.sessionProfileId,

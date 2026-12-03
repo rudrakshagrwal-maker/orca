@@ -196,14 +196,23 @@ export function registerRuntimeWindowLifecycle(
     moveSessionTab: (worktreeId: string, move: RuntimeMobileSessionTabMove) =>
       send('ui:moveSessionTab', { worktreeId, ...move }),
     movePaneToNewTab: (move) => requestTerminalPaneMoveFromRenderer(mainWindow, move),
-    openFile: (worktreeId, filePath, relativePath, runtimeEnvironmentId?, navigation?, position?) =>
+    openFile: (
+      worktreeId,
+      filePath,
+      relativePath,
+      runtimeEnvironmentId,
+      navigation,
+      position,
+      sourcePlacement
+    ) =>
       send('ui:openFileFromMobile', {
         worktreeId,
         filePath,
         relativePath,
         runtimeEnvironmentId,
         ...(navigation ? { navigation } : {}),
-        ...(position ? { position } : {})
+        ...(position ? { position } : {}),
+        ...(sourcePlacement ? { sourcePlacement } : {})
       }),
     revealEditorTab: (reveal) => send('ui:revealEditorTabFromRuntime', reveal),
     openDiff: (
@@ -213,7 +222,8 @@ export function registerRuntimeWindowLifecycle(
       staged,
       runtimeEnvironmentId?,
       navigation?,
-      oldPath?
+      oldPath?,
+      sourcePlacement?
     ) =>
       send('ui:openDiffFromMobile', {
         worktreeId,
@@ -222,7 +232,8 @@ export function registerRuntimeWindowLifecycle(
         staged,
         runtimeEnvironmentId,
         ...(navigation ? { navigation } : {}),
-        ...(oldPath ? { oldPath } : {})
+        ...(oldPath ? { oldPath } : {}),
+        ...(sourcePlacement ? { sourcePlacement } : {})
       }),
     closeTerminal: (tabId) => send('ui:closeTerminal', { kind: 'tab', tabId }),
     closeTerminalPane: (tabId, leafId) => send('ui:closeTerminal', { kind: 'pane', tabId, leafId }),

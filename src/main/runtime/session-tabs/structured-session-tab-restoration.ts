@@ -111,6 +111,12 @@ export abstract class OrcaRuntimeWithRestoreStructuredAgentSessionTabsOnce exten
   async publishStructuredAgentSessionTab(
     input: StructuredSessionTabPublicationInput
   ): Promise<void> {
+    const placement =
+      input.placement ??
+      (input.placedByWindow ? undefined : this.runtimeTabPlacement(input.workspaceId))
+    if (placement && !input.placement) {
+      input = { ...input, placement }
+    }
     input.workspaceAuthority?.check()
     const { tabId, current, eligible } = await admitStructuredSessionTabPublication(input, () =>
       input.workspaceAuthority

@@ -63,6 +63,7 @@ export async function createExistingWorktreeWorkerTerminal(args: {
   runtime: OrcaRuntimeService
   worktreeId: string
   agent: TuiAgent
+  parentTerminalHandle?: string
   launchPreferences?: AgentLaunchPreferences
   taskId: string
   effects: WorkerEffect[]
@@ -72,6 +73,7 @@ export async function createExistingWorktreeWorkerTerminal(args: {
     startupAgent: args.agent,
     launchSource: 'orchestration',
     suppressStartupUpdatePrompt: true,
+    ...(args.parentTerminalHandle ? { parentTerminalHandle: args.parentTerminalHandle } : {}),
     ...(args.launchPreferences ? { launchPreferences: args.launchPreferences } : {}),
     title: `worker-${args.taskId}`,
     // Worker creation is background work and must not pull the sidebar away.

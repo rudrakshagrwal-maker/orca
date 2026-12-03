@@ -218,6 +218,7 @@ export abstract class OrcaRuntimeWithCloseStructuredAgentSessionTab extends Orca
       snapshot,
       tabId: tab.id,
       ...(targetGroupId !== undefined ? { targetGroupId } : {}),
+      ...(options.afterTabId ? { afterTabId: options.afterTabId } : {}),
       focusesHost
     })
     this.storeMobileSessionSnapshot(worktreeId, nextSnapshot)

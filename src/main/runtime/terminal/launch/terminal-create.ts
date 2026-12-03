@@ -63,7 +63,20 @@ export abstract class OrcaRuntimeWithCreateTerminal extends OrcaRuntimeWithTermi
         throw new Error('runtime_unavailable')
       }
       const workspace = await this.resolveTerminalCreateLaunchScope(selector, opts, ...evidence)
-      const launchOpts = await this.resolveAgentTerminalCreateOptions(workspace, opts)
+      const sourcePlacement =
+        !opts.reopensPane && !opts.targetGroupId && !opts.afterTabId
+          ? this.runtimeTabPlacement(workspace.id, opts.parentTerminalHandle)
+          : undefined
+      const launchOpts = await this.resolveAgentTerminalCreateOptions(
+        workspace,
+        sourcePlacement
+          ? {
+              ...opts,
+              targetGroupId: sourcePlacement.groupId,
+              afterTabId: sourcePlacement.afterTabId
+            }
+          : opts
+      )
       const launchTitleAt = { sequence: this.nextTitleObservationSequence(), epochMs: Date.now() }
       let cwd = this.resolveWorkspaceTerminalStartupCwd(workspace, launchOpts.cwd) ?? workspace.path
       const session = this.getWorkspaceSessionForWorktree(workspace.id)
@@ -262,6 +275,7 @@ export abstract class OrcaRuntimeWithCreateTerminal extends OrcaRuntimeWithTermi
             title: launch.effectiveTitle ?? null,
             activate: presentation === 'focused',
             selectIfNoActiveTab: presentation !== 'background',
+            ...(sourcePlacement ? { sourcePlacement } : {}),
             ...(launch.effectiveViewMode ? { viewMode: launch.effectiveViewMode } : {}),
             ...(savedStartupCwd !== workspace.path ? { startupCwd: savedStartupCwd } : {})
           })
@@ -310,7 +324,18 @@ export abstract class OrcaRuntimeWithCreateTerminal extends OrcaRuntimeWithTermi
     }
     // The renderer owns this spawn, so this process cannot see when it is requested.
     opts.onPtySpawnDispatched?.()
-    const terminal = await createDesktopTerminal(this, opts, presentation)
+    const parentWorktreeId = opts.parentTerminalHandle
+      ? this.getTerminalWorktreeIdForHandle(opts.parentTerminalHandle)
+      : null
+    const placement = parentWorktreeId
+      ? this.runtimeTabPlacement(parentWorktreeId, opts.parentTerminalHandle)
+      : undefined
+    const terminal = await createDesktopTerminal(
+      this,
+      opts,
+      presentation,
+      parentWorktreeId && placement ? { worktreeId: parentWorktreeId, ...placement } : undefined
+    )
     recordAgentLaunchParent(
       this,
       { kind: 'terminal', handle: terminal.handle },

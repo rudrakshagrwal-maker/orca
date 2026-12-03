@@ -15,22 +15,30 @@ export function createOrchestrationCompatibilityEnvelope(
   }
 }
 
-/** The chat a launch or browser command came from, so the host can show its agent or page there.
- *  Only a same-host session can be named: host-stamped (WSL) environments send nothing. */
-export function createChatCallerEvidence(
+/** Identify the caller for tab placement on the same host, without sending launch credentials. */
+function createTabCallerEvidence(
   env: NodeJS.ProcessEnv
 ): RuntimeOrchestrationEnvelope['orchestrationCompatibilityEvidence'] {
   const agentSessionId = readInjectedAgentSessionId(env)
-  if (!agentSessionId || readOrchestrationCompatibilityEvidence(env)?.host) {
-    return undefined
+  const source = readOrchestrationCompatibilityEvidence(env)
+  const caller = {
+    ...(agentSessionId && !source?.host ? { agentSessionId } : {}),
+    ...(source?.paneKey ? { paneKey: source.paneKey } : {}),
+    ...(source?.terminalHandle ? { terminalHandle: source.terminalHandle } : {})
   }
-  return { agentSessionId }
+  return Object.keys(caller).length > 0 ? caller : undefined
 }
 
 const AGENT_LAUNCH_METHODS: ReadonlySet<string> = new Set(['agent.launch', 'agent.launchReplay'])
 
-function namesChatCaller(method: string): boolean {
-  return AGENT_LAUNCH_METHODS.has(method) || method.startsWith('browser.')
+function usesTabCaller(method: string): boolean {
+  return (
+    AGENT_LAUNCH_METHODS.has(method) ||
+    method === 'terminal.create' ||
+    method === 'files.open' ||
+    method === 'files.openDiff' ||
+    method.startsWith('browser.')
+  )
 }
 
 /** The caller evidence one request carries, read from this process's environment once. */
@@ -38,7 +46,7 @@ export class OrchestrationRequestEvidence {
   private readonly orchestration: RuntimeOrchestrationEnvelope
   // A chat's session id means nothing on another server, so reads there go like a shell's.
   private readonly remoteRead: RuntimeOrchestrationEnvelope
-  private readonly chatCaller: RuntimeOrchestrationEnvelope['orchestrationCompatibilityEvidence']
+  private readonly tabCaller: RuntimeOrchestrationEnvelope['orchestrationCompatibilityEvidence']
 
   constructor(env: NodeJS.ProcessEnv) {
     this.orchestration = createOrchestrationCompatibilityEnvelope(env)
@@ -48,7 +56,7 @@ export class OrchestrationRequestEvidence {
       ...this.orchestration,
       orchestrationCompatibilityEvidence: Object.keys(shell).length > 0 ? shell : undefined
     }
-    this.chatCaller = createChatCallerEvidence(env)
+    this.tabCaller = createTabCallerEvidence(env)
   }
 
   envelopeFor(
@@ -62,8 +70,8 @@ export class OrchestrationRequestEvidence {
         compatibilityInvocationId: request.requestId ?? base.compatibilityInvocationId
       }
     }
-    return namesChatCaller(method) && !request.remote && this.chatCaller
-      ? { orchestrationCompatibilityEvidence: this.chatCaller }
+    return usesTabCaller(method) && !request.remote && this.tabCaller
+      ? { orchestrationCompatibilityEvidence: this.tabCaller }
       : {}
   }
 }

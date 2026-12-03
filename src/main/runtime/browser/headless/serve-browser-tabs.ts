@@ -51,7 +51,9 @@ export class ServeBrowserTabs {
   /** Opens main has not answered yet, by page id: the page's latest address, which the open saves. */
   private readonly pendingOpens = new Map<string, ServeBrowserPageState>()
 
-  opened(page: ServeBrowserPageState & { profileId?: string; groupId?: string }): void {
+  opened(
+    page: ServeBrowserPageState & { profileId?: string; groupId?: string; afterTabId?: string }
+  ): void {
     // Main commits the tab layout before its page address is saved.
     if (ORCA_LAYOUT_OWNER_IS_MAIN && this.deps.applyLayout) {
       this.openThroughLayout(page, this.deps.applyLayout)
@@ -181,7 +183,7 @@ export class ServeBrowserTabs {
   }
 
   private openThroughLayout(
-    page: ServeBrowserPageState & { profileId?: string; groupId?: string },
+    page: Parameters<ServeBrowserTabs['opened']>[0],
     applyLayout: LayoutApply
   ): void {
     const { worktreeId, pageId } = page
@@ -199,7 +201,8 @@ export class ServeBrowserTabs {
       workspace: worktreeId,
       pageId,
       ...(page.profileId ? { profileId: page.profileId } : {}),
-      ...(page.groupId ? { groupId: page.groupId } : {})
+      ...(page.groupId ? { groupId: page.groupId } : {}),
+      ...(page.afterTabId ? { afterTabId: page.afterTabId } : {})
     }
     void this.applyLogged(applyLayout, worktreeId, command).then((ok) => {
       const latest = this.pendingOpens.get(pageId)

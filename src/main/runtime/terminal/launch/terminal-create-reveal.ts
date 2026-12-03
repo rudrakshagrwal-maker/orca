@@ -70,6 +70,12 @@ export function revealCreatedTerminal(args: {
           ...(launchToken ? { launchToken } : {}),
           ...(launchOpts.launchAgent ? { launchAgent: launchOpts.launchAgent } : {}),
           ...(launchOpts.viewMode ? { viewMode: launchOpts.viewMode } : {}),
+          ...(!adoptedStablePane && launchOpts.targetGroupId
+            ? { targetGroupId: launchOpts.targetGroupId }
+            : {}),
+          ...(!adoptedStablePane && launchOpts.afterTabId
+            ? { afterTabId: launchOpts.afterTabId }
+            : {}),
           activate: presentation === 'focused',
           ...(presentation ? { presentation } : {}),
           ...terminalRevealViewerOptions(opts),

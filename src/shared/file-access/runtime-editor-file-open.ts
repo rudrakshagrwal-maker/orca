@@ -12,7 +12,7 @@ export type RuntimeFileOpenPosition = {
   column?: number
 }
 
-/** A file main opened itself, which a window shows: layout-owner builds, local window only. */
+/** A runtime file-open request or the details of a main-owned open the window should show. */
 export type RuntimeEditorFileOpen = {
   worktreeId: string
   filePath: string
@@ -20,6 +20,12 @@ export type RuntimeEditorFileOpen = {
   runtimeEnvironmentId?: string | null
   navigation?: RuntimeNavigationTarget
   position?: RuntimeFileOpenPosition
+  sourcePlacement?: { groupId: string; afterTabId: string }
+}
+
+export type RuntimeEditorDiffOpen = Omit<RuntimeEditorFileOpen, 'position'> & {
+  staged: boolean
+  oldPath?: string
 }
 
 /** `frameSeq`: the layout stream position whose frame draws the tab. */

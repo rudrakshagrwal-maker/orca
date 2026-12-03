@@ -7,7 +7,7 @@ import {
   type RichMarkdownContextMenuCommandPayload,
   type RichMarkdownContextMenuTableTarget
 } from '../../shared/rich-markdown-context-menu'
-import type { RuntimeNavigationTarget } from '../../shared/runtime-navigation'
+import type { RuntimeEditorDiffOpen } from '../../shared/file-access/runtime-editor-file-open'
 import type { TerminalSurfaceCloseTarget } from '../../shared/workspace-layout/terminal-surface-close-target'
 import type { ClipboardImageThumbnail } from '../../shared/clipboard-image'
 import type { ReadClipboardTextOptions } from '../../shared/clipboard-text'
@@ -18,29 +18,9 @@ import type {
 import type { PreloadApi } from '../api-types'
 
 export const uiClipboardAndWindowControlsApi = {
-  onOpenDiffFromMobile: (
-    callback: (data: {
-      worktreeId: string
-      filePath: string
-      relativePath: string
-      staged: boolean
-      oldPath?: string
-      runtimeEnvironmentId?: string | null
-      navigation?: RuntimeNavigationTarget
-    }) => void
-  ): (() => void) => {
-    const listener = (
-      _event: Electron.IpcRendererEvent,
-      data: {
-        worktreeId: string
-        filePath: string
-        relativePath: string
-        staged: boolean
-        oldPath?: string
-        runtimeEnvironmentId?: string | null
-        navigation?: RuntimeNavigationTarget
-      }
-    ) => callback(data)
+  onOpenDiffFromMobile: (callback: (data: RuntimeEditorDiffOpen) => void): (() => void) => {
+    const listener = (_event: Electron.IpcRendererEvent, data: RuntimeEditorDiffOpen) =>
+      callback(data)
     ipcRenderer.on('ui:openDiffFromMobile', listener)
     return () => ipcRenderer.removeListener('ui:openDiffFromMobile', listener)
   },

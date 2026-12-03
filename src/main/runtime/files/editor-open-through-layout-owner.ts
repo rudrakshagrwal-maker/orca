@@ -26,6 +26,7 @@ export type EditorOpenHost = {
 export function createRuntimeEditorFileOpener(
   host: Pick<EditorOpenHost, 'applyLayoutCommand' | 'groupFor' | 'publishHeadlessTabs'> & {
     getNotifier(): RuntimeNotifier | null | undefined
+    placementFor?(worktreeId: string): { groupId: string; afterTabId: string } | undefined
   }
 ): RuntimeFileCommandHost['openFile'] {
   return async (worktreeId, filePath, relativePath, runtimeEnvironmentId, navigation, position) => {
@@ -33,7 +34,16 @@ export function createRuntimeEditorFileOpener(
       throw new Error('chat_scratch_not_openable')
     }
     const notifier = host.getNotifier()
-    const open = { worktreeId, filePath, relativePath, runtimeEnvironmentId, navigation, position }
+    const sourcePlacement = host.placementFor?.(worktreeId)
+    const open = {
+      worktreeId,
+      filePath,
+      relativePath,
+      runtimeEnvironmentId,
+      navigation,
+      position,
+      ...(sourcePlacement ? { sourcePlacement } : {})
+    }
     if (ORCA_LAYOUT_OWNER_IS_MAIN || !notifier?.openFile) {
       await openEditorFileThroughLayoutOwner(
         {
@@ -71,8 +81,10 @@ export async function openEditorFileThroughLayoutOwner(
     },
     createdAt: Date.now()
   }
-  const groupId = host.groupFor(open.worktreeId)
-  let reply = await host.applyLayoutCommand(groupId ? { ...command, groupId } : command)
+  const groupId = open.sourcePlacement?.groupId ?? host.groupFor(open.worktreeId)
+  let reply = await host.applyLayoutCommand(
+    groupId ? { ...command, groupId, ...open.sourcePlacement } : command
+  )
   // The reported group may have closed; retry with main's fallback placement.
   if (!reply.ok && reply.code === 'group_not_found' && groupId) {
     reply = await host.applyLayoutCommand(command)
@@ -97,12 +109,18 @@ export function openEditorFileInWindow(
   if (!notifier?.openFile) {
     throw new Error('renderer_unavailable')
   }
+  const view: [EditorFileOpen['position']?, EditorFileOpen['sourcePlacement']?] =
+    open.sourcePlacement
+      ? [open.position, open.sourcePlacement]
+      : open.position
+        ? [open.position]
+        : []
   notifier.openFile(
     open.worktreeId,
     open.filePath,
     open.relativePath,
     open.runtimeEnvironmentId,
     open.navigation,
-    ...(open.position ? [open.position] : [])
+    ...view
   )
 }

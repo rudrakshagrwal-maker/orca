@@ -17,7 +17,11 @@ import {
   updateGroup
 } from '../slices/tabs/tab-group-state'
 import { pushRecentTabId, sanitizeRecentTabIds } from '../slices/tabs/tab-selection-history'
-import { dedupeTabOrder } from '../../../../shared/workspace-layout/tab-order'
+import {
+  applyTabOrderSortValues,
+  dedupeTabOrder,
+  insertTabIdIntoOrder
+} from '../../../../shared/workspace-layout/tab-order'
 import { createNonSecureContextUuid as createBrowserUuid } from '../../../../shared/non-secure-context-uuid'
 import { emptySplitGroup, splitGroupEntries } from '../slices/tabs/tabs-group-actions'
 import { ownsGlobalSelection } from '../workspaces/selection/global-selection-owner'
@@ -42,6 +46,7 @@ export function createTerminalTabCreationActions(
   return {
     createTab: (worktreeId, targetGroupId, shellOverride, options) => {
       let tab!: TerminalTab
+      let appliedAfterTabId: string | undefined
       const split = options?.split
       const splitGroupId = split ? createBrowserUuid() : undefined
       set((current) => {
@@ -60,8 +65,23 @@ export function createTerminalTabCreationActions(
         const worktreeActiveGroupId =
           splitEntries?.activeGroupId ?? current.activeGroupIdByWorktree[worktreeId]
         const worktreeLayout = splitEntries?.layout ?? current.layoutByWorktree[worktreeId]
-        const requestedGroupId = splitGroupId ?? targetGroupId
         const orphanTerminalIds = getOrphanTerminalIds(s, worktreeId)
+        const existingUnifiedTabs = s.unifiedTabsByWorktree[worktreeId] ?? []
+        const afterTabId = options?.afterTabId
+        const anchor =
+          !split && afterTabId
+            ? existingUnifiedTabs.find(
+                (entry) =>
+                  (entry.id === afterTabId || entry.entityId === afterTabId) &&
+                  !orphanTerminalIds.has(entry.id)
+              )
+            : undefined
+        const anchorGroup = anchor
+          ? worktreeGroups?.find(
+              (group) => group.id === anchor.groupId && group.tabOrder.includes(anchor.id)
+            )
+          : undefined
+        const requestedGroupId = splitGroupId ?? anchorGroup?.id ?? targetGroupId
         // Seam records are built once below from the orphan IDs; this cleans only the orphans' caches.
         const orphanCleanupPatch = buildOrphanTerminalCompanionCleanupPatch(
           s,
@@ -149,7 +169,6 @@ export function createTerminalTabCreationActions(
             : createdGroup
               ? group.id
               : worktreeActiveGroupId
-        const existingUnifiedTabs = s.unifiedTabsByWorktree[worktreeId] ?? []
         const existingTerminalTab = findTabByEntityInGroup(
           s.unifiedTabsByWorktree,
           worktreeId,
@@ -204,7 +223,20 @@ export function createTerminalTabCreationActions(
           // Why: omit for non-agent tabs so they keep the implicit 'terminal' view mode.
           ...(options?.viewMode ? { viewMode: options.viewMode } : {})
         }
-        const nextGroupOrder = dedupeTabOrder([...cleanedGroupOrder, unifiedTab.id])
+        appliedAfterTabId =
+          !existingTerminalTab && anchorGroup?.id === group.id ? anchor?.id : undefined
+        const nextGroupOrder = appliedAfterTabId
+          ? insertTabIdIntoOrder(
+              cleanedGroupOrder,
+              existingUnifiedTabs,
+              unifiedTab.id,
+              false,
+              appliedAfterTabId
+            )
+          : dedupeTabOrder([...cleanedGroupOrder, unifiedTab.id])
+        const unifiedTabs = existingTerminalTab
+          ? existingUnifiedTabs
+          : [...existingUnifiedTabs, unifiedTab]
         const nextRecent = shouldActivate
           ? pushRecentTabId(sanitizeRecentTabIds(group.recentTabIds, nextGroupOrder), unifiedTab.id)
           : sanitizeRecentTabIds(cleanedTargetGroup.recentTabIds, nextGroupOrder)
@@ -227,7 +259,7 @@ export function createTerminalTabCreationActions(
           unifiedTabsByWorktree: replaceTabBuckets(current.unifiedTabsByWorktree, [
             [
               worktreeId,
-              existingTerminalTab ? existingUnifiedTabs : [...existingUnifiedTabs, unifiedTab]
+              appliedAfterTabId ? applyTabOrderSortValues(unifiedTabs, nextGroupOrder) : unifiedTabs
             ]
           ]),
           groupsByWorktree: replaceRecordEntries(current.groupsByWorktree, [
@@ -285,10 +317,14 @@ export function createTerminalTabCreationActions(
       })
       // Switch point: main writes the tab under these ids before any later command names it.
       if (ORCA_LAYOUT_OWNER_IS_MAIN) {
-        recordCreatedTerminalTabInLayoutOwner(get(), terminalTabCreateCommand(get(), tab), {
-          tab,
-          store: { getState: get, setState: (patch) => set(patch), subscribe }
-        })
+        recordCreatedTerminalTabInLayoutOwner(
+          get(),
+          {
+            ...terminalTabCreateCommand(get(), tab),
+            ...(appliedAfterTabId ? { afterTabId: appliedAfterTabId } : {})
+          },
+          { tab, store: { getState: get, setState: (patch) => set(patch), subscribe } }
+        )
       }
       if (options?.initialPtyId) {
         // Why: a tab born with a live PTY (CLI/runtime create) wakes the workspace like any other bind.

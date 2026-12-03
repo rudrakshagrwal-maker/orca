@@ -164,13 +164,15 @@ export async function publishAgentLaunchTabEarly(
   const running = trackRunningAgentLaunchPane({ worktreeId: workspace.id, paneKey })
   let publishing: ReturnType<typeof runtime.publishAgentLaunchTab>
   try {
+    const placement =
+      params.placement ?? runtime.runtimeTabPlacement?.(workspace.id, params.parentTerminalHandle)
     const request = {
       worktreeId: workspace.id,
       tabId: pane.tabId,
       leafId: pane.leafId,
       launchAgent: params.agent,
       viewMode: 'terminal' as const,
-      ...(params.placement ? { placement: params.placement } : {}),
+      ...(placement ? { placement } : {}),
       viewer: agentLaunchTabViewerRule(context, params.presentation),
       ...(params.prompt?.text ? { prompt: params.prompt.text } : {}),
       ...(params.operationId ? { operationId: params.operationId } : {})

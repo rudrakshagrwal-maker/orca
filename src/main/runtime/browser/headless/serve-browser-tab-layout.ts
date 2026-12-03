@@ -36,7 +36,7 @@ export function findSavedBrowserPage(
 export function withOpenedServeBrowserTab(
   hostId: ExecutionHostId,
   session: WorkspaceSessionState,
-  page: ServeBrowserPageState & { profileId?: string; groupId?: string }
+  page: ServeBrowserPageState & { profileId?: string; groupId?: string; afterTabId?: string }
 ): WorkspaceSessionState | null {
   if (findSavedBrowserPage(session, page.worktreeId, page.pageId)) {
     return null
@@ -50,7 +50,8 @@ export function withOpenedServeBrowserTab(
       workspace: page.worktreeId,
       pageId: page.pageId,
       ...(page.profileId ? { profileId: page.profileId } : {}),
-      ...(page.groupId ? { groupId: page.groupId } : {})
+      ...(page.groupId ? { groupId: page.groupId } : {}),
+      ...(page.afterTabId ? { afterTabId: page.afterTabId } : {})
     },
     { mintId: randomUUID, mintLeafId: randomUUID, now: () => now }
   )

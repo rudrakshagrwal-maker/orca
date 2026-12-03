@@ -256,6 +256,7 @@ function workerSurfaceFactory(
         runtime: args.runtime,
         worktreeId,
         agent,
+        parentTerminalHandle: args.params.parentTerminalHandle ?? args.params.from,
         ...(args.launchPreferences ? { launchPreferences: args.launchPreferences } : {}),
         taskId: args.taskId,
         effects: args.effects

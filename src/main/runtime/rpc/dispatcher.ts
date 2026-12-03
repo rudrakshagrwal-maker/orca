@@ -292,7 +292,11 @@ export class RpcDispatcher {
               compatibility.orchestrationCompatibilityCallerAuthority,
             orchestrationCompatibilityEvidence: request.orchestrationCompatibilityEvidence
           }),
-        request.orchestrationCompatibilityEvidence?.agentSessionId
+        request.orchestrationCompatibilityEvidence?.agentSessionId,
+        {
+          paneKey: request.orchestrationCompatibilityEvidence?.paneKey,
+          terminalHandle: request.orchestrationCompatibilityEvidence?.terminalHandle
+        }
       )
     }
     const result = await orchestrationMutations.run(

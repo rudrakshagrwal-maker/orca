@@ -40,6 +40,7 @@ export type OpenFileOptions = {
   executionHostId?: ExecutionHostId
   preview?: boolean
   targetGroupId?: string
+  afterTabId?: string
   recordReplacedPreview?: boolean
   suppressActiveRuntimeFallback?: boolean
   forceContentReload?: boolean
@@ -169,7 +170,11 @@ export type EditorFilesSlice = {
     relativePath: string,
     language: string,
     staged: boolean,
-    options?: EditorOpenTargetOptions & { selection?: EditorTabSelection; oldPath?: string }
+    options?: EditorOpenTargetOptions & {
+      selection?: EditorTabSelection
+      oldPath?: string
+      afterTabId?: string
+    }
   ) => void
   openBranchDiff: (
     worktreeId: string,

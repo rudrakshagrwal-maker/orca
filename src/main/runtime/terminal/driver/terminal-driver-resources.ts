@@ -197,6 +197,7 @@ export abstract class OrcaRuntimeWithTerminalDrivers extends OrcaRuntimeWithFitO
       getAvailableAuthoritativeWindow: () => this.getAvailableAuthoritativeWindow(),
       getOffscreenBrowserBackend: () => this.offscreenBrowserBackend,
       markHeadlessBrowserSessionTabActive: this.markHeadlessBrowserSessionTabActive.bind(this),
+      runtimeTabPlacement: (worktreeId) => this.runtimeTabPlacement(worktreeId),
       notifyHeadlessBrowserSessionTabsChanged: (worktreeId) =>
         this.notifyMobileSessionTabsChanged(worktreeId),
       readBrowserPageAnnotations: (browserPageId) =>

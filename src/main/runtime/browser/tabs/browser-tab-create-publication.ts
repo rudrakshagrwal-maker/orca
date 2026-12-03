@@ -30,6 +30,7 @@ export type BrowserTabCreatePublicationHost = {
 
 export type BrowserSessionTabSelectionOptions = {
   targetGroupId?: string
+  afterTabId?: string
   /** Required to force each caller to decide whether shared host selection moves. */
   focusesHost: boolean
   /** Paired origin and navigation audience travel together; absent for local creates. */
@@ -45,6 +46,7 @@ export type BrowserTabCreatePublication = {
   /** A link a page opened, not a create anyone asked for: its client has no pending focus, and no one picked it otherwise. */
   opensPageLink?: boolean
   targetGroupId?: string
+  afterTabId?: string
 }
 
 /** Host rows come from renderer create IPC or a derived session notification.
@@ -198,13 +200,14 @@ export function publishCreatedBrowserSessionTab(
     }
   }
   // Caller-only creates still need this call to place the tab in the requested group.
-  if (rules.marksSessionTabFocus && publication.focus.selects) {
+  if (rules.marksSessionTabFocus && (publication.focus.selects || publication.afterTabId)) {
     host.markHeadlessBrowserSessionTabActive?.(publication.worktreeId, publication.browserPageId, {
       ...(publication.targetGroupId !== undefined
         ? { targetGroupId: publication.targetGroupId }
         : {}),
+      ...(publication.afterTabId ? { afterTabId: publication.afterTabId } : {}),
       focusesHost: publication.focus.focusesHost,
-      ...(publication.clientNavigationId !== undefined
+      ...(publication.focus.selects && publication.clientNavigationId !== undefined
         ? {
             caller: {
               clientNavigationId: publication.clientNavigationId,

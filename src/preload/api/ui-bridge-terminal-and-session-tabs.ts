@@ -1,6 +1,6 @@
 import type {
-  RuntimeEditorTabReveal,
-  RuntimeFileOpenPosition
+  RuntimeEditorFileOpen,
+  RuntimeEditorTabReveal
 } from '../../shared/file-access/runtime-editor-file-open'
 import { ipcRenderer } from 'electron'
 import type { TerminalPaneSplitSource } from '../../shared/feature-education-telemetry'
@@ -21,7 +21,6 @@ import type {
   SleepingAgentLaunchConfig
 } from '../../shared/agent-session/lifecycle/agent-session-resume'
 import type { TuiAgent } from '../../shared/agent-launch/catalog/tui-agent'
-import type { RuntimeNavigationTarget } from '../../shared/runtime-navigation'
 import type {
   RuntimeMobileSessionTabMove,
   RuntimeTerminalCreateRequestPayload,
@@ -259,27 +258,9 @@ export const uiTerminalAndSessionTabsApi = {
     ipcRenderer.on('ui:moveSessionTab', listener)
     return () => ipcRenderer.removeListener('ui:moveSessionTab', listener)
   },
-  onOpenFileFromMobile: (
-    callback: (data: {
-      worktreeId: string
-      filePath: string
-      relativePath: string
-      runtimeEnvironmentId?: string | null
-      navigation?: RuntimeNavigationTarget
-      position?: RuntimeFileOpenPosition
-    }) => void
-  ): (() => void) => {
-    const listener = (
-      _event: Electron.IpcRendererEvent,
-      data: {
-        worktreeId: string
-        filePath: string
-        relativePath: string
-        runtimeEnvironmentId?: string | null
-        navigation?: RuntimeNavigationTarget
-        position?: RuntimeFileOpenPosition
-      }
-    ) => callback(data)
+  onOpenFileFromMobile: (callback: (data: RuntimeEditorFileOpen) => void): (() => void) => {
+    const listener = (_event: Electron.IpcRendererEvent, data: RuntimeEditorFileOpen) =>
+      callback(data)
     ipcRenderer.on('ui:openFileFromMobile', listener)
     return () => ipcRenderer.removeListener('ui:openFileFromMobile', listener)
   },

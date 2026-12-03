@@ -15,7 +15,10 @@ import {
   layoutFramesFlowing
 } from '@/runtime/workspace-layout/frames/layout-frame-position'
 import { framesDrawWorkspace } from '@/runtime/workspace-layout/frames/workspace-layout-frame-drawn-workspaces'
-import type { RuntimeEditorTabReveal } from '../../../../shared/file-access/runtime-editor-file-open'
+import type {
+  RuntimeEditorFileOpen,
+  RuntimeEditorTabReveal
+} from '../../../../shared/file-access/runtime-editor-file-open'
 import type { AppState } from '../../store/types'
 import type { EditorTabSelection } from '../../store/slices/editor/types/open-file'
 import {
@@ -40,6 +43,20 @@ function openRuntimeEditorTab(
   revealWorkspaceSurface(store, worktreeId)
   open(store, 'focus')
   store.setActiveTabType('editor', worktreeId)
+}
+
+function editorSourcePlacement(
+  store: AppState,
+  worktreeId: string,
+  source: RuntimeEditorFileOpen['sourcePlacement']
+) {
+  if (!source) {
+    return undefined
+  }
+  const anchor = store.unifiedTabsByWorktree[worktreeId]?.find(
+    (tab) => tab.id === source.afterTabId
+  )
+  return anchor ? { targetGroupId: anchor.groupId, afterTabId: anchor.id } : undefined
 }
 
 /** Show only if the window currently draws main’s editor tab. */
@@ -85,7 +102,15 @@ export function registerMobileAndTerminalCloseIpcBridge(
   const positionFile = createRuntimeFilePositionQueue(unsubs)
   unsubs.push(
     window.api.ui.onOpenFileFromMobile(
-      ({ worktreeId, filePath, relativePath, runtimeEnvironmentId, navigation, position }) => {
+      ({
+        worktreeId,
+        filePath,
+        relativePath,
+        runtimeEnvironmentId,
+        navigation,
+        position,
+        sourcePlacement
+      }) => {
         const basename = relativePath.split(/[\\/]/).pop() || relativePath
         openRuntimeEditorTab(worktreeId, navigation, (store, selection) => {
           // Use File Explorer’s creation path so grouped ordering and markdown bridges stay consistent.
@@ -98,7 +123,7 @@ export function registerMobileAndTerminalCloseIpcBridge(
               runtimeEnvironmentId,
               mode: 'edit'
             },
-            { selection }
+            { selection, ...editorSourcePlacement(store, worktreeId, sourcePlacement) }
           )
           positionFile(fileId, position, selection === 'focus')
         })
@@ -141,13 +166,15 @@ export function registerMobileAndTerminalCloseIpcBridge(
         staged,
         runtimeEnvironmentId,
         navigation,
-        oldPath
+        oldPath,
+        sourcePlacement
       }) => {
         openRuntimeEditorTab(worktreeId, navigation, (store, selection) =>
           // Why: mobile renders diffs from metadata; the editor-local Changes shortcut would send plain markdown back to mobile.
           store.openDiff(worktreeId, filePath, relativePath, detectLanguage(relativePath), staged, {
             runtimeEnvironmentId,
             selection,
+            ...editorSourcePlacement(store, worktreeId, sourcePlacement),
             ...(oldPath ? { oldPath } : {})
           })
         )

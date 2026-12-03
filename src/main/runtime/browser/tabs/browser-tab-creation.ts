@@ -29,6 +29,7 @@ export class RuntimeBrowserTabCreation {
       | 'getRuntimeBrowserPageRegistry'
       | 'getAvailableAuthoritativeWindow'
       | 'getOffscreenBrowserBackend'
+      | 'runtimeTabPlacement'
       | 'getAuthoritativeWindow'
       | 'markHeadlessBrowserSessionTabActive'
       | 'notifyHeadlessBrowserSessionTabsChanged'
@@ -71,6 +72,10 @@ export class RuntimeBrowserTabCreation {
       ? await this.host.resolveBrowserWorkspace(params.worktree)
       : undefined
     const worktreeId = worktree?.id
+    const sourcePlacement =
+      worktreeId && !params.split && !params.targetGroupId
+        ? this.host.runtimeTabPlacement?.(worktreeId)
+        : undefined
     const sessionPartition = browserSessionRegistry.resolveKnownPartition(params.profileId)
     if (!sessionPartition) {
       throw new BrowserError(
@@ -118,7 +123,8 @@ export class RuntimeBrowserTabCreation {
           url,
           title: '',
           ...(params.profileId ? { profileId: params.profileId } : {}),
-          ...(params.targetGroupId ? { groupId: params.targetGroupId } : {})
+          ...(params.targetGroupId ? { groupId: params.targetGroupId } : {}),
+          ...sourcePlacement
         })
       }
       publishCreatedBrowserSessionTab(this.host, {
@@ -128,7 +134,8 @@ export class RuntimeBrowserTabCreation {
         focus,
         ...(caller?.pairedDeviceId ? { clientNavigationId: caller.pairedDeviceId } : {}),
         ...(caller?.opensPageLink ? { opensPageLink: true } : {}),
-        targetGroupId: params.targetGroupId
+        targetGroupId: sourcePlacement?.groupId ?? params.targetGroupId,
+        ...(sourcePlacement ? { afterTabId: sourcePlacement.afterTabId } : {})
       })
       return { browserPageId: created.browserPageId }
     }
@@ -141,7 +148,8 @@ export class RuntimeBrowserTabCreation {
       focus.focusesHost,
       params.page,
       undefined,
-      params.split ? { direction: params.split, fromTabId: params.splitFromTabId } : undefined
+      params.split ? { direction: params.split, fromTabId: params.splitFromTabId } : undefined,
+      sourcePlacement
     )
 
     // Wait for operability, but retain the created id if mounting times out.

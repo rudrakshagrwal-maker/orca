@@ -140,6 +140,7 @@ export type LayoutCommand =
       /** What the tab shows beyond its file; not saved. */
       view?: LayoutEditorView
       groupId?: string
+      afterTabId?: string
       /** Placement in the group: at this index, else at its end. */
       index?: number
       preview?: boolean

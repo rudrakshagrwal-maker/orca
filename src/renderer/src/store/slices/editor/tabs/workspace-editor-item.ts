@@ -23,7 +23,8 @@ export function openWorkspaceEditorItem(
   targetGroupId?: string,
   selection: EditorTabSelection = 'focus',
   /** Where in its group a reopened tab goes back to. */
-  index?: number
+  index?: number,
+  afterTabId?: string
 ): string {
   const graphTab =
     contentType === 'git-graph'
@@ -71,6 +72,7 @@ export function openWorkspaceEditorItem(
         ? { executionHostId: getOpenFileExecutionHostId(file) }
         : {}),
       ...(resolvedGroupId ? { targetGroupId: resolvedGroupId } : {}),
+      ...(afterTabId ? { afterTabId } : {}),
       ...(selection === 'none' ? { activate: false } : {}),
       ...(selection === 'background' ? { recordFocus: false } : {})
     })
@@ -86,6 +88,7 @@ export function openWorkspaceEditorItem(
       groupId: resolvedGroupId,
       selection,
       index,
+      afterTabId,
       drawHere
     })
     if (sent) {

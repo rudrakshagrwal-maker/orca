@@ -25,8 +25,23 @@ import { RuntimeStagedFileSaves } from '../files/staged-file-save-commands'
 import { RuntimeFileWatches } from '../files/watch/file-watches'
 import { RuntimeTerminalPathResolver } from '../terminal/terminal-path-resolver'
 import type { RuntimeFileCommandHost } from '../files/file-command-host'
+import { getActiveRpcTabSource } from '../rpc/rpc-active-caller'
+import { resolveRuntimeTabPlacement } from '../session-tabs/runtime-tab-placement'
 
 export abstract class OrcaRuntimeWithFileCommands extends OrcaRuntimeWithPreservedBranchCleanup {
+  runtimeTabPlacement(worktreeId: string, parentTerminalHandle?: string) {
+    const source = getActiveRpcTabSource()
+    const handle = parentTerminalHandle ?? source?.terminalHandle
+    if (!handle && !source?.paneKey && !source?.agentSessionId) {
+      return undefined
+    }
+    const paneKey = (handle ? this.getTerminalPaneKey(handle) : null) ?? source?.paneKey
+    return resolveRuntimeTabPlacement(this.getWorkspaceSessionForWorktree(worktreeId), worktreeId, {
+      paneKey,
+      agentSessionId: source?.agentSessionId
+    })
+  }
+
   protected abstract hydrateHeadlessMobileSessionTabsFromWorkspaceSession(
     worktreeId?: string,
     options?: { force?: boolean }
@@ -109,6 +124,7 @@ export abstract class OrcaRuntimeWithFileCommands extends OrcaRuntimeWithPreserv
       getNotifier: () => this.notifier,
       applyLayoutCommand: (command) => this.applyLayoutCommand(command),
       groupFor: (id) => this.editorOpenGroupFor(id),
+      placementFor: (id) => this.runtimeTabPlacement(id),
       publishHeadlessTabs: (id) => {
         this.hydrateHeadlessMobileSessionTabsFromWorkspaceSession(id, { force: true })
         this.notifyMobileSessionTabsChanged(id)
@@ -129,6 +145,12 @@ export abstract class OrcaRuntimeWithFileCommands extends OrcaRuntimeWithPreserv
       if (!this.notifier?.openDiff) {
         throw new Error('renderer_unavailable')
       }
+      const sourcePlacement = this.runtimeTabPlacement(worktreeId)
+      const view: [string?, typeof sourcePlacement?] = sourcePlacement
+        ? [oldPath, sourcePlacement]
+        : oldPath
+          ? [oldPath]
+          : []
       this.notifier.openDiff(
         worktreeId,
         filePath,
@@ -136,7 +158,7 @@ export abstract class OrcaRuntimeWithFileCommands extends OrcaRuntimeWithPreserv
         staged,
         runtimeEnvironmentId,
         navigation,
-        ...(oldPath ? ([oldPath] as const) : [])
+        ...view
       )
     }
   }

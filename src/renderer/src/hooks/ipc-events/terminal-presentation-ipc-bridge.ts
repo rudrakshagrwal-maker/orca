@@ -109,6 +109,7 @@ export function registerTerminalPresentationIpcBridge(unsubs: (() => void)[]): v
             (ptyId
               ? store.createTab(worktreeId, targetGroupId, shellOverride, {
                   initialPtyId: ptyId,
+                  ...(afterTabId ? { afterTabId } : {}),
                   activate:
                     shouldActivate ||
                     agentLaunchViewer === 'focus-window' ||
@@ -132,17 +133,23 @@ export function registerTerminalPresentationIpcBridge(unsubs: (() => void)[]): v
                   worktreeId,
                   targetGroupId,
                   shellOverride,
-                  shouldActivate
-                    ? cwd
-                      ? { startupCwd: cwd }
-                      : undefined
-                    : {
-                        activate: false,
-                        recordInteraction: false,
+                  afterTabId
+                    ? {
+                        afterTabId,
+                        ...(shouldActivate ? {} : { activate: false, recordInteraction: false }),
                         ...(cwd ? { startupCwd: cwd } : {})
                       }
+                    : shouldActivate
+                      ? cwd
+                        ? { startupCwd: cwd }
+                        : undefined
+                      : {
+                          activate: false,
+                          recordInteraction: false,
+                          ...(cwd ? { startupCwd: cwd } : {})
+                        }
                 ))
-          if (afterTabId) {
+          if (afterTabId && reusedTab) {
             const unifiedTabs = useAppStore.getState().unifiedTabsByWorktree[worktreeId] ?? []
             const createdUnified = unifiedTabs.find((item) => item.entityId === tab.id)?.id
             const anchorUnified = unifiedTabs.find(

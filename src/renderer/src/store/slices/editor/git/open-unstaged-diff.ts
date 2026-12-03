@@ -107,7 +107,9 @@ export function createOpenUnstagedDiff(
           'diff',
           isPreview,
           editorItemTargetGroupId,
-          selection
+          selection,
+          undefined,
+          options?.afterTabId
         )
       )
     }

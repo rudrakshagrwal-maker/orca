@@ -1,6 +1,10 @@
 import type { WorkspaceMetadataSet } from '../../../../shared/worktree/workspace-metadata-set'
-import type { DesktopSettingsTarget, ProjectFold } from '../../../../shared/rpc-contract/desktop-action-params'
 import type {
+  DesktopSettingsTarget,
+  ProjectFold
+} from '../../../../shared/rpc-contract/desktop-action-params'
+import type {
+  RuntimeEditorFileOpen,
   RuntimeEditorTabReveal,
   RuntimeFileOpenPosition
 } from '../../../../shared/file-access/runtime-editor-file-open'
@@ -40,7 +44,10 @@ import type {
   AgentPaneActivityChange
 } from '../../../../shared/agent-status/presentation/agent-list-status'
 
-import type { DesktopTabCommand, DesktopTabCommandResult } from '../../../../shared/terminal-tab-command'
+import type {
+  DesktopTabCommand,
+  DesktopTabCommandResult
+} from '../../../../shared/terminal-tab-command'
 
 export type RuntimeNotifier = {
   runTabCommand?(command: DesktopTabCommand): Promise<DesktopTabCommandResult>
@@ -160,7 +167,8 @@ export type RuntimeNotifier = {
     relativePath: string,
     runtimeEnvironmentId?: string | null,
     navigation?: RuntimeNavigationTarget,
-    position?: RuntimeFileOpenPosition
+    position?: RuntimeFileOpenPosition,
+    sourcePlacement?: RuntimeEditorFileOpen['sourcePlacement']
   ): void
   /** Layout-owner builds: shows a tab main already wrote for a file it opened. */
   revealEditorTab?(reveal: RuntimeEditorTabReveal): void
@@ -171,7 +179,8 @@ export type RuntimeNotifier = {
     staged: boolean,
     runtimeEnvironmentId?: string | null,
     navigation?: RuntimeNavigationTarget,
-    oldPath?: string
+    oldPath?: string,
+    sourcePlacement?: RuntimeEditorFileOpen['sourcePlacement']
   ): void
   /** Closes the whole tab. */
   closeTerminal(tabId: string): void

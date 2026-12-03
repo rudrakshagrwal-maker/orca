@@ -33,6 +33,7 @@ export type BrowserClientPageOpeningHost = Pick<
   | 'getRuntimeBrowserPageRegistry'
   | 'markHeadlessBrowserSessionTabActive'
   | 'notifyHeadlessBrowserSessionTabsChanged'
+  | 'runtimeTabPlacement'
 >
 
 type ResolvedWorkspace = Awaited<ReturnType<RuntimeBrowserCommandHost['resolveBrowserWorkspace']>>
@@ -82,6 +83,7 @@ export async function createBrowserClientPage(
     clientKind: caller.clientKind
   })
   const browserPageId = params.page ?? randomUUID()
+  const sourcePlacement = params.targetGroupId ? undefined : host.runtimeTabPlacement?.(worktree.id)
   const executionHost = await host.resolveBrowserNetworkExecutionHost(worktree)
   const authority = host.getBrowserHostLeaseRegistry()
   const created = await createRuntimeBrowserClientPage(authority, {
@@ -110,7 +112,8 @@ export async function createBrowserClientPage(
     worktreeId: worktree.id,
     focus,
     clientNavigationId: caller.pairedDeviceId,
-    targetGroupId: params.targetGroupId
+    targetGroupId: sourcePlacement?.groupId ?? params.targetGroupId,
+    ...(sourcePlacement ? { afterTabId: sourcePlacement.afterTabId } : {})
   })
   if (url !== 'about:blank') {
     try {

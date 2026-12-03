@@ -14,7 +14,8 @@ export async function createBrowserTabInRenderer(
   requestedPageId?: string,
   /** Used only when `worktreeId` is unset and no workspace is active in the renderer. */
   fallbackWorktreeId?: string,
-  split?: { direction: BrowserTabSplitDirection; fromTabId?: string }
+  split?: { direction: BrowserTabSplitDirection; fromTabId?: string },
+  sourcePlacement?: BrowserTabCreateRequest['sourcePlacement']
 ): Promise<{ browserPageId: string }> {
   const rendererWebContents = host.getAuthoritativeWindow().webContents
   const requestId = randomUUID()
@@ -51,7 +52,8 @@ export async function createBrowserTabInRenderer(
       sessionPartition,
       activate,
       ...(fallbackWorktreeId ? { fallbackWorktreeId } : {}),
-      ...(split ? { split: split.direction, splitFromTabId: split.fromTabId } : {})
+      ...(split ? { split: split.direction, splitFromTabId: split.fromTabId } : {}),
+      ...(sourcePlacement ? { sourcePlacement } : {})
     }
     rendererWebContents.send('browser:requestTabCreate', request)
   })

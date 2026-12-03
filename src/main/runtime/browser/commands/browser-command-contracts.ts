@@ -54,6 +54,7 @@ export type RuntimeBrowserCommandHost = {
   getAvailableAuthoritativeWindow(): BrowserWindow | null
   /** Headless offscreen backend, or null where unsupported. */
   getOffscreenBrowserBackend(): BrowserBackend | null
+  runtimeTabPlacement?(worktreeId: string): { groupId: string; afterTabId: string } | undefined
   // Update snapshot focus or paired clients snap back to a terminal.
   markHeadlessBrowserSessionTabActive?(
     worktreeId: string | undefined,
