@@ -13,7 +13,6 @@ import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { AgentStateDot } from '@/components/AgentStateDot'
 import { RepoIconGlyph } from '@/components/repo/repo-icon'
 import type { RepoIcon } from '../../../../shared/repo-icon'
-import { DEFAULT_REPO_BADGE_COLOR } from '../../../../shared/repo-badge-color'
 import safureLogo from '@/assets/project-icons/safure.png?url'
 import ecovalleyLogo from '@/assets/project-icons/ecovalley.png?url'
 import a2zLogo from '@/assets/project-icons/a2z.png?url'
@@ -42,11 +41,20 @@ const PROJECT_LOGOS: Record<string, string> = { safure: safureLogo, ecovalley: e
 /** Company logo for RA's three companies, the two-letter tile for any other project. */
 export function ProjectTile({ name, icon, color }: { name: string; icon?: RepoIcon | null; color?: string }): React.JSX.Element {
   // Why: Orca's own per-project icon (Settings > Repository > Icon) wins, so a logo change needs no rebuild.
-  if (icon) return <RepoIconGlyph repoIcon={icon} color={color} className="ra-tile ra-logo" iconClassName="rounded-[5px]" />
+  if (icon) {
+    return (
+      <RepoIconGlyph
+        repoIcon={icon}
+        color={color}
+        className="ra-tile ra-logo"
+        iconClassName="rounded-none object-cover"
+      />
+    )
+  }
   const logo = PROJECT_LOGOS[name.toLowerCase()]
   return logo
     ? <img className="ra-tile ra-logo" src={logo} alt="" aria-hidden draggable={false} />
-    : <span className="ra-tile" style={color && color !== DEFAULT_REPO_BADGE_COLOR ? { color } : undefined} aria-hidden>{projectInitials(name)}</span>
+    : <span className="ra-tile" aria-hidden>{projectInitials(name)}</span>
 }
 
 export function projectInitials(name: string): string {
