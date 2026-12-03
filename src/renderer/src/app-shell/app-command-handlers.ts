@@ -14,11 +14,6 @@ import {
   resolveActiveWorkspaceDeleteTarget
 } from '../components/sidebar/workspace-actions/deletion/active-workspace-delete'
 import { useAppStore } from '../store/index'
-import { readMediaQuery } from '@/hooks/use-media-query'
-import {
-  TASKS_DRAWER_MEDIA_QUERY,
-  useTasksDrawer
-} from '../components/sidebar/tasks/tasks-drawer-state'
 
 import { resolveActiveTabRenameTarget } from './active-tab-rename-target'
 
@@ -136,13 +131,6 @@ export function createAppCommandHandlers(
       }
     ],
     ['sidebar.left.toggle', () => claim('sidebar.left.toggle', () => actions.toggleSidebar())],
-    [
-      'view.tasks',
-      () =>
-        activeView !== 'settings' &&
-        readMediaQuery(TASKS_DRAWER_MEDIA_QUERY) &&
-        claim('view.tasks', () => useTasksDrawer.getState().toggle())
-    ],
     [
       'sidebar.explorer.toggle',
       () =>

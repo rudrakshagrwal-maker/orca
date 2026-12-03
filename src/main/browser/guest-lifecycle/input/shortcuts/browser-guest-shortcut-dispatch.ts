@@ -52,7 +52,6 @@ export function forwardGuestShortcutInput(
   const page = ctx.browserPage !== false
   const keybindings = getKeybindings?.()
   const matchesRendererShortcut = (): boolean =>
-    keybindingMatchesAction('view.tasks', input, process.platform, keybindings) ||
     keybindingMatchesAction('worktree.navigateUp', input, process.platform, keybindings) ||
     keybindingMatchesAction('worktree.navigateDown', input, process.platform, keybindings) ||
     matchesGuestTabShortcut(input, process.platform, keybindings, isMobileEmulatorEnabled?.() ?? true)

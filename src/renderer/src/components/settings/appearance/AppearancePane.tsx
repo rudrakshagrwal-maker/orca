@@ -18,7 +18,6 @@ import {
   getLanguageEntries,
   getLayoutEntries,
   getIdleAgentSleepEntry,
-  getStatusBarEntries,
   getThemeEntries,
   getTypographyEntries,
   getZoomEntries
@@ -118,7 +117,7 @@ export function AppearancePane({
   )
   const windowSidebarSummary = t(
     'auto.components.settings.AppearancePane.windowSidebarSummary',
-    'Sidebar, status bar, and file explorer'
+    'Sidebar and window controls'
   )
 
   const interfaceSearchEntries = [
@@ -144,7 +143,6 @@ export function AppearancePane({
       title: windowSidebarTitle,
       description: windowSidebarSummary
     },
-    ...getStatusBarEntries(),
     ...getLayoutEntries()
   ]
 

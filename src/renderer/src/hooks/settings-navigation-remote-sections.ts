@@ -1,9 +1,5 @@
 // RA: Remove unused surfaces and their startup dependencies from the lean fork.
-import { getAdvancedPaneSearchEntries } from '@/components/settings/advanced/advanced-search'
-import { getDeveloperPermissionsPaneSearchEntries } from '@/components/settings/developer-permissions/developer-permissions-search'
-import { getExperimentalPaneSearchEntries } from '@/components/settings/advanced/experimental-search'
 
-import { getPrivacyPaneSearchEntries } from '@/components/settings/privacy/privacy-search'
 import { getRepositoryPaneSearchEntries } from '@/components/settings/repository/repository-search'
 import { buildSettingsProjectList } from '@/components/settings/navigation/settings-project-list'
 import { getSshPaneSearchEntries } from '@/components/settings/ssh/ssh-search'
@@ -12,24 +8,13 @@ import type { Translate } from '@/i18n/use-translate'
 import type { SettingsNavSection } from '@/components/settings/navigation/settings-navigation-types'
 import { getRepoKindLabel } from '../../../shared/repo-kind'
 import type { Repo } from '../../../shared/repo-types'
-import {
-  Bug,
-  Cable,
-  FlaskConical,
-  Lock,
-  Server,
-  ShieldCheck,
-  SlidersHorizontal,
-  Wrench
-} from 'lucide-react'
+import { Cable, Server, SlidersHorizontal } from 'lucide-react'
 import type { SettingsNavigationBuildOptions } from './settings-navigation-build-options'
 
 export function buildRemoteSettingsSections(
   {
-    isMac,
     isWindowsTerminalHost,
     isWebClient,
-    isDev,
     repos,
     projectGrouping
   }: SettingsNavigationBuildOptions,
@@ -64,77 +49,6 @@ export function buildRemoteSettingsSections(
       searchEntries: [runtimeEnvironmentsSearchEntry],
       group: 'remote'
     },
-    ...(showDesktopOnlySettings && isMac
-      ? [
-          {
-            id: 'developer-permissions',
-            title: t('auto.hooks.useSettingsNavigationMetadata.d91ae31fbd', 'macOS Permissions'),
-            description: t(
-              'auto.hooks.useSettingsNavigationMetadata.65ec7d1968',
-              'macOS privacy access for terminal-launched developer tools.'
-            ),
-            icon: ShieldCheck,
-            searchEntries: getDeveloperPermissionsPaneSearchEntries(),
-            group: 'security'
-          }
-        ]
-      : []),
-    {
-      id: 'privacy',
-      title: t('auto.hooks.useSettingsNavigationMetadata.3618579df6', 'Privacy & Telemetry'),
-      description: t(
-        'auto.hooks.useSettingsNavigationMetadata.8400cfe1c1',
-        'Anonymous usage data and telemetry controls.'
-      ),
-      icon: Lock,
-      searchEntries: getPrivacyPaneSearchEntries(),
-      group: 'security'
-    },
-    ...(showDesktopOnlySettings
-      ? [
-          {
-            id: 'advanced',
-            title: t('auto.hooks.useSettingsNavigationMetadata.580a04cd81', 'Advanced'),
-            description: t(
-              'auto.hooks.useSettingsNavigationMetadata.e338c507c1',
-              'Low-level compatibility settings for troubleshooting.'
-            ),
-            icon: Wrench,
-            searchEntries: getAdvancedPaneSearchEntries(),
-            group: 'advanced'
-          }
-        ]
-      : []),
-    // Packaged/web builds must reject dev navigation even when callers pass isDev=true.
-    ...(showDesktopOnlySettings && import.meta.env.DEV && isDev
-      ? [
-          {
-            id: 'dev',
-            title: t('auto.hooks.useSettingsNavigationMetadata.dev', 'Dev Tools'),
-            description: t(
-              'auto.hooks.useSettingsNavigationMetadata.devDescription',
-              'Dev-only tools for exercising UI states.'
-            ),
-            // Use a distinct icon from sibling Advanced settings so adjacent rows remain distinguishable.
-            icon: Bug,
-            searchEntries: getDevToolsPaneSearchEntries(t),
-            group: 'advanced',
-            badge: t('auto.hooks.useSettingsNavigationMetadata.devBadge', 'Dev')
-          }
-        ]
-      : []),
-    {
-      id: 'experimental',
-      title: t('auto.hooks.useSettingsNavigationMetadata.225071c560', 'Experimental'),
-      description: t(
-        'auto.hooks.useSettingsNavigationMetadata.4a728cd56b',
-        'New features that are still taking shape. Give them a try.'
-      ),
-      icon: FlaskConical,
-      searchEntries: getExperimentalPaneSearchEntries(),
-      group: 'experimental'
-    },
-    
     // Collapse host-specific repo rows to one project entry using the same inputs as settings panes.
     ...buildSettingsProjectList(repos, projectGrouping).map((settingsProject) => {
       const { project, representativeRepoId, setups, checkoutLabel } = settingsProject
@@ -160,29 +74,5 @@ export function buildRemoteSettingsSections(
         group: 'repositories'
       }
     })
-  ]
-}
-
-function getDevToolsPaneSearchEntries(
-  t: Translate = translate
-): SettingsNavSection['searchEntries'] {
-  return [
-    {
-      title: t(
-        'auto.hooks.useSettingsNavigationMetadata.devSearchNotificationPlayground',
-        'Notification playground'
-      ),
-      description: t(
-        'auto.hooks.useSettingsNavigationMetadata.devSearchNotificationPlaygroundDescription',
-        'Trigger representative toast and notification UI states.'
-      ),
-      keywords: [
-        t('auto.hooks.useSettingsNavigationMetadata.devSearchKeywordDev', 'dev'),
-        t('auto.hooks.useSettingsNavigationMetadata.devSearchKeywordToast', 'toast'),
-        t('auto.hooks.useSettingsNavigationMetadata.devSearchKeywordSonner', 'sonner'),
-        t('auto.hooks.useSettingsNavigationMetadata.devSearchKeywordError', 'error'),
-        t('auto.hooks.useSettingsNavigationMetadata.devSearchKeywordNotification', 'notification')
-      ]
-    }
   ]
 }

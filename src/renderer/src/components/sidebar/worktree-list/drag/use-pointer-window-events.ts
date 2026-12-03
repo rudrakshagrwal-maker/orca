@@ -1,8 +1,7 @@
 import { useEffect } from 'react'
 import type { WorktreeDragRuntime } from './use-runtime'
 import type {
-  WorktreeDropCommitContext,
-  WorktreeStatusDropAtIndexArgs
+  WorktreeDropCommitContext
 } from './drop-commit-context'
 import { commitWorktreePointerDrop } from './pointer-commit'
 import type { WorktreePointerDrag } from './row-state'
@@ -16,15 +15,11 @@ export function useWorktreePointerDragWindowEvents(args: {
   runtime: WorktreeDragRuntime
   beginWorktreePointerDrag: (drag: WorktreePointerDrag) => void
   scheduleWorktreePointerDragFrame: (drag: WorktreePointerDrag) => void
-  onWorkspaceBoardDragPreviewCommit: () => void
-  onDropWorktreesOnWorkspaceBoard: (dropArgs: WorktreeStatusDropAtIndexArgs) => void
 }): void {
   const {
     ctx,
     beginWorktreePointerDrag,
     scheduleWorktreePointerDragFrame,
-    onWorkspaceBoardDragPreviewCommit,
-    onDropWorktreesOnWorkspaceBoard
   } = args
   const { worktreePointerDragRef, clearWorktreeDrag } = args.runtime
 
@@ -65,8 +60,6 @@ export function useWorktreePointerDragWindowEvents(args: {
         event,
         drag,
         ctx,
-        onWorkspaceBoardDragPreviewCommit,
-        onDropWorktreesOnWorkspaceBoard
       })
     }
 
@@ -101,8 +94,6 @@ export function useWorktreePointerDragWindowEvents(args: {
     beginWorktreePointerDrag,
     clearWorktreeDrag,
     ctx,
-    onDropWorktreesOnWorkspaceBoard,
-    onWorkspaceBoardDragPreviewCommit,
     scheduleWorktreePointerDragFrame,
     worktreePointerDragRef
   ])

@@ -1,5 +1,4 @@
 import { dispatchTerminalSideEffectBatch } from '@/components/terminal-pane/pty-transport/output/terminal-side-effect-facts-handler'
-import { emitAutomationsChangedWindowEvent } from '@/components/automations/events/automations-changed-window-event'
 import { applyHostWorkspaceRowEvent } from './worktree-metadata-set-events'
 import { applyNativeChatLaunchDraftResolved } from '@/runtime/native-chat/launch-drafts/native-chat-launch-draft-runtime-resolution'
 import { getRuntimeEnvironmentRevision } from '@/runtime/rpc/environment-revisions/runtime-environment-revision'
@@ -122,15 +121,6 @@ export function registerRuntimeClientIpcBridge(
     }
     if (event.type === 'reposChanged') {
       requestProjectRefresh(environmentId)
-      return
-    }
-    if (event.type === 'automationsChanged') {
-      // Why: without the environment the subscriber cannot attribute the changed authority.
-      emitAutomationsChangedWindowEvent({
-        environmentId,
-        ...(event.selector ? { selector: event.selector } : {}),
-        ...(event.reason ? { reason: event.reason } : {})
-      })
       return
     }
     if (event.type === 'browserProfilesChanged') {

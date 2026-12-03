@@ -1,4 +1,3 @@
-import { TerminalCrewPortals } from '../../orchestration-crew/TerminalCrewPortals'
 import { createPortal } from 'react-dom'
 import { TerminalPaneFileDropOwner } from '../input/file-drop/TerminalPaneFileDropOwner'
 import { makePaneKey } from '../../../../../shared/workspace-layout/stable-pane-id'
@@ -207,7 +206,6 @@ export function TerminalPaneSurface({
           paneTransportsRef={paneTransportsRef}
         />
       ))}
-      <TerminalCrewPortals controller={controller} />
       <TerminalPaneCodexRestartPortals controller={controller} />
       <AgentLaunchPaneNoticePortal
         refusal={visibleLaunchRefusal}

@@ -143,7 +143,6 @@ export const VirtualizedWorktreeViewport = React.memo(function VirtualizedWorktr
   const runtime = useWorktreeDragRuntime({
     worktreeDragSessionRef: session.worktreeDragSessionRef,
     statusDropAnchorsRef: session.statusDropAnchorsRef,
-    onWorkspaceBoardDragPreviewCancel: props.onWorkspaceBoardDragPreviewCancel
   })
 
   const primaryActive = usePrimaryActiveWorktreeRow({
@@ -251,11 +250,6 @@ export const VirtualizedWorktreeViewport = React.memo(function VirtualizedWorktr
     markScrollMovement,
     selectedWorktreeIds: props.selectedWorktreeIds,
     selectedWorktrees: props.selectedWorktrees,
-    workspaceBoardOpen: props.workspaceBoardOpen,
-    onWorkspaceBoardDragPreviewStart: props.onWorkspaceBoardDragPreviewStart,
-    onWorkspaceBoardDragPreviewCommit: props.onWorkspaceBoardDragPreviewCommit,
-    onDropWorktreesOnWorkspaceBoard: props.onDropWorktreesOnWorkspaceBoard,
-    shouldShowWorkspaceBoardDropIndicator: props.shouldShowWorkspaceBoardDropIndicator
   })
   const nativeDrag = useWorktreeNativeDrag({
     ctx: dropCtx,

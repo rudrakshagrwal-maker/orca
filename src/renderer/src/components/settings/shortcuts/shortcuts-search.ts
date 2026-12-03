@@ -1,3 +1,4 @@
+import { isRetiredShortcut } from './shortcut-groups'
 import { KEYBINDING_DEFINITIONS } from '../../../../../shared/keybindings/definitions'
 import type { SettingsSearchEntry } from '../search/settings-search'
 import { translate } from '@/i18n/i18n'
@@ -36,7 +37,8 @@ export const getTerminalShortcutPolicySearchEntry = createLocalizedCatalog(
 )
 
 const getShortcutDefinitionSearchEntries = createLocalizedCatalog(() =>
-  KEYBINDING_DEFINITIONS.map(localizeKeybindingDefinition).map((item) => ({
+  KEYBINDING_DEFINITIONS.filter((item) => !isRetiredShortcut(item.id))
+    .map(localizeKeybindingDefinition).map((item) => ({
     actionId: item.id,
     searchEntry: {
       title: item.title,

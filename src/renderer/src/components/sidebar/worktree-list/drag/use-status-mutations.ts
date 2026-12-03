@@ -11,11 +11,8 @@ import {
 } from '../../../../../../shared/workspace-statuses'
 import {
   buildManualOrderUpdatesForGroupDrop,
-  buildManualOrderUpdatesForVisibleGroups,
-  shouldWriteManualOrderForGroupDrop
+  buildManualOrderUpdatesForVisibleGroups
 } from './worktree-manual-order'
-import { buildWorkspaceKanbanSidebarDropUpdates } from '../../workspace-board/drag/workspace-kanban-sidebar-drop'
-import type { SortBy } from '../../../../../../shared/sidebar-list/smart-sort'
 import { switchSortToManualAfterDrop } from '../listing/manual-sort-switch-toast'
 import { isWorkspaceStatusAllowedOnHost } from '@/store/workspaces/status/host-workspace-status-columns'
 import type { WorktreeReorderArgs, WorktreeStatusDropAtIndexArgs } from './drop-commit-context'
@@ -43,9 +40,8 @@ function idsAcceptingStatus(
 export function useWorktreeStatusMutations(args: {
   manualOrderCatalog: WorktreeManualOrderCatalog
   workspaceStatuses: readonly WorkspaceStatusDefinition[]
-  sortBy: SortBy
 }) {
-  const { manualOrderCatalog, workspaceStatuses, sortBy } = args
+  const { manualOrderCatalog, workspaceStatuses } = args
   const updateWorktreeMeta = useAppStore((s) => s.updateWorktreeMeta)
   const updateWorktreesMeta = useAppStore((s) => s.updateWorktreesMeta)
   const setWorktreesPinnedAndReveal = useAppStore((s) => s.setWorktreesPinnedAndReveal)
@@ -170,54 +166,6 @@ export function useWorktreeStatusMutations(args: {
     [manualOrderCatalog, updateWorktreesMeta, workspaceStatuses]
   )
 
-  const shouldShowWorkspaceBoardDropIndicator = useCallback(
-    (
-      worktreeIds: readonly string[],
-      status: WorkspaceStatus,
-      draggedCopies?: DraggedWorktreeCopies
-    ) => {
-      const rowsFor = dropWriteRows(useAppStore.getState(), draggedCopies)
-      return shouldWriteManualOrderForGroupDrop({
-        sortBy,
-        sourceGroupKeys: worktreeIds.flatMap((worktreeId) =>
-          rowsFor.status(worktreeId).map((row) => getWorkspaceStatus(row, workspaceStatuses))
-        ),
-        targetGroupKey: status
-      })
-    },
-    [sortBy, workspaceStatuses]
-  )
-
-  const dropWorktreesOnWorkspaceBoard = useCallback(
-    (dropArgs: WorktreeStatusDropAtIndexArgs) => {
-      const rowsFor = dropWriteRows(useAppStore.getState(), dropArgs.draggedCopies)
-      const worktreeIds = idsAcceptingStatus(rowsFor, dropArgs.worktreeIds, dropArgs.status)
-      if (worktreeIds.length === 0) {
-        return
-      }
-      const result = buildWorkspaceKanbanSidebarDropUpdates({
-        ...dropArgs,
-        worktreeIds,
-        rowsFor,
-        workspaceStatuses,
-        sortBy,
-        now: Date.now(),
-        allWorktreeKeys: manualOrderCatalog.orderedKeys,
-        rankByKey: manualOrderCatalog.rankByKey
-      })
-      if (result.updates.length === 0) {
-        return
-      }
-      // Why: switch to Manual when the drop changes order so the placement stays visible.
-      if (result.shouldSwitchToManual) {
-        switchSortToManualAfterDrop()
-      }
-      useAppStore.getState().recordFeatureInteraction('workspace-board-actions')
-      void updateWorktreesMeta(result.updates)
-    },
-    [manualOrderCatalog, sortBy, updateWorktreesMeta, workspaceStatuses]
-  )
-
   return {
     moveWorktreeToStatus,
     moveWorktreesToStatus,
@@ -225,7 +173,5 @@ export function useWorktreeStatusMutations(args: {
     pinWorktree,
     pinWorktrees,
     reorderWorktrees,
-    shouldShowWorkspaceBoardDropIndicator,
-    dropWorktreesOnWorkspaceBoard
   }
 }

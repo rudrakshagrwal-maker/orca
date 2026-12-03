@@ -10,6 +10,21 @@ import { normalizeDisabledTuiAgents } from '../../../../../shared/agent-launch/c
 import type { TuiAgent } from '../../../../../shared/agent-launch/catalog/tui-agent'
 import { localizeKeybindingDefinition } from './keybinding-title-copy'
 
+export function isRetiredShortcut(actionId: string): boolean {
+  return [
+    'view.tasks',
+    'view.plugins',
+    'workspace.openBoard',
+    'voice.dictation',
+    'dashboard.toggle',
+    'sidebar.right.toggle',
+    'sidebar.sourceControl.toggle',
+    'sidebar.checks.toggle',
+    'sidebar.ports.toggle',
+    'tab.newSimulator'
+  ].includes(actionId)
+}
+
 export type ShortcutGroup = {
   title: string
   items: KeybindingDefinition[]
@@ -33,6 +48,9 @@ export function groupDefinitions(
   )
   const groups = new Map<string, KeybindingDefinition[]>()
   for (const definition of [...KEYBINDING_DEFINITIONS, ...additionalDefinitions]) {
+    if (isRetiredShortcut(definition.id)) {
+      continue
+    }
     if (hiddenAgentActionIds.has(definition.id)) {
       continue
     }
