@@ -1,5 +1,6 @@
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
-import { ChevronRight, Folder, Plus } from 'lucide-react'
+import { ChevronRight, Plus } from 'lucide-react'
+import { AgentStateDot } from '@/components/AgentStateDot'
 import { useShallow } from 'zustand/react/shallow'
 import { useAppStore } from '@/store'
 import { useWorktreeMap } from '@/store/slices/worktrees/listing/use-worktree-catalog'
@@ -18,9 +19,14 @@ import { SidebarHeaderActions } from './sidebar-header-actions'
 import { useSidebarAgentRows } from './use-sidebar-agent-rows'
 import { activateWorktreeAgentPane } from './workspace-card/activity/use-worktree-agent-activation'
 import { getFocusedAgentPaneKeyForWorktree } from './workspace-card/activity/focused-agent-row-highlight'
-import { projectFolderColor } from './project-folder-color'
 import { tabHasLivePty } from '../../../../shared/tab-has-live-pty'
 import { selectFolderWorkspaces } from '@/store/workspaces/catalog/workspace-record-fields'
+
+// Two-letter tile: capitals and digits first (EcoValley -> EV, A2Z -> A2), else the first two letters.
+export function projectInitials(name: string): string {
+  const marks = name.match(/[A-Z0-9]/g) ?? []
+  return (marks.length >= 2 ? marks.slice(0, 2).join('') : name.slice(0, 2)).toUpperCase()
+}
 
 export function RaProjectCards(): React.JSX.Element {
   // Why: agent titles and status tick many times a second; deferring lets scroll and typing win.
@@ -117,9 +123,9 @@ export function RaProjectCards(): React.JSX.Element {
           setOpen((previous) => { const next = new Set(previous); if (next.has(project.id)) next.delete(project.id); else next.add(project.id); return next })
         }}
       >
-        <Folder className="ra-icon" style={{ color: projectFolderColor(project.name, project.id) }} />
+        <span className="ra-tile" aria-hidden>{projectInitials(project.name)}</span>
         <span className="ra-label ra-project-name">{project.name}</span>
-        <span className="ra-count">{project.agents.length ? `${project.agents.length} agent${project.agents.length === 1 ? '' : 's'}` : 'idle'}</span>
+        {project.agents.length ? <span className="ra-count">{`${project.agents.length} agent${project.agents.length === 1 ? '' : 's'}`}</span> : null}
         <ChevronRight className="ra-chevron" />
       </button>
       <div className="ra-fold" inert={!open.has(project.id)}>
@@ -136,6 +142,7 @@ export function RaProjectCards(): React.JSX.Element {
                 key={row.paneKey}
                 type="button"
                 className="ra-row ra-agent"
+                data-state={row.state}
                 data-current={focused === activationKey || focused === row.paneKey || undefined}
                 title={title}
                 onClick={() => activateWorktreeAgentPane(row.tab.worktreeId, row.tab.id, activationKey)}
@@ -143,7 +150,7 @@ export function RaProjectCards(): React.JSX.Element {
                 <AgentTypeIcon agentType={row.agentType} size={14} />
                 <span className="ra-label">{title}</span>
                 <span className="ra-age">{age < 60_000 ? 'now' : formatCompactDuration(age)}</span>
-                <span className="ra-live-dot" data-idle={row.state !== 'working' && row.state !== 'waiting' && row.state !== 'blocked'} data-waiting={row.state === 'waiting' || row.state === 'blocked' || undefined} aria-label={row.state} />
+                <AgentStateDot state={row.state} size="md" />
               </button>
             })}
           </div>

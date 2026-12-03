@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import { ChevronRight, CircleDashed, Folder, LoaderCircle, Plus } from 'lucide-react'
+import { ChevronRight, CircleDashed, LoaderCircle, Plus } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
@@ -7,7 +7,7 @@ import { AgentQuestionIcon } from '@/components/AgentQuestionIcon'
 import { useNowSnapshot } from '@/hooks/use-now'
 import { readIpcErrorDetail } from '@/runtime/errors/ipc-error'
 import { TASK_COMPANIES, TASK_OWNERS, isWaitingOnRa, taskDay, type OpenTask, type RaTasksApi, type TaskSnapshot } from '../../../../../shared/ra-tasks'
-import { projectFolderColor } from '../project-folder-color'
+import { projectInitials } from '../RaProjectCards'
 
 const PROJECT_NAMES = { EV: 'EcoValley', SAFURE: 'SAFURE', A2Z: 'A2Z Livestock', SIDE: 'Side projects', SETUP: 'Workspace' }
 
@@ -103,7 +103,7 @@ function TaskList({ api, expanded }: { api: RaTasksApi; expanded: boolean }): Re
         key={project}
         name={PROJECT_NAMES[project]}
         tasks={tasks.filter((task) => task.company === project)}
-        icon={<Folder className="ra-icon" style={{ color: projectFolderColor(PROJECT_NAMES[project]) }} />}
+        icon={<span className="ra-tile" aria-hidden>{projectInitials(PROJECT_NAMES[project])}</span>}
         expanded={expanded}
       />)}
     </>}
