@@ -2,7 +2,9 @@ import { useTerminalPaneStoreActions } from '../controller/use-terminal-pane-sto
 import { useTerminalPaneLifecycle } from '../controller/use-terminal-pane-lifecycle'
 import type { TerminalPaneCloseController } from '../layout/close/use-terminal-pane-close-actions'
 
-export function useTerminalPaneLifecycleStage(controller: TerminalPaneCloseController): void {
+export function useTerminalPaneLifecycleStage(
+  controller: TerminalPaneCloseController & { scrollbackByRef?: ReadonlyMap<string, string> }
+): void {
   const {
     clearExitedPanePtyLayoutBinding,
     clearExitedPanePtyLayoutBindingForLeaf,

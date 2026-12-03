@@ -63,7 +63,8 @@ function TaskList({ api, active, expanded }: { api: RaTasksApi; active: boolean;
   const snapshotRequest = useRef<Promise<TaskSnapshot>>(undefined)
   const today = useNowSnapshot(30_000, taskDay, active)
   useEffect(() => {
-    if (active) return api.onChanged(() => setRevision((value) => value + 1))
+    if (!active) return undefined
+    return api.onChanged(() => setRevision((value) => value + 1))
   }, [active, api])
   useEffect(() => {
     if (!active) return

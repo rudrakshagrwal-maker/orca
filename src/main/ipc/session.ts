@@ -146,6 +146,7 @@ export function registerSessionHandlers(store: Store, runtime: OrcaRuntimeServic
     if (donnaWorkspaceId && rotateDonnaChat) {
       return () => openDonnaChat(runtime, donnaWorkspaceId, markerPath)
     }
+    return undefined
   })
   // Why: renderer saves would change a fenced host's frozen source partition, or write back what a
   // WSL move rewrote under this window before main reloads it.
