@@ -52,6 +52,12 @@ import { ORCA_LAYOUT_OWNER_IS_MAIN } from '../../../../shared/layout-owner-switc
 import type { LayoutCommand } from '../../../../shared/workspace-layout/workspace-layout-command-types'
 
 export abstract class OrcaRuntimeWithTerminalDrivers extends OrcaRuntimeWithFitOverrideListeners {
+  // RA: implemented in OrcaRuntimeWithFileCommands; agent-opened tabs land beside their source tab.
+  abstract runtimeTabPlacement(
+    worktreeId: string,
+    parentTerminalHandle?: string
+  ): { groupId: string; afterTabId: string } | undefined
+
   abstract currentLocalStructuredSessionPresentation(
     ...args: Parameters<ChatPresentation['currentLocalStructuredSessionPresentation']>
   ): ReturnType<ChatPresentation['currentLocalStructuredSessionPresentation']>
