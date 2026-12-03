@@ -1,4 +1,5 @@
 import { defineMethod } from '../../core'
+import { TerminalTabCommand } from '../../../../../shared/rpc-contract/terminal-tab-command-params'
 import { ORCA_LAYOUT_OWNER_IS_MAIN } from '../../../../../shared/layout-owner-switch'
 import { remoteFileContentBudget } from '../files/files-remote-content-budget'
 import { remoteRpcResultExceedsContentBudget } from '../../../../../shared/remote-rpc-content-budget'
@@ -16,6 +17,19 @@ import {
 } from '../../../../../shared/rpc-contract/terminal-unary-params'
 
 export const TERMINAL_QUERY_METHODS = [
+  defineMethod({
+    name: 'terminal.tabCommand',
+    permission: 'workspace',
+    params: TerminalTabCommand,
+    handler: async (params, { runtime, clientKind }) => {
+      if (clientKind !== undefined) {
+        throw Object.assign(new Error('Tab commands require a local Orca desktop.'), {
+          code: 'forbidden'
+        })
+      }
+      return runtime.runDesktopTabCommand(params)
+    }
+  }),
   defineMethod({
     name: 'terminal.list',
     permission: 'workspace',

@@ -9,6 +9,7 @@ import { SETTINGS_COMMAND_SPECS } from './settings'
 import { TERMINAL_SEND_COMMAND_SPEC } from './terminal-send'
 import { TERMINAL_CLOSE_COMMAND_SPEC } from './terminal-close'
 import { TERMINAL_SET_PANE_TITLE_COMMAND_SPEC } from './terminal-set-pane-title'
+import { TERMINAL_TAB_COMMAND_SPECS } from './terminal-tab-commands'
 
 export const CORE_COMMAND_SPECS: CommandSpec[] = [
   {
@@ -219,6 +220,7 @@ export const CORE_COMMAND_SPECS: CommandSpec[] = [
     ]
   },
   TERMINAL_SET_PANE_TITLE_COMMAND_SPEC,
+  ...TERMINAL_TAB_COMMAND_SPECS,
   // RA: link independently opened lanes to their orchestrator.
   {
     path: ['terminal', 'set-parent'],

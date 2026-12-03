@@ -53,6 +53,10 @@ export type WorkspaceTabCommand =
 
 type TabState = ReturnType<typeof useAppStore.getState>
 
+export function otherUnpinnedTabs(tabs: readonly Tab[], keep: Tab): Tab[] {
+  return tabs.filter((tab) => tab.groupId === keep.groupId && tab.id !== keep.id && !tab.isPinned)
+}
+
 function hasFocusedGroup(state: TabState, worktreeId: string): boolean {
   const groupId = state.activeGroupIdByWorktree?.[worktreeId]
   return (state.groupsByWorktree?.[worktreeId] ?? []).some((group) => group.id === groupId)

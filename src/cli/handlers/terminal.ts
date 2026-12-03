@@ -52,6 +52,7 @@ import {
 import { revealPairedTerminalOnLocalDesktop } from '../paired-terminal-desktop-reveal'
 import { terminalCloseHandler } from './terminal-close'
 import { terminalSendHandler } from './terminal-send'
+import { TERMINAL_TAB_HANDLERS } from './terminal-tab-commands'
 
 // Long terminal waits must outlive the ordinary transport timeout.
 const DEFAULT_TERMINAL_WAIT_RPC_TIMEOUT_MS = 5 * 60 * 1000
@@ -69,6 +70,7 @@ const terminalFocusHandler: CommandHandler = async ({ flags, client, cwd, json }
 }
 
 export const TERMINAL_HANDLERS: Record<string, CommandHandler> = {
+  ...TERMINAL_TAB_HANDLERS,
   // RA: use the same authoritative host mutation as RPC callers.
   'terminal set-parent': async ({ flags, client, json }) => {
     const result = await client.call<{ terminal: string; parent: string }>('terminal.setParent', {

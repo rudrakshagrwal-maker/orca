@@ -9,6 +9,7 @@ import type { TerminalTabCreateReply } from '../../shared/workspace-layout/termi
 import { runWorktreeChangeInvalidators } from '../ipc/worktrees/listing/worktree-change-invalidators'
 import { requestAgentLaunchTabPublishFromRenderer } from './agent-launch-tab-publish-relay'
 import { requestAgentPaneActivityFromRenderer } from './agent-pane-activity-relay'
+import { requestTerminalTabCommand } from './terminal-tab-command-relay'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import { registerRendererDocumentNavigation } from './renderer-document-navigation'
 import { createRuntimeRendererNotificationSender } from './runtime-renderer-notification-sender'
@@ -184,6 +185,7 @@ export function registerRuntimeWindowLifecycle(
     renameTerminal: (tabId, title, options) =>
       send('ui:renameTerminal', { tabId, title, ...options }),
     setPaneTitle: (tabId, leafId, title) => send('ui:setPaneTitle', { tabId, leafId, title }),
+    runTabCommand: (command) => requestTerminalTabCommand(mainWindow, command),
     focusTerminal: (tabId, worktreeId, leafId) =>
       send('ui:focusTerminal', { tabId, worktreeId, leafId }),
     revealTerminalPane: (target) => revealTerminalPaneInWindow(mainWindow, target),

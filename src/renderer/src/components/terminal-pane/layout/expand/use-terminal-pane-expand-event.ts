@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { TOGGLE_TERMINAL_PANE_EXPAND_EVENT } from '@/constants/terminal'
 import type { PaneManager } from '@/lib/pane-manager/pane-manager'
+import { useAppStore } from '@/store'
 
 export function useTerminalPaneExpandEvent({
   tabId,
@@ -13,7 +14,8 @@ export function useTerminalPaneExpandEvent({
 }): void {
   useEffect(() => {
     const onToggleExpand = (event: Event): void => {
-      const detail = (event as CustomEvent<{ tabId?: string }>).detail
+      const detail = (event as CustomEvent<{ tabId?: string; leafId?: string; expanded?: boolean }>)
+        .detail
       if (!detail?.tabId || detail.tabId !== tabId) {
         return
       }
@@ -22,6 +24,27 @@ export function useTerminalPaneExpandEvent({
         return
       }
       const panes = manager.getPanes()
+      if (detail.leafId && detail.expanded !== undefined) {
+        const target = manager.getNumericIdForLeaf(detail.leafId)
+        if (target == null) {
+          return
+        }
+        const expandedLeaf = useAppStore.getState().terminalLayoutsByTabId[tabId]?.expandedLeafId
+        if (
+          (detail.expanded && expandedLeaf === detail.leafId) ||
+          (!detail.expanded && !expandedLeaf)
+        ) {
+          event.preventDefault()
+          return
+        }
+        const desired = detail.expanded ? target : manager.getNumericIdForLeaf(expandedLeaf ?? '')
+        if (panes.length < 2 || desired == null) {
+          return
+        }
+        toggleExpandPane(desired)
+        event.preventDefault()
+        return
+      }
       if (panes.length < 2) {
         return
       }

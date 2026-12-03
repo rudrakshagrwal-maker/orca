@@ -4,8 +4,34 @@ import type {
 } from '../../../../shared/runtime-terminal-contracts'
 import { ORCA_LAYOUT_OWNER_IS_MAIN } from '../../../../shared/layout-owner-switch'
 import { RuntimeNestedWorktreeRemoval } from '../../workspaces/removal/runtime-nested-worktree-removal'
+import type { z } from 'zod'
+import type { TerminalTabCommand } from '../../../../shared/rpc-contract/terminal-tab-command-params'
+import type { DesktopTabCommandResult } from '../../../../shared/terminal-tab-command'
 
 export abstract class RuntimeTerminalNames extends RuntimeNestedWorktreeRemoval {
+  async runDesktopTabCommand(
+    params: z.infer<typeof TerminalTabCommand>
+  ): Promise<DesktopTabCommandResult> {
+    const run = this.notifier?.runTabCommand
+    if (!run || !this.getAvailableAuthoritativeWindow()) {
+      throw new Error('Tab commands require a running Orca desktop.')
+    }
+    if ('terminal' in params) {
+      const {
+        leaf: { worktreeId, tabId, leafId }
+      } = this.getLiveLeafForHandle(params.terminal)
+      return params.action === 'set-tab-color'
+        ? run({ action: params.action, worktreeId, tabId, color: params.color })
+        : run({ action: params.action, worktreeId, tabId, leafId })
+    }
+    const worktreeId = params.worktree
+      ? (await this.resolveWorkspaceSelector(params.worktree)).id
+      : undefined
+    return params.action === 'focus-tab'
+      ? run({ action: params.action, worktreeId, index: params.index })
+      : run({ action: params.action, worktreeId })
+  }
+
   async renameTerminal(handle: string, title: string | null): Promise<RuntimeTerminalRename> {
     // Switch point: a terminal main owns is renamed in main's layout, with or without a window.
     const mainRename = ORCA_LAYOUT_OWNER_IS_MAIN

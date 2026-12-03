@@ -4,6 +4,7 @@ import { captureWorkspaceEmptiedReaction } from './workspace-emptied-reaction'
 import { isEditorTabContentType } from '@/store/slices/editor/tabs/editor-tab-content-type'
 import { useBulkTabCloseConfirmation } from '../use-bulk-tab-close-confirmation'
 import type { BulkTabCloseScope } from '../../../../shared/bulk-tab-close-confirmation'
+import { otherUnpinnedTabs } from '@/lib/workspace/tabs/workspace-tab-commands'
 
 export function useTabGroupCloseScopeCommands({
   groupId,
@@ -35,13 +36,14 @@ export function useTabGroupCloseScopeCommands({
           .filter((tab) => isEditorTabContentType(tab.contentType) && !tab.isPinned)
           .map((tab) => tab.id)
       }
-      if (itemId === undefined || !tabs.some((tab) => tab.id === itemId)) {
+      const item = tabs.find((tab) => tab.id === itemId)
+      if (!item) {
         return []
       }
       if (scope === 'others') {
-        return tabs.filter((tab) => tab.id !== itemId && !tab.isPinned).map((tab) => tab.id)
+        return otherUnpinnedTabs(tabs, item).map((tab) => tab.id)
       }
-      const index = group.tabOrder.indexOf(itemId)
+      const index = group.tabOrder.indexOf(item.id)
       if (index === -1) {
         return []
       }

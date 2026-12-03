@@ -35,7 +35,7 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-it('loads both usage windows shortly after startup and pauses polling while hidden', async () => {
+it('loads usage on startup, pauses while hidden, and refreshes overdue usage when visible again', async () => {
   mocks.call.mockResolvedValue({
     rateLimits: {
       claude: { session: { usedPercent: 12 }, weekly: { usedPercent: 34 } },
@@ -56,9 +56,7 @@ it('loads both usage windows shortly after startup and pauses polling while hidd
   expect(mocks.call).not.toHaveBeenCalled()
   mocks.visible = true
   rerender()
-  await act(() => vi.advanceTimersByTimeAsync(1000))
-  expect(mocks.call).not.toHaveBeenCalled()
-  await act(() => vi.advanceTimersByTimeAsync(899_000))
+  await act(() => vi.advanceTimersByTimeAsync(0))
   expect(mocks.call).toHaveBeenCalledWith(
     { kind: 'local' },
     'accounts.list',

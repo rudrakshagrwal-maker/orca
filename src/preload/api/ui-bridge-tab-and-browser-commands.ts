@@ -13,8 +13,21 @@ import type {
 } from '../../shared/worktree/launch-types'
 import { browserFindSubscriptions } from '../preload-runtime-support'
 import type { PreloadApi } from '../api-types'
+import type {
+  DesktopTabCommandReply,
+  DesktopTabCommandRequest
+} from '../../shared/terminal-tab-command'
 
 export const uiTabAndBrowserCommandsApi = {
+  onTerminalTabCommand: (callback: (request: DesktopTabCommandRequest) => void): (() => void) => {
+    const listener = (_event: Electron.IpcRendererEvent, request: DesktopTabCommandRequest) =>
+      callback(request)
+    ipcRenderer.on('ui:terminalTabCommand', listener)
+    return () => ipcRenderer.removeListener('ui:terminalTabCommand', listener)
+  },
+  replyTerminalTabCommand: (reply: DesktopTabCommandReply): void => {
+    ipcRenderer.send('ui:terminalTabCommandReply', reply)
+  },
   onRequestTabSetProfile: (
     callback: (data: {
       requestId: string

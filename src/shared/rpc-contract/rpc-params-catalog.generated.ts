@@ -355,6 +355,7 @@ import {
   TerminalResizeForClient,
   TerminalSubscribe
 } from './terminal-stream-params'
+import { TerminalTabCommand } from './terminal-tab-command-params'
 import {
   AgentTeamsPrepareLaunch,
   AgentTeamsTmuxCompat,
@@ -881,6 +882,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'terminal.show': TerminalHandle,
   'terminal.sleep': TerminalCloseAll,
   'terminal.split': TerminalSplit,
+  'terminal.tabCommand': TerminalTabCommand,
   'terminal.stop': TerminalCloseAll,
   'terminal.stopExact': TerminalStopExact,
   'terminal.subscribe': TerminalSubscribe,

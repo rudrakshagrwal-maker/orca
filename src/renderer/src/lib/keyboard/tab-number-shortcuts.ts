@@ -6,6 +6,7 @@ import { dedupeTabOrder } from '../../../../shared/workspace-layout/tab-order'
 import type { Tab } from '../../../../shared/tab-types'
 import { activateWebRuntimeSessionTab } from '@/runtime/web-session-tabs-sync/actions/web-runtime-session-tab-lifecycle'
 import { isWebRuntimeSessionActive } from '@/runtime/web-session-tabs-sync/identity/web-runtime-session-environment'
+import { activateCycledTabOnOwner } from '@/lib/workspace/tabs/cycled-tab-owner-activation'
 
 type TabNumberShortcutState = Pick<
   AppState,
@@ -92,6 +93,16 @@ export function activateTabNumberShortcut(index: number): boolean {
   if (target.contentType === 'simulator') {
     store.setActiveTab(target.id)
     store.setActiveTabType('simulator', worktreeId)
+    return true
+  }
+
+  if (target.contentType === 'agent-session') {
+    store.setActiveTabType('agent-session', worktreeId)
+    activateCycledTabOnOwner(worktreeId, {
+      type: 'agent-session',
+      id: target.entityId,
+      tabId: target.id
+    })
     return true
   }
 

@@ -40,7 +40,10 @@ import type {
   AgentPaneActivityChange
 } from '../../../../shared/agent-status/presentation/agent-list-status'
 
+import type { DesktopTabCommand, DesktopTabCommandResult } from '../../../../shared/terminal-tab-command'
+
 export type RuntimeNotifier = {
+  runTabCommand?(command: DesktopTabCommand): Promise<DesktopTabCommandResult>
   openSettings?(target?: DesktopSettingsTarget): boolean
   toggleLeftSidebar?(): boolean
   setProjectFold?(fold: ProjectFold): boolean

@@ -52,6 +52,10 @@ import type { LegacyRelayBridgeApi } from './api/legacy-relay-bridge-api'
 import type { DiagnosticsApi, StatsApi, TelemetryApi } from './api/telemetry-api'
 import type { UiCommandEventApi } from './api/ui-command-event-api'
 import type { UiWindowApi } from './api/ui-window-api'
+import type {
+  DesktopTabCommandReply,
+  DesktopTabCommandRequest
+} from '../shared/terminal-tab-command'
 import type { UpdaterApi } from './api/updater-api'
 import type { WorkspaceCleanupApi } from './api/workspace-cleanup-api'
 import type { LocalhostWorktreeLabelsApi } from './api/workspace-port-api'
@@ -127,7 +131,13 @@ export type PreloadApi = {
   nativeChat: NativeChatApi
   fs: FilesystemApi['fs']
   git: Merged<GitInspectionApi & GitOperationApi>
-  ui: Merged<UiCommandEventApi & UiWindowApi>
+  ui: Merged<
+    UiCommandEventApi &
+      UiWindowApi & {
+        onTerminalTabCommand?: (callback: (request: DesktopTabCommandRequest) => void) => () => void
+        replyTerminalTabCommand?: (reply: DesktopTabCommandReply) => void
+      }
+  >
   runtime: RuntimeApi['runtime']
   runtimeEnvironments: RuntimeApi['runtimeEnvironments']
 

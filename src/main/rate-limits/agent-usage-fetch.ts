@@ -14,7 +14,11 @@ import {
 } from './claude-oauth-credentials'
 import { classifyCodexRateLimitWindows } from './providers/codex/codex-rate-limit-window-classification'
 
-const claudeWindow = z.object({ utilization: z.number(), resets_at: z.string().nullable() })
+const claudeWindow = z.object({
+  utilization: z.number(),
+  utilization_precise: z.number().nullish(),
+  resets_at: z.string().nullable()
+})
 const claudeUsage = z.object({
   five_hour: claudeWindow.nullish(),
   seven_day: claudeWindow.nullish()
@@ -92,19 +96,22 @@ export async function fetchAgentUsage(
           'User-Agent': 'claude-code/2.1.0'
         })
       )
+      const mapClaudeWindow = (
+        raw: z.infer<typeof claudeWindow> | null | undefined,
+        minutes: number
+      ) =>
+        raw
+          ? usageWindow(
+              raw.utilization_precise ?? raw.utilization,
+              minutes,
+              Date.parse(raw.resets_at ?? '')
+            )
+          : null
       return {
         ...base,
         status: 'ok',
-        session: data.five_hour
-          ? usageWindow(data.five_hour.utilization, 300, Date.parse(data.five_hour.resets_at ?? ''))
-          : null,
-        weekly: data.seven_day
-          ? usageWindow(
-              data.seven_day.utilization,
-              10080,
-              Date.parse(data.seven_day.resets_at ?? '')
-            )
-          : null
+        session: mapClaudeWindow(data.five_hour, 300),
+        weekly: mapClaudeWindow(data.seven_day, 10080)
       }
     }
     const home = services.codexRuntimeHome.prepareForRateLimitFetch(

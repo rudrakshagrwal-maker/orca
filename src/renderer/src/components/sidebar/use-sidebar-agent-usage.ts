@@ -25,26 +25,22 @@ export function useSidebarAgentUsage(): RateLimitState | null {
     ])
   )
   const ownerKey = JSON.stringify([target, wslHostDistro, selectionKey])
-  const initialReadOwner = useRef<string | null>(null)
+  const lastRead = useRef<{ ownerKey: string; time: number } | null>(null)
   const [snapshot, setSnapshot] = useState<{
     ownerKey: string
     usage: RateLimitState | null
   } | null>(null)
 
   useEffect(() => {
-    if (initialReadOwner.current !== ownerKey) {
-      initialReadOwner.current = null
+    if (lastRead.current?.ownerKey !== ownerKey) {
+      lastRead.current = null
     }
     if (!visible) {
       return
     }
     const abort = new AbortController()
-    let pending = false
+    let timer: number
     const refresh = (): void => {
-      if (pending) {
-        return
-      }
-      pending = true
       void callRuntimeRpc<{ rateLimits?: RateLimitState | null }>(
         target,
         'accounts.list',
@@ -67,20 +63,19 @@ export function useSidebarAgentUsage(): RateLimitState | null {
           }
         )
         .finally(() => {
-          pending = false
           if (!abort.signal.aborted) {
-            initialReadOwner.current = ownerKey
+            lastRead.current = { ownerKey, time: Date.now() }
+            timer = window.setTimeout(refresh, POLL_INTERVAL_MS)
           }
         })
     }
-    const startupTimer = initialReadOwner.current === ownerKey
-      ? undefined
-      : window.setTimeout(refresh, STARTUP_REFRESH_DELAY_MS)
-    const timer = window.setInterval(refresh, POLL_INTERVAL_MS)
+    const delay = lastRead.current
+      ? Math.max(0, lastRead.current.time + POLL_INTERVAL_MS - Date.now())
+      : STARTUP_REFRESH_DELAY_MS
+    timer = window.setTimeout(refresh, delay)
     return () => {
       abort.abort()
-      window.clearTimeout(startupTimer)
-      window.clearInterval(timer)
+      window.clearTimeout(timer)
     }
   }, [visible, target, wslHostDistro, ownerKey])
 

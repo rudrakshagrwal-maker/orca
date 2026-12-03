@@ -13,6 +13,7 @@ import { resolveWindowTabIdForHostTab } from './host-session-tab-target'
 import { revealWorkspaceSurface } from '@/lib/workspace/activation/workspace-surface-reveal'
 import { focusTerminalInitiatedTab } from './terminal-command-state'
 import { applyRuntimePaneTitle } from './terminal-pane-title-ipc-bridge'
+import { runTerminalTabCommand } from './terminal-tab-command'
 import { isStructuredAgentSessionHostTabId } from '../../../../shared/agent-session/view/structured-agent-session-host-tab-id'
 import { LOCAL_STRUCTURED_SESSION_OWNER } from '@/runtime/native-chat/local-sessions/local-structured-session-owner'
 import {
@@ -131,6 +132,19 @@ export function routeRuntimeTerminalSplitRequest(request: RuntimeTerminalSplitRe
 }
 
 export function registerTerminalUiRoutingIpcBridge(unsubs: (() => void)[]): void {
+  const { onTerminalTabCommand, replyTerminalTabCommand } = window.api.ui
+  if (onTerminalTabCommand && replyTerminalTabCommand) {
+    unsubs.push(onTerminalTabCommand(({ requestId, ...command }) => {
+      void runTerminalTabCommand(command).then(
+        (result) => replyTerminalTabCommand({ requestId, result }),
+        (error: unknown) => replyTerminalTabCommand({
+          requestId,
+          error: error instanceof Error ? error.message : String(error)
+        })
+      )
+    }))
+  }
+
   unsubs.push(window.api.ui.onSplitTerminal(routeRuntimeTerminalSplitRequest))
 
   unsubs.push(

@@ -42,7 +42,7 @@ it('maps Claude quota windows from its selected login', async () => {
   const fetch = vi.fn(async () =>
     Response.json({
       five_hour: { utilization: 24, resets_at: '2026-11-19T12:00:00Z' },
-      seven_day: { utilization: 63, resets_at: '2026-11-25T12:00:00Z' }
+      seven_day: { utilization: 1, utilization_precise: 0.8, resets_at: '2026-11-25T12:00:00Z' }
     })
   )
   vi.stubGlobal('fetch', fetch)
@@ -53,7 +53,7 @@ it('maps Claude quota windows from its selected login', async () => {
     resetsAt: 1795089600000,
     resetDescription: null
   })
-  expect(result.weekly?.usedPercent).toBe(63)
+  expect(result.weekly?.usedPercent).toBe(0.8)
   expect(fetch).toHaveBeenCalledWith(
     'https://api.anthropic.com/api/oauth/usage',
     expect.objectContaining({
