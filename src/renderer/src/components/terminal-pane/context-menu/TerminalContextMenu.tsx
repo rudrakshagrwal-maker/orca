@@ -1,3 +1,5 @@
+import { SHOW_NATIVE_CHAT_CREATION } from '@/app-shell/fork-surface-visibility'
+import { SHOW_QUICK_COMMANDS } from '@/app-shell/fork-surface-visibility'
 import { useMemo } from 'react'
 import {
   Clipboard,
@@ -9,7 +11,6 @@ import {
   Minimize2,
   PanelBottomClose,
   PanelsTopLeft,
-  Quote,
   PanelRightClose,
   Pencil,
   RotateCcw,
@@ -207,14 +208,9 @@ function TerminalContextMenuItems({
         {t('auto.components.terminal.pane.TerminalContextMenu.f3eeb1de13', 'Copy')}
         <DropdownMenuShortcut>{shortcuts.copy}</DropdownMenuShortcut>
       </DropdownMenuItem>
-      {addToChat ? (
-        <AddToChatSubmenu {...addToChat} launchSource="terminal_context_menu" />
-      ) : (
-        <DropdownMenuItem disabled>
-          <Quote />
-          {t('components.native-chat.addSelectionToChat', 'Add to chat')}
-        </DropdownMenuItem>
-      )}
+      {SHOW_NATIVE_CHAT_CREATION ? (
+        addToChat ? <AddToChatSubmenu {...addToChat} launchSource="terminal_context_menu" /> : null
+      ) : null}
       <DropdownMenuItem onSelect={onSelectAll}>
         <TextSelect />
         {t('auto.components.terminal.pane.TerminalContextMenu.selectAll', 'Select All')}
@@ -225,15 +221,17 @@ function TerminalContextMenuItems({
         {t('auto.components.terminal.pane.TerminalContextMenu.0a917b591a', 'Paste')}
         <DropdownMenuShortcut>{shortcuts.paste}</DropdownMenuShortcut>
       </DropdownMenuItem>
-      <TerminalQuickCommandsSubmenu
-        hosts={quickCommandHosts}
-        hostLoadFailed={quickCommandHostLoadFailed}
-        hostOwnershipPending={quickCommandHostOwnershipPending}
-        repoLabel={quickCommandRepoLabel}
-        onRun={onQuickCommand}
-        onClose={() => onOpenChange(false)}
-        onAdd={onAddQuickCommand}
-      />
+      {SHOW_QUICK_COMMANDS ? (
+        <TerminalQuickCommandsSubmenu
+          hosts={quickCommandHosts}
+          hostLoadFailed={quickCommandHostLoadFailed}
+          hostOwnershipPending={quickCommandHostOwnershipPending}
+          repoLabel={quickCommandRepoLabel}
+          onRun={onQuickCommand}
+          onClose={() => onOpenChange(false)}
+          onAdd={onAddQuickCommand}
+        />
+      ) : null}
       {canContinueAgentSessionInNewSession ? (
         <AgentSessionContinuationMenuItem onSelect={onContinueAgentSessionInNewSession} />
       ) : null}

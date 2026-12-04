@@ -18,7 +18,7 @@ import {
 import {
   getDefaultUserDataPath,
   RuntimeClientError,
-  type RuntimeClient,
+  RuntimeClient,
   type RuntimeRpcSuccess
 } from '../runtime-client'
 
@@ -35,6 +35,13 @@ import {
 import { exchangeCliPairingCode } from '../runtime/environment-pairing-exchange'
 import { refuseReservedEnvironmentName } from '../local-environment-selector'
 import { listEnvironments } from '../../shared/remote-runtime/host-store/runtime-environment-store'
+
+async function refreshDesktopServerCatalog(): Promise<void> {
+  // A registry edit also works while the desktop is closed or an older build is running.
+  await new RuntimeClient(getDefaultUserDataPath(), 500, null, null)
+    .call('ui.desktopAction', { action: 'refresh-server-catalog' }, { timeoutMs: 500 })
+    .catch(() => {})
+}
 
 export const ENVIRONMENT_HANDLERS: Record<string, CommandHandler> = {
   'host name': async ({ client, flags, json }) => {
@@ -67,6 +74,7 @@ export const ENVIRONMENT_HANDLERS: Record<string, CommandHandler> = {
         pairingCode
       })
     )
+    await refreshDesktopServerCatalog()
     printResult(
       localSuccess({ environment }),
       json,
@@ -162,6 +170,7 @@ export const ENVIRONMENT_HANDLERS: Record<string, CommandHandler> = {
   'environment rm': async ({ flags, json }) => {
     const selector = getRequiredStringFlag(flags, 'environment')
     const removed = redactRuntimeEnvironment(removeEnvironment(getDefaultUserDataPath(), selector))
+    await refreshDesktopServerCatalog()
     printResult(
       localSuccess({ removed }),
       json,

@@ -1,3 +1,4 @@
+import { SHOW_QUICK_COMMANDS } from '@/app-shell/fork-surface-visibility'
 import { createPortal } from 'react-dom'
 import { TerminalPaneFileDropOwner } from '../input/file-drop/TerminalPaneFileDropOwner'
 import { makePaneKey } from '../../../../../shared/workspace-layout/stable-pane-id'
@@ -336,7 +337,7 @@ export function TerminalPaneSurface({
         onCopyAgentSessionId={() => void contextMenu.onCopyAgentSessionId()}
       />
       <LinkActionPopover request={terminalLinkActionRequest} onClose={closeTerminalLinkActions} />
-      {quickCommandEditorOpen ? (
+      {SHOW_QUICK_COMMANDS && quickCommandEditorOpen ? (
         <TerminalQuickCommandEditorDialog
           command={quickCommandDraft}
           hostId={quickCommandEditorHostId}

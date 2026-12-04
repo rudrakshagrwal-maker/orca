@@ -1,3 +1,4 @@
+import { SHOW_REMOTE_SERVER_UI, SHOW_HOST_MANAGEMENT, SHOW_QUICK_COMMANDS } from '@/app-shell/fork-surface-visibility'
 import { backgroundJobsDisabled } from '../../../shared/fork-background-policy'
 import { FORK_SETTINGS_NAV_TARGETS } from '../../../shared/settings-navigation-targets'
 import { useMemo } from 'react'
@@ -56,7 +57,8 @@ export function buildSettingsNavigationMetadata(
     isDev = import.meta.env.DEV,
     isLinearConnected = false,
     repos,
-    projectGrouping
+    projectGrouping,
+    requestedPane
   }: {
     isMac: boolean
     isWindows: boolean
@@ -71,6 +73,7 @@ export function buildSettingsNavigationMetadata(
     isLinearConnected?: boolean
     repos: readonly Repo[]
     projectGrouping?: ProjectGroupingModel
+    requestedPane?: string
   },
   t?: Translate
 ): SettingsNavSection[] {
@@ -117,7 +120,9 @@ export function buildSettingsNavigationMetadata(
     ...buildRemoteSettingsSections(options, runtimeEnvironmentsSearchEntry, reposById, t)
   ].filter(
     (section) =>
-      !['privacy', 'plugins', 'orca-account', 'mobile', 'setup-guide'].includes(section.id) &&
+      (section.id !== 'servers' || SHOW_REMOTE_SERVER_UI || requestedPane === 'servers') &&
+      (section.id !== 'ssh' || SHOW_HOST_MANAGEMENT || requestedPane === 'ssh') &&
+      (section.id !== 'quick-commands' || SHOW_QUICK_COMMANDS || requestedPane === 'quick-commands') &&
       // RA: settings retain terminal, launch, host and orchestration controls only.
       (!backgroundJobsDisabled() ||
         FORK_SETTINGS_NAV_TARGETS.some((pane) => pane === section.id) ||
@@ -125,13 +130,14 @@ export function buildSettingsNavigationMetadata(
   )
 }
 
-export function useSettingsNavigationMetadata(): SettingsNavSection[] {
+export function useSettingsNavigationMetadata(activeSectionId?: string): SettingsNavSection[] {
   const t = useTranslate()
   // The locale subscription must also invalidate the memo or labels retain the previous language.
   const languageRevision = useUiLanguageRevision()
   const repos = useAppStore((state) => state.repos)
   const projectHostSetupProjection = useProjectHostSetupProjection()
   const settings = useAppStore((state) => state.settings)
+  const requestedPane = useAppStore((state) => state.settingsNavigationTarget?.pane ?? activeSectionId)
   const [managedBrowserCreationEnabled, mobileEmulatorCreationEnabled] = useAppStore(
     useShallow((state) => {
       const policy = getClientCreationActionPolicy(state, state.activeWorktreeId)
@@ -186,6 +192,7 @@ export function useSettingsNavigationMetadata(): SettingsNavSection[] {
           hostQueuesMessages,
           typedChatPermissions,
           managedBrowserCreationEnabled,
+          requestedPane,
           mobileEmulatorCreationEnabled,
           isDev: import.meta.env.DEV,
           repos,
@@ -206,6 +213,7 @@ export function useSettingsNavigationMetadata(): SettingsNavSection[] {
       hostQueuesMessages,
       typedChatPermissions,
       managedBrowserCreationEnabled,
+      requestedPane,
       mobileEmulatorCreationEnabled,
       repos,
       projectHostSetupProjection,

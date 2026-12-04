@@ -87,6 +87,7 @@ function buildAndApplyMenu(options: RegisterAppMenuOptions): void {
 
   // RA: retired tours/onboarding have no menu entry points on any platform.
 
+  const showManualCrashReport = false
   const crashReportItem: Electron.MenuItemConstructorOptions = {
     label: translateMain('menu.reportCrash', 'Report Crash...'),
     click: (_menuItem, window) => onOpenCrashReport(window)
@@ -217,12 +218,10 @@ function buildAndApplyMenu(options: RegisterAppMenuOptions): void {
   const helpMenu: Electron.MenuItemConstructorOptions = {
     label: translateMain('menu.help', 'Help'),
     submenu: [
-      crashReportItem,
-      // RA: no empty separator left behind by retired tour/onboarding entries.
+      ...(showManualCrashReport ? [crashReportItem] : []),
       ...(isMac
         ? []
         : ([
-            { type: 'separator' },
             labeledAppMenuRole('about', 'menu.about', 'About Orca')
           ] satisfies Electron.MenuItemConstructorOptions[]))
     ]
@@ -234,7 +233,7 @@ function buildAndApplyMenu(options: RegisterAppMenuOptions): void {
     editMenu,
     viewMenu,
     windowMenu,
-    helpMenu
+    ...(!isMac || showManualCrashReport ? [helpMenu] : [])
   ]
 
   Menu.setApplicationMenu(Menu.buildFromTemplate(template))

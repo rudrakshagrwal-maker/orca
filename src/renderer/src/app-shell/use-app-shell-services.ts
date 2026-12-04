@@ -1,3 +1,4 @@
+import { getStructuredAgentSessionTabs } from '@/components/native-chat/session/status/structured-agent-session-tabs'
 import { useBrowserIdentityMigrationNotice } from '../components/browser-pane/browser-user-agent-migration-notice'
 import { useBrowserClientHostedDownloadNotices } from '../components/browser-pane/browser-client-hosted-download-notices'
 import { useAppStore } from '../store'
@@ -26,6 +27,7 @@ import { useProfileStateSaveDelayNotice } from './use-profile-state-save-delay-n
 
 /** Keep subscriptions above surfaces that unmount or never appear on Landing. */
 export function useAppShellServices(): void {
+  const hasSavedChats = useAppStore((s) => getStructuredAgentSessionTabs(s.unifiedTabsByWorktree).length > 0)
   const persistedUIReady = useAppStore((s) => s.persistedUIReady)
   const primarySelectionMiddleClickPaste = useAppStore((s) =>
     resolvePrimarySelectionMiddleClickPaste(s.settings?.primarySelectionMiddleClickPaste)
@@ -35,9 +37,9 @@ export function useAppShellServices(): void {
   useClosedEditorTabCleanup()
   useRadixBodyPointerEventsRecovery()
   useLocalStructuredSessionTabsSync()
-  useHostStructuredAgentsSync()
-  useLegacyChatRenameMigration()
-  useHostModelCatalogSnapshotsSync()
+  useHostStructuredAgentsSync(hasSavedChats)
+  useLegacyChatRenameMigration(hasSavedChats)
+  useHostModelCatalogSnapshotsSync(hasSavedChats)
   useIpcEvents()
   useProfileStateSaveDelayNotice()
   useRemoteRuntimeRecoveryTriggers()

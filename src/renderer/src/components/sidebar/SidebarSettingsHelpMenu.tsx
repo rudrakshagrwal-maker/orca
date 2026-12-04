@@ -1,3 +1,4 @@
+import { SHOW_HELP_LINKS } from '@/app-shell/fork-surface-visibility'
 import React, { useState } from 'react'
 import {
   BookOpen,
@@ -146,19 +147,21 @@ export function SidebarSettingsHelpMenu(): React.JSX.Element {
                 'Keyboard Shortcuts'
               )}
             </DropdownMenuItem>
-            <DropdownMenuSeparator />
-            {/* RA: no feedback, onboarding or milestone checklist entries. */}
-            <ExternalMenuItem
-              label={t('auto.components.sidebar.SidebarSettingsHelpMenu.cdc87f897e', 'Docs')}
-              url={DOCS_URL}
-              icon={<BookOpen className="size-3.5" />}
-            />
-            <ExternalMenuItem
-              label={t('auto.components.sidebar.SidebarSettingsHelpMenu.5f83d86d92', 'Changelog')}
-              url={CHANGELOG_URL}
-              icon={<ScrollText className="size-3.5" />}
-            />
-            {/* RA: no GitHub, Discord or X links. */}
+            {SHOW_HELP_LINKS ? (
+              <>
+                <DropdownMenuSeparator />
+                <ExternalMenuItem
+                  label={t('auto.components.sidebar.SidebarSettingsHelpMenu.cdc87f897e', 'Docs')}
+                  url={DOCS_URL}
+                  icon={<BookOpen className="size-3.5" />}
+                />
+                <ExternalMenuItem
+                  label={t('auto.components.sidebar.SidebarSettingsHelpMenu.5f83d86d92', 'Changelog')}
+                  url={CHANGELOG_URL}
+                  icon={<ScrollText className="size-3.5" />}
+                />
+              </>
+            ) : null}
             <DropdownMenuSeparator />
             {/* RA: no update-check entry. */}
             <DropdownMenuItem onSelect={handleRestartOrca} disabled={isRestartingOrca}>

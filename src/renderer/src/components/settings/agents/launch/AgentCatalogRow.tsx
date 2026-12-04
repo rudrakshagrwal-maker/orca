@@ -1,3 +1,4 @@
+import { SHOW_NATIVE_CHAT_CREATION } from '@/app-shell/fork-surface-visibility'
 import { useRef, useState } from 'react'
 import { Check, ChevronDown, ExternalLink } from 'lucide-react'
 import type { TuiAgent } from '../../../../../../shared/agent-launch/catalog/tui-agent'
@@ -207,7 +208,7 @@ export function AgentCatalogRow({
               />
             </div>
           )}
-          {opensAs && <AgentOpensAsControl label={label} opensAs={opensAs} />}
+          {SHOW_NATIVE_CHAT_CREATION && opensAs && <AgentOpensAsControl label={label} opensAs={opensAs} />}
           <AgentAvailabilityControl
             label={label}
             isEnabled={isEnabled}

@@ -1,3 +1,4 @@
+import { subscribeRuntimeEnvironmentStoreWrites } from '../../../shared/remote-runtime/host-store/runtime-environment-store-file'
 import { createAiVaultAssociationObserver } from '../ai-vault/ai-vault-projection-dependency'
 import { invalidateAiVaultHostLegCache } from '../ai-vault/ai-vault-host-leg-cache'
 import {
@@ -48,7 +49,10 @@ import { retirePairedRuntimeBrowserClientHostEnvironment } from '../../browser/c
 import { registerRuntimeEnvironmentBrowserClientHostHandler } from './runtime-environment-browser-client-host-handler'
 import { advanceRuntimeEnvironmentCapabilityIncarnation } from './runtime-environment-capability-evidence'
 import { retireMobileDesktopRelayEnvironment } from './runtime-environment-mobile-relay-hosts'
-import { watchRuntimeEnvironmentPreference } from './runtime-environment-preference'
+import {
+  readSettingsWithRuntimeEnvironmentPreference,
+  watchRuntimeEnvironmentPreference
+} from './runtime-environment-preference'
 import { publishRuntimeEnvironmentCatalogChanged } from './runtime-environment-catalog-broadcast'
 import { isGatedOffWslHost } from '../../wsl/host-lifecycle/wsl-host-gate'
 import { resetDesktopBrowserBridgeEnvironment } from '../browser/desktop-browser-bridge-reconcile'
@@ -137,19 +141,53 @@ function reactivateRuntimeEnvironmentStatus(environmentId: string): void {
 }
 
 const pendingSubscriptions = new Map<string, PendingRuntimeSubscription>()
-let stopPreferenceWatch: (() => void) | undefined
+let stopCatalogSubscription: (() => void) | undefined
 
 export function registerRuntimeEnvironmentHandlers(store: Store): void {
-  stopPreferenceWatch?.()
-  stopPreferenceWatch = watchRuntimeEnvironmentPreference(store, getUserDataPath(), () => {
-    // CLI and recipe removals skip the Settings path; drop their session partitions here too.
+  stopCatalogSubscription?.()
+  const root = getUserDataPath()
+  let stopPreferenceWatch: (() => void) | undefined
+  let watching = true
+  let knownIds = new Set<string>()
+  const refreshCatalog = (): void => {
+    if (!watching) {
+      return
+    }
     try {
-      reconcileOrphanedRuntimeSessions(store, getUserDataPath())
+      const environments = listEnvironments(root)
+      if (environments.length && !stopPreferenceWatch) {
+        stopPreferenceWatch = watchRuntimeEnvironmentPreference(store, root, refreshCatalog)
+      } else if (!environments.length && stopPreferenceWatch) {
+        stopPreferenceWatch()
+        stopPreferenceWatch = undefined
+      }
+      for (const environment of environments) {
+        if (
+          !knownIds.has(environment.id) &&
+          !isRuntimeEnvironmentManuallyDisconnected(environment.id) &&
+          !isGatedOffWslHost(environment)
+        ) {
+          getRuntimeEnvironmentStatusOwner(root, environment.id).activate()
+        }
+      }
+      knownIds = new Set(environments.map(({ id }) => id))
+      readSettingsWithRuntimeEnvironmentPreference(store, root)
+      reconcileOrphanedRuntimeSessions(store, root)
     } catch (error) {
-      console.warn('[runtime-environments] orphaned session reconcile failed:', error)
+      console.warn('[runtime-environments] catalog refresh failed:', error)
     }
     publishRuntimeEnvironmentCatalogChanged()
+  }
+  const unsubscribe = subscribeRuntimeEnvironmentStoreWrites((changedRoot) => {
+    if (changedRoot === undefined || changedRoot === root) {
+      queueMicrotask(refreshCatalog)
+    }
   })
+  stopCatalogSubscription = () => {
+    watching = false
+    unsubscribe()
+    stopPreferenceWatch?.()
+  }
   for (const pending of pendingSubscriptions.values()) {
     pending.close()
   }
@@ -160,7 +198,6 @@ export function registerRuntimeEnvironmentHandlers(store: Store): void {
     ipcMain.removeHandler(channel)
   }
   ipcMain.removeAllListeners('runtimeEnvironments:subscriptionBinary')
-  reconcileOrphanedRuntimeSessions(store, getUserDataPath())
 
   registerRuntimeEnvironmentConnectivityHandlers({
     store,
@@ -187,14 +224,6 @@ export function registerRuntimeEnvironmentHandlers(store: Store): void {
     connectRequested: (environmentId) =>
       forgetManagedOrcadAutomaticFailures(getUserDataPath(), environmentId)
   })
-  for (const environment of listEnvironments(getUserDataPath())) {
-    if (
-      !isRuntimeEnvironmentManuallyDisconnected(environment.id) &&
-      !isGatedOffWslHost(environment)
-    ) {
-      getRuntimeEnvironmentStatusOwner(getUserDataPath(), environment.id).activate()
-    }
-  }
   registerRuntimeSshAccessHandlers({
     getUserDataPath,
     invalidateTransport: invalidateRuntimeEnvironmentTransport
@@ -220,4 +249,5 @@ export function registerRuntimeEnvironmentHandlers(store: Store): void {
     recordLayoutFrame: (environmentId, method, response) =>
       recordRemoteLayoutFrame(store, environmentId, method, response)
   })
+  refreshCatalog()
 }

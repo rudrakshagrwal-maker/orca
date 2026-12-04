@@ -188,6 +188,21 @@ function mergeEnvironmentStore(
   }
 }
 
+const registryListeners = new Set<(userDataPath?: string) => void>()
+
+export function subscribeRuntimeEnvironmentStoreWrites(
+  listener: (userDataPath?: string) => void
+): () => void {
+  registryListeners.add(listener)
+  return () => { registryListeners.delete(listener) }
+}
+
+export function notifyRuntimeEnvironmentStoreWrite(userDataPath?: string): void {
+  for (const listener of registryListeners) {
+    listener(userDataPath)
+  }
+}
+
 /** Write persisted fields only; preserve unreadable on-disk records verbatim/in order. Sidecar writes stay separate. */
 export function writeEnvironmentStore(userDataPath: string, store: RuntimeEnvironmentStore): void {
   const path = getEnvironmentStorePath(userDataPath)
@@ -225,6 +240,7 @@ export function writeEnvironmentStore(userDataPath: string, store: RuntimeEnviro
   // Without fsync before the rename, a crash can publish the name over NUL-filled data (#18766).
   writeSecureFile(path, serialized, { durable: true })
   environmentStoreWrites++
+  notifyRuntimeEnvironmentStoreWrite(userDataPath)
 }
 
 let environmentStoreWrites = 0

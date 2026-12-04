@@ -1,3 +1,4 @@
+import { SHOW_SESSION_SEARCH, SHOW_SIDEBAR_FILES } from '@/app-shell/fork-surface-visibility'
 import { hasVisibleOverlay } from '@/lib/overlay-interaction/visible-overlay'
 import { requestScrollToCurrentWorkspaceRevealAndRename } from '@/lib/workspace/navigation/scroll-to-current-workspace-status'
 import { requestVirtualizedScrollAnchorRecord } from '@/hooks/requestVirtualizedScrollAnchorRecord'
@@ -101,6 +102,7 @@ export function createAppCommandHandlers(
       () => {
         const store = useAppStore.getState()
         return (
+          SHOW_SESSION_SEARCH &&
           (store.activeModal === 'none' || store.activeModal === 'command-palette') &&
           claim('app.commandPalette', () => {
             if (store.activeModal === 'command-palette') {
@@ -134,14 +136,14 @@ export function createAppCommandHandlers(
     [
       'sidebar.explorer.toggle',
       () =>
-        !creationLayoutActive && activeView !== 'settings'
+        SHOW_SIDEBAR_FILES && !creationLayoutActive && activeView !== 'settings'
           ? claim('sidebar.explorer.toggle', () => actions.showRightSidebarFiles())
           : false
     ],
     [
       'sidebar.search.toggle',
       () =>
-        !creationLayoutActive && activeView !== 'settings'
+        SHOW_SIDEBAR_FILES && !creationLayoutActive && activeView !== 'settings'
           ? claim('sidebar.search.toggle', () => actions.showRightSidebarSearch())
           : false
     ],
@@ -150,7 +152,7 @@ export function createAppCommandHandlers(
       () => {
         const store = useAppStore.getState()
         if (
-          creationLayoutActive ||
+          !SHOW_SESSION_SEARCH || creationLayoutActive ||
           (store.activeModal !== 'none' && store.activeModal !== 'command-palette')
         ) {
           return false

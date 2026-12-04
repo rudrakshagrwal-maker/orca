@@ -1,3 +1,4 @@
+import { SHOW_QUICK_COMMANDS } from '@/app-shell/fork-surface-visibility'
 import { backgroundJobsDisabled } from '../../../../shared/fork-background-policy'
 import { Suspense, useCallback, useMemo } from 'react'
 import { lazyWithRetry as lazy } from '@/app-shell/startup/lazy-with-retry'
@@ -313,11 +314,13 @@ export default function TabGroupPanel({
               className={actionChromeClassName}
               style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties}
             >
-              <TabBarQuickCommandsButton
-                worktreeId={worktreeId}
-                groupId={groupId}
-                isFocused={isFocused}
-              />
+              {SHOW_QUICK_COMMANDS ? (
+                <TabBarQuickCommandsButton
+                  worktreeId={worktreeId}
+                  groupId={groupId}
+                  isFocused={isFocused}
+                />
+              ) : null}
               {hasSplitGroups ? (
                 <TabGroupPaneActionsMenu isFocused={isFocused} onCloseGroup={commands.closeGroup} />
               ) : null}

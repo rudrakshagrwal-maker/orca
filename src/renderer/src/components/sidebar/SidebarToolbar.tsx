@@ -1,3 +1,4 @@
+import { SHOW_KEEP_AWAKE } from '@/app-shell/fork-surface-visibility'
 import React from 'react'
 import { useTranslation } from 'react-i18next'
 import { ScrollToCurrentWorkspaceToolbarButton } from './worktree-list/navigation/ScrollToCurrentWorkspaceToolbarButton'
@@ -13,7 +14,9 @@ const SidebarToolbar = React.memo(function SidebarToolbar() {
       <div className="ra-footer">
         <div className="flex min-w-0 items-center gap-1">
           <SidebarSettingsHelpMenu />
-          <SidebarComputerAwakeMenu />
+          {SHOW_KEEP_AWAKE ? (
+            <SidebarComputerAwakeMenu />
+          ) : null}
         </div>
         <div className="flex items-center gap-1">
           <ScrollToCurrentWorkspaceToolbarButton />

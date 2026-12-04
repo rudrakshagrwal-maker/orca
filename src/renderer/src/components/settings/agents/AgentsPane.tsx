@@ -1,3 +1,4 @@
+import { SHOW_KEEP_AWAKE } from '@/app-shell/fork-surface-visibility'
 import { useAppStore } from '@/store/index'
 import type { GlobalSettings } from '../../../../../shared/global-settings-types'
 import { translateLocalExecutionHostLabel } from '../../sidebar/execution-host-label'
@@ -86,7 +87,7 @@ export function AgentsPane({
           </>
         ) : null}
         <AgentGeneratedTabTitlesSetting settings={settings} updateSettings={updateSettings} />
-        {!isPairedWebClientWindow() ? (
+        {SHOW_KEEP_AWAKE && !isPairedWebClientWindow() ? (
           <AgentAwakeSetting settings={settings} updateSettings={updateSettings} />
         ) : null}
       </SettingsGroup>

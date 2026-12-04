@@ -1,3 +1,4 @@
+import { SHOW_SESSION_SEARCH, SHOW_SIDEBAR_FILES } from '@/app-shell/fork-surface-visibility'
 import type { PersistedUIState } from '../../../../../shared/persisted-ui-state-types'
 import type { UISlice } from './ui-slice-contract'
 import type { AppState } from '../../types'
@@ -41,10 +42,12 @@ export function hydrateUiLayout(ui: PersistedUIState, s: AppState) {
       typeof ui.sidebarAgentsHeight === 'number' && Number.isFinite(ui.sidebarAgentsHeight)
         ? Math.max(90, ui.sidebarAgentsHeight)
         : null,
-    // RA 2 Dec: Tasks left the sidebar, so an old saved 'tasks' view opens Projects.
-    sidebarView: (ui.sidebarView === 'files' || ui.sidebarView === 'search'
-      ? ui.sidebarView
-      : 'projects') as UISlice['sidebarView'],
+    sidebarView: (
+      (SHOW_SIDEBAR_FILES && ui.sidebarView === 'files') ||
+      (SHOW_SESSION_SEARCH && ui.sidebarView === 'search')
+        ? ui.sidebarView
+        : 'projects'
+    ) as UISlice['sidebarView'],
     rightSidebarOpen: typeof ui.rightSidebarOpen === 'boolean' ? ui.rightSidebarOpen : true,
     ...normalizeRightSidebarRoute(ui.rightSidebarTab, ui.rightSidebarExplorerView),
     activityBarPosition: sanitizeActivityBarPosition(ui.activityBarPosition)

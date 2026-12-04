@@ -1,3 +1,4 @@
+import { SHOW_REMOTE_SERVER_UI } from '@/app-shell/fork-surface-visibility'
 import { SettingsTargetHighlightProvider } from '../section-layout/settings-target-highlight'
 import { SettingsHeader } from '../navigation/SettingsHeader'
 import { getGeneralSubPageTitle } from '../general/general-sub-pages'
@@ -54,6 +55,7 @@ export function renderSettingsPage(
   t: Translate = translate
 ): React.JSX.Element {
   const { model, interactions, navigation, actions, view } = context
+  const hasSection = (id: string): boolean => navigation.navSections.some((section) => section.id === id)
   return (
     <div
       ref={interactions.setSettingsRootNode}
@@ -88,7 +90,7 @@ export function renderSettingsPage(
           onGeneral={() => void actions.scrollToSection('general')}
           onClose={interactions.closeSettingsPageWithPromptGuard}
           hostPicker={
-            !model.isWebClient &&
+            SHOW_REMOTE_SERVER_UI && !model.isWebClient &&
             shouldShowSettingsHostScopePicker(
               model.settingsHostScope,
               model.runtimeEnvironments
@@ -139,11 +141,11 @@ export function renderSettingsPage(
                     {renderTerminalSettingsSection(context, t)}
                     {/* RA: retain embedded browser preferences. */}
                     {renderBrowserSettingsSection(context, t)}
-                    {renderQuickCommandsSettingsSection(context, t)}
+                    {hasSection('quick-commands') ? renderQuickCommandsSettingsSection(context, t) : null}
                     {renderAppearanceSettingsSection(context, t)}
                     {renderShortcutsSettingsSection(context, t)}
-                    {renderServersSettingsSection(context, t)}
-                    {renderSshSettingsSection(context, t)}
+                    {hasSection('servers') ? renderServersSettingsSection(context, t) : null}
+                    {hasSection('ssh') ? renderSshSettingsSection(context, t) : null}
                     {renderProjectSettingsSections(context, t)}
                   </SettingsTargetHighlightProvider>
                 </ActiveSettingsSectionProvider>

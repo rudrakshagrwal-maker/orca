@@ -1,3 +1,4 @@
+import { SHOW_HOST_MANAGEMENT } from '@/app-shell/fork-surface-visibility'
 // RA: new-workspace composer entry points are removed; CLI worktree creation remains.
 import { useTranslation } from 'react-i18next'
 import React from 'react'
@@ -177,7 +178,9 @@ export const RepoHeaderProjectActionsMenu = React.memo(function RepoHeaderProjec
             {t('auto.components.sidebar.WorktreeList.64e55f7f01', 'Remove from group')}
           </DropdownMenuItem>
         ) : null}
-        <WslMoveProjectMenuItem repo={repo} />
+        {SHOW_HOST_MANAGEMENT ? (
+          <WslMoveProjectMenuItem repo={repo} />
+        ) : null}
         <DropdownMenuSeparator />
         <DropdownMenuItem variant="destructive" onSelect={() => actions.onRemoveProject(repo)}>
           <Trash2 className="size-3.5" />

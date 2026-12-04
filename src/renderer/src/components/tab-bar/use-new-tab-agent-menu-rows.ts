@@ -1,3 +1,4 @@
+import { SHOW_NATIVE_CHAT_CREATION } from '@/app-shell/fork-surface-visibility'
 import {
   createAgentMenuTerminalPendingSelector,
   readAgentMenuLaunchFacts
@@ -112,12 +113,15 @@ export function useAgentMenuObservation(
   )
   const terminalPending = useAppStateValue(terminalPendingSelector)
   const input = buildAgentLaunchRouteInput(state, { agent: 'claude', workspace })
-  const { settings, pending: preferencesPending } = useHostAgentMenuSettings(
+  const { settings: hostSettings, pending: preferencesPending } = useHostAgentMenuSettings(
     unresolvedTarget ? null : facts,
     desktopSettings,
     viewActive && (open || shown),
     viewActive && open
   )
+  const settings = SHOW_NATIVE_CHAT_CREATION || !hostSettings
+    ? hostSettings
+    : { ...hostSettings, agentDefaultSurface: 'terminal' as const, nativeChatProviders: {} }
   useAppStateValue(
     useShallow((state) => [
       state.settings?.defaultTuiAgent,
@@ -134,7 +138,7 @@ export function useAgentMenuObservation(
       state.settings?.nativeChatPermissionMode
     ])
   )
-  const plain = hostChatAnswer(input) === 'no-chats'
+  const plain = !SHOW_NATIVE_CHAT_CREATION || hostChatAnswer(input) === 'no-chats'
   const local = facts.executionHostId === LOCAL_EXECUTION_HOST_ID
   // Use published host-wide availability when supported; older hosts defer final admission to the launch request.
   const published =
@@ -207,6 +211,9 @@ export function useAgentMenuObservation(
   // Workspace preparation is shared by answers, while agent and published verdict stay per question.
   let answerContext = launchCwd ? undefined : input
   const answerFor = (agent: TuiAgent): HostChatAnswer => {
+    if (!SHOW_NATIVE_CHAT_CREATION) {
+      return 'no-chats'
+    }
     if (unresolvedTarget) {
       return 'not-yet-known'
     }
@@ -238,7 +245,7 @@ export function useAgentMenuObservation(
     chatProgram: (agent) =>
       unresolvedTarget ? 'unlearned' : readChatProgram(state, agent, input, detection.detectedIds),
     hostChatAnswer: answerFor,
-    offerAgentSetup: options?.offerAgentSetup,
+    offerAgentSetup: SHOW_NATIVE_CHAT_CREATION && options?.offerAgentSetup,
     hostPlatform: facts.hostPlatform
   }).map((row) => ({ ...row, executionHostId }))
   const model: NewTabAgentMenuModel = loading
@@ -281,7 +288,7 @@ export function useAgentMenuObservation(
       const selection = resolveAgentMenuSelection({
         agent,
         surface,
-        preferredSurface,
+        preferredSurface: SHOW_NATIVE_CHAT_CREATION ? preferredSurface : undefined,
         settings,
         executionHostId,
         inventoryReady:

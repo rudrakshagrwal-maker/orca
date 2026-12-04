@@ -82,6 +82,6 @@ export function installHostStructuredAgentsSync(): () => void {
   }
 }
 
-export function useHostStructuredAgentsSync(): void {
-  useEffect(() => installHostStructuredAgentsSync(), [])
+export function useHostStructuredAgentsSync(enabled = true): void {
+  useEffect(() => (enabled ? installHostStructuredAgentsSync() : undefined), [enabled])
 }

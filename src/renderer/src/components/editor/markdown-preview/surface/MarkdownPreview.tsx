@@ -1,3 +1,4 @@
+import { SHOW_NATIVE_CHAT_CREATION } from '@/app-shell/fork-surface-visibility'
 import { useCallback, useRef } from 'react'
 import { VIRTUALIZED_SCROLL_ANCHOR_RECORD_EVENT } from '@/hooks/useVirtualizedScrollAnchor'
 import type { MarkdownDocument } from '../../../../../../shared/file-listing/file-document'
@@ -118,7 +119,7 @@ export default function MarkdownPreview({
             : readMarkdownPreviewChatSelection(root, displayedContent, chatRelativePath)
         }
         onAdd={(text, button) =>
-          chatWorktreeId &&
+          SHOW_NATIVE_CHAT_CREATION && chatWorktreeId &&
           openAddToChatMenuAt({
             worktreeId: chatWorktreeId,
             quote: formatNativeChatQuote(text),

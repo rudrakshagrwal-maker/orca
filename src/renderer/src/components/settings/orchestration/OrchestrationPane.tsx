@@ -1,3 +1,4 @@
+import { SHOW_ORCHESTRATION_WALKTHROUGH } from '@/app-shell/fork-surface-visibility'
 import { ArrowRightLeft, GitBranch, ListChecks, Workflow, type LucideIcon } from 'lucide-react'
 import { ORCHESTRATION_SKILL_NAME } from '@/lib/skills/installation/agent-feature-skill-names'
 import type { SkillUsageExample } from '@/lib/skills/examples/skill-usage-example'
@@ -84,16 +85,18 @@ export function OrchestrationPane({
         ) : null}
       </SettingsGroup>
 
-      <SkillUsageExamplesSection
-        heading={t('auto.components.settings.OrchestrationPane.ae79504732', 'How to use it')}
-        description={t(
-          'auto.components.settings.OrchestrationPane.52e0634e2c',
-          'Ask a coordinator agent to use orchestration for handoffs, worktree handovers, and sequential or parallel child agents.'
-        )}
-        examples={getOrchestrationUsageExamples()}
-        resolveIcon={resolveOrchestrationExampleIcon}
-        slashCommand={`/${ORCHESTRATION_SKILL_NAME}`}
-      />
+      {SHOW_ORCHESTRATION_WALKTHROUGH ? (
+        <SkillUsageExamplesSection
+          heading={t('auto.components.settings.OrchestrationPane.ae79504732', 'How to use it')}
+          description={t(
+            'auto.components.settings.OrchestrationPane.52e0634e2c',
+            'Ask a coordinator agent to use orchestration for handoffs, worktree handovers, and sequential or parallel child agents.'
+          )}
+          examples={getOrchestrationUsageExamples()}
+          resolveIcon={resolveOrchestrationExampleIcon}
+          slashCommand={`/${ORCHESTRATION_SKILL_NAME}`}
+        />
+      ) : null}
     </SearchableSetting>
   )
 }

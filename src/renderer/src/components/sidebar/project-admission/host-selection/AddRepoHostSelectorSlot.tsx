@@ -1,3 +1,4 @@
+import { SHOW_REMOTE_SERVER_UI, SHOW_HOST_MANAGEMENT } from '@/app-shell/fork-surface-visibility'
 import { useState } from 'react'
 import { AddRepoHostSelector } from './AddRepoHostSelector'
 import type { useAddRepoHostSelection } from './use-add-repo-host-selection'
@@ -32,11 +33,11 @@ export function AddRepoHostSelectorSlot({
         onOpenChange={hostSelection.setHostSelectorOpen}
         onSelectHost={(hostId) => void hostSelection.handleSelectAddProjectHost(hostId)}
         onConnectHost={(hostId) => void hostSelection.handleConnectAddProjectHost(hostId)}
-        onAddSshHost={() => setAddRemoteHostMode('ssh')}
-        onAddRemoteServer={() => setAddRemoteHostMode('server')}
-        onAddWslHost={wslHostsAcceptNewWork ? () => setAddRemoteHostMode('wsl') : undefined}
-        wslHostsPausedNote={wslHostsPaused ? getWslHostsPausedShortLabel(t) : undefined}
-        onOpenWslHostsSetting={openWslHostsExperimentalSetting}
+        onAddSshHost={SHOW_HOST_MANAGEMENT ? () => setAddRemoteHostMode('ssh') : undefined}
+        onAddRemoteServer={SHOW_REMOTE_SERVER_UI ? () => setAddRemoteHostMode('server') : undefined}
+        onAddWslHost={SHOW_HOST_MANAGEMENT && wslHostsAcceptNewWork ? () => setAddRemoteHostMode('wsl') : undefined}
+        wslHostsPausedNote={SHOW_HOST_MANAGEMENT && wslHostsPaused ? getWslHostsPausedShortLabel(t) : undefined}
+        onOpenWslHostsSetting={SHOW_HOST_MANAGEMENT ? openWslHostsExperimentalSetting : undefined}
       />
       <AddRemoteHostDialog mode={addRemoteHostMode} onOpenChange={setAddRemoteHostMode} />
     </>

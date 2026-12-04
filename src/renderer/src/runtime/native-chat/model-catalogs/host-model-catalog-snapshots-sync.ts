@@ -167,6 +167,6 @@ export function installHostModelCatalogSnapshotsSync(): () => void {
   }
 }
 
-export function useHostModelCatalogSnapshotsSync(): void {
-  useEffect(() => installHostModelCatalogSnapshotsSync(), [])
+export function useHostModelCatalogSnapshotsSync(enabled = true): void {
+  useEffect(() => (enabled ? installHostModelCatalogSnapshotsSync() : undefined), [enabled])
 }

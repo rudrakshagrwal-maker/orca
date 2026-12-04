@@ -1,3 +1,4 @@
+import { SHOW_HOST_MANAGEMENT } from '@/app-shell/fork-surface-visibility'
 import type { GlobalSettings } from '../../../../../../shared/global-settings-types'
 import type { Project, ProjectUpdateArgs } from '../../../../../../shared/project-types'
 import type { Repo } from '../../../../../../shared/repo-types'
@@ -79,7 +80,7 @@ export function RepositoryWindowsRuntimeSection({
       className="space-y-3"
       forceVisible={forceVisible || matchesSettingsSearch(searchQuery, searchEntries)}
     >
-      {wslMoveDistro && repo ? (
+      {SHOW_HOST_MANAGEMENT && wslMoveDistro && repo ? (
         <WslMoveRuntimeRow distro={wslMoveDistro} repoId={repo.id} />
       ) : (
         <ProjectWindowsRuntimeSetting

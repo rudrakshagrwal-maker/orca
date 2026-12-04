@@ -1,14 +1,15 @@
 import { openWorkspaceForAppLaunch } from './open-fresh-start-at-startup'
 import { restoreStructuredLaunchSurfaces } from '@/lib/agent-session/launch/structured-agent-session-launch-surface'
 import { useEffect } from 'react'
-import { restoreLocalStructuredChatsAtStartup } from '@/runtime/native-chat/local-sessions/local-structured-chats'
+import { getStructuredAgentSessionTabs } from '@/components/native-chat/session/status/structured-agent-session-tabs'
+import { readLocalStructuredAgentSessionsHeld, restoreLocalStructuredChatsAtStartup } from '@/runtime/native-chat/local-sessions/local-structured-chats'
 import { syncZoomCSSVar } from '@/app-shell/chrome/ui-zoom'
 import { installCodexDetachedPaneRestartExecutor } from '@/components/terminal-pane/account-restart/detached/codex-detached-pane-restart-scheduler'
 import { useAppStore } from '../store/index'
 import { reconcileHydratedWorkspaceTabModels } from './reconcile-hydrated-workspace-tab-models'
 import { useStartupActions } from './use-app-startup-actions'
 import { awaitAgentStatusStartupSnapshot } from '../hooks/ipc-events/agent-status-startup-snapshot'
-import { waitForNativeChatDraftsAtStartup } from './native-chat-draft-startup'
+import { startNativeChatDraftLoad, waitForNativeChatDraftsAtStartup } from './native-chat-draft-startup'
 import { WORKTREE_REFRESH_CONCURRENCY } from '../store/slices/worktrees/listing/worktree-slice-constants'
 import { sweepRestoredCodexPanesForStaleAccounts } from '../lib/agent-session/accounts/codex/codex-stale-pane-sweep'
 import { fetchWorkspaceSessionWithRuntimeHostOwners } from '../lib/workspace/persistence/workspace-session-host-hydration'
@@ -60,6 +61,7 @@ export function useAppStartupHydration(): void {
     // Ask static capabilities before gated session sync; "not asked" reads unsupported and would turn early creates into bare terminals (#19154).
     void ensureLocalRuntimeCapabilities()
     let cancelled = false
+    let stopDraftLoad: (() => void) | undefined
     // Cleanup must abort StrictMode’s discarded boot before it spawns more PTYs.
     const abortController = new AbortController()
 
@@ -139,6 +141,15 @@ export function useAppStartupHydration(): void {
             )
           )
         )
+        const localChatHeld = readLocalStructuredAgentSessionsHeld()
+        const chatDrafts = sessionReadPromise.then(async ({ session }) => {
+          const savedChatTabs = getStructuredAgentSessionTabs(session?.unifiedTabs ?? {})
+          const holdsChats = await localChatHeld
+          if (!cancelled && (savedChatTabs.length > 0 || holdsChats)) {
+            stopDraftLoad = startNativeChatDraftLoad()
+            await timeRendererStartupStep('native-chat-drafts', waitForNativeChatDraftsAtStartup)
+          }
+        })
         const hydrationSessionChain = sessionReadPromise.then(async (sessionRead) => {
           const hydrationRepoIds = collectWorktreeHydrationRepoIdsFromSession(
             sessionRead.session,
@@ -166,7 +177,7 @@ export function useAppStartupHydration(): void {
         const [sessionOutcome, catalogOutcome] = await Promise.allSettled([
           hydrationSessionChain,
           localCatalogChain,
-          timeRendererStartupStep('native-chat-drafts', waitForNativeChatDraftsAtStartup)
+          chatDrafts
         ])
         if (sessionOutcome.status === 'rejected') {
           throw sessionOutcome.reason
@@ -324,6 +335,7 @@ export function useAppStartupHydration(): void {
     return () => {
       cancelled = true
       abortController.abort()
+      stopDraftLoad?.()
     }
   }, [actions])
 }

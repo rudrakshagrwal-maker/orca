@@ -1,11 +1,9 @@
+import { SHOW_SESSION_SEARCH } from '@/app-shell/fork-surface-visibility'
 import { useTranslation } from 'react-i18next'
 import { ModalBoundary, OverlayBoundary } from './app-root-surface-boundaries'
 import { memo, Suspense } from 'react'
 import { lazyWithRetry as lazy } from '@/app-shell/startup/lazy-with-retry'
-import { useTranslate } from '@/i18n/use-translate'
-import { RecoverableRenderErrorBoundary } from '../components/error-boundaries/RecoverableRenderErrorBoundary'
 
-import { CrashReportDialog } from '../components/crash-report/CrashReportDialog'
 import { MarkdownTemplatePicker } from '../components/editor/markdown/documents/MarkdownTemplatePicker'
 import RecentTabSwitcher from '../components/tab-bar/RecentTabSwitcher'
 import { ZoomOverlay } from '../components/ZoomOverlay'
@@ -54,7 +52,6 @@ const RemoteServerUpdateDialog = lazy(
 
 /** Keep root overlays in stable sibling order; fetch gated chunks only when their surfaces can appear. Memoized so active-workspace App renders skip every root overlay. */
 export const AppRootSurfaces = memo(function AppRootSurfaces(): React.JSX.Element {
-  const t = useTranslate()
   // Memoized: subscribe so a language change still repaints its labels.
   useTranslation()
   const { mountedLazyModalIds, shouldMountAddRepoDialog } = useLazyModalMounts()
@@ -113,7 +110,7 @@ export const AppRootSurfaces = memo(function AppRootSurfaces(): React.JSX.Elemen
       {/* Keep lazy root surfaces under the shared Radix Tooltip provider. */}
       <Suspense fallback={null} />
       <Suspense fallback={null}>
-        {activeModal === 'command-palette' ? (
+        {SHOW_SESSION_SEARCH && activeModal === 'command-palette' ? (
           <ModalBoundary boundaryId="modal.command-palette" resetKey>
             <CommandPalette />
           </ModalBoundary>
@@ -153,20 +150,6 @@ export const AppRootSurfaces = memo(function AppRootSurfaces(): React.JSX.Elemen
       <ModalBoundary boundaryId="modal.markdown-template-picker" resetKey={activeModal}>
         <MarkdownTemplatePicker />
       </ModalBoundary>
-      <RecoverableRenderErrorBoundary
-        boundaryId="modal.crash-report"
-        surface="modal"
-        reportAsCrash={false}
-        resetKey={activeModal}
-        compact
-        title={t('auto.App.722d03aa62', 'The crash report dialog hit an error.')}
-        description={t(
-          'auto.App.acd66311dc',
-          'Use the Help menu after retrying if you still need diagnostics.'
-        )}
-      >
-        <CrashReportDialog />
-      </RecoverableRenderErrorBoundary>
       {/* RA: onboarding wizard is never mounted. */}
 
       <OverlayBoundary boundaryId="overlay.recent-tab-switcher" resetKey={activeView}>

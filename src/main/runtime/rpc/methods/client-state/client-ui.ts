@@ -1,3 +1,4 @@
+import { notifyRuntimeEnvironmentStoreWrite } from '../../../../../shared/remote-runtime/host-store/runtime-environment-store-file'
 import { normalizeJiraQuickFilterState } from '../../../../../shared/jira/jira-quick-filters'
 import { JiraQuickFilterStateParam } from '../../../../../shared/rpc-contract/jira-quick-filter-params'
 import {
@@ -210,7 +211,10 @@ export const CLIENT_UI_METHODS = [
     handler: async (params, { caller, runtime }) => {
       requireLocalCli(caller)
       let dispatched: boolean
-      if (params.action === 'toggle-sidebar') {
+      if (params.action === 'refresh-server-catalog') {
+        notifyRuntimeEnvironmentStoreWrite()
+        dispatched = true
+      } else if (params.action === 'toggle-sidebar') {
         dispatched = runtime.toggleDesktopSidebar()
       } else if (params.action === 'set-project-fold') {
         const folderId = folderIdOfSelector(params.repo)

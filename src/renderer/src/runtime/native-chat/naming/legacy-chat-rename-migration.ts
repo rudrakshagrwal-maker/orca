@@ -96,6 +96,6 @@ export function installLegacyChatRenameMigration(): () => void {
   }
 }
 
-export function useLegacyChatRenameMigration(): void {
-  useEffect(() => installLegacyChatRenameMigration(), [])
+export function useLegacyChatRenameMigration(enabled = true): void {
+  useEffect(() => (enabled ? installLegacyChatRenameMigration() : undefined), [enabled])
 }

@@ -12,6 +12,7 @@ export type ProjectFold = { projectId: string; open: boolean }
 
 export const DesktopAction = z.discriminatedUnion('action', [
   z.strictObject({ action: z.literal('toggle-sidebar') }),
+  z.strictObject({ action: z.literal('refresh-server-catalog') }),
   z.strictObject({ action: z.literal('set-project-fold'), repo: z.string().min(1), open: z.boolean() }),
   z.strictObject({
     action: z.literal('open-settings'),
